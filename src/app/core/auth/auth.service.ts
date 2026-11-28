@@ -94,8 +94,12 @@ export class AuthService {
         if (id !== this.watchId) return;
         this.stopProfile = onSnapshot(
           doc(db, USERS_COLLECTION, user.uid),
-          (snap) =>
-            this.profileState.set(snap.exists() ? toUserProfile(snap.id, snap.data()) : null),
+          (snap) => {
+            // Offline, Firestore answers from its empty cache: "missing" is not an answer yet.
+            // Stay loading until the server replies instead of showing "no access".
+            if (!snap.exists() && snap.metadata.fromCache) return;
+            this.profileState.set(snap.exists() ? toUserProfile(snap.id, snap.data()) : null);
+          },
           // The rules deny reading the profile: treat it as no access.
           () => this.profileState.set(null),
         );

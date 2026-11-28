@@ -65,3 +65,63 @@ describe('AuthService session restore', () => {
     expect(readActivity()).toBeNull();
   });
 });
+
+describe('AuthService profile', () => {
+  let emit: (user: User | null) => void;
+  let next: (snap: unknown) => void;
+  const fakeAuth = {
+    onAuthStateChanged: (cb: (user: User | null) => void) => {
+      emit = cb;
+      return () => undefined;
+    },
+    signOut: vi.fn(async () => undefined),
+  };
+  const kit = {
+    db: {},
+    doc: () => ({}),
+    onSnapshot: (_ref: unknown, onNext: (snap: unknown) => void) => {
+      next = onNext;
+      return () => undefined;
+    },
+  };
+  const snap = (data: Record<string, unknown> | null, fromCache: boolean) => ({
+    id: 'ana',
+    exists: () => data !== null,
+    data: () => data,
+    metadata: { fromCache },
+  });
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: FIREBASE_AUTH, useValue: fakeAuth },
+        { provide: FirestoreLoader, useValue: { load: async () => kit } },
+      ],
+    });
+  });
+
+  afterEach(() => localStorage.clear());
+
+  it('waits for the server when offline instead of showing "no access"', async () => {
+    const auth = TestBed.inject(AuthService);
+    emit({ uid: 'ana', email: 'ana@example.com' } as User);
+    await Promise.resolve();
+    await Promise.resolve();
+
+    next(snap(null, true));
+    expect(auth.status()).toBe('loading');
+
+    next(snap({ name: 'Ana', role: 'user', active: true }, false));
+    expect(auth.status()).toBe('active');
+  });
+
+  it('a profile the server says is missing means no access', async () => {
+    const auth = TestBed.inject(AuthService);
+    emit({ uid: 'ana', email: 'ana@example.com' } as User);
+    await Promise.resolve();
+    await Promise.resolve();
+
+    next(snap(null, false));
+    expect(auth.status()).toBe('no-access');
+  });
+});
