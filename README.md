@@ -27,17 +27,18 @@ NezkaWeb es la versión web de [nezka-invoice](https://github.com/rcorzogutierre
 
 ## Qué hace
 
-|                      |                                                                                                                                                                            |
-| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Inicio**           | Saludo, totales del año, estimados recientes, clientes con más cotizado, productos nuevos y lo que está pendiente (borradores, estimados sin respuesta, datos que faltan). |
-| **Clientes**         | Lista con búsqueda y filtros, formulario completo, aviso de nombres repetidos e importación desde QuickBooks (Excel, CSV o IIF) con vista previa.                          |
-| **Productos**        | Catálogo con foto, Ref., UPC, tamaño, pack, cajas por pallet y precio por caja y por unidad. Filtro de datos faltantes y exportación a Excel para el proveedor.            |
-| **Estimados**        | Proformas con la serie `PF-año-número`, estados (borrador, enviado, aceptado, rechazado) y PDF con el mismo formato de siempre, uno o varios a la vez.                     |
-| **Catálogo**         | PDF del catálogo con fotos, con o sin precios, eligiendo qué productos entran.                                                                                             |
-| **Usuarios**         | Solo administradores. Alta con contraseña temporal o por correo, roles, activar o desactivar y borrar cuentas.                                                             |
-| **Español e inglés** | Se cambia en cualquier momento desde el menú o la pantalla de acceso.                                                                                                      |
+|                        |                                                                                                                                                                                                   |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Inicio**             | Saludo, totales del año, estimados recientes, clientes con más cotizado, productos nuevos y lo que está pendiente (borradores, estimados sin respuesta, datos que faltan).                        |
+| **Clientes**           | Lista con búsqueda y filtros, formulario completo, aviso de nombres repetidos e importación desde QuickBooks (Excel, CSV o IIF) con vista previa.                                                 |
+| **Productos**          | Catálogo con foto, Ref., UPC, tamaño, pack, cajas por pallet y precio por caja y por unidad. Filtro de datos faltantes y exportación a Excel para el proveedor.                                   |
+| **Estimados**          | Proformas con la serie `PF-año-número`, estados (borrador, enviado, aceptado, rechazado) y PDF con el mismo formato de siempre, uno o varios a la vez.                                            |
+| **Catálogo**           | PDF del catálogo con fotos, con o sin precios, eligiendo qué productos entran.                                                                                                                    |
+| **Usuarios**           | Solo administradores. Alta con contraseña temporal o por correo, roles, activar o desactivar y borrar cuentas.                                                                                    |
+| **Español e inglés**   | Se cambia en cualquier momento desde el menú o la pantalla de acceso.                                                                                                                             |
+| **App en el teléfono** | Se instala desde el navegador (Android: «Instalar app»; iPhone: Compartir › «Agregar a inicio») y abre a pantalla completa con su ícono. Avisa cuando hay versión nueva y cuando no hay internet. |
 
-**Seguridad.** Se entra con correo y contraseña; no hay registro público. La sesión se cierra sola tras 15 minutos sin uso, con un aviso un minuto antes. Las reglas de Firestore y Storage protegen los datos.
+**Seguridad.** Se entra con correo y contraseña; no hay registro público. La sesión se cierra sola tras 15 minutos sin uso, con un aviso un minuto antes. Las reglas de Firestore y Storage protegen los datos, y Hosting envía una política de seguridad (CSP) que solo deja cargar código propio y hablar con Firebase.
 
 ---
 

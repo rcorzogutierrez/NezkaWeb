@@ -72,6 +72,15 @@ export const en: Messages = {
       logout: 'Sign out',
     },
   },
+  connection: {
+    offline: 'No internet connection. The app picks up as soon as it is back.',
+  },
+  update: {
+    available: 'A new version of the app is available.',
+    reload: 'Update',
+    dismiss: 'Later',
+    unsaved: 'Save your changes before updating, or they will be lost.',
+  },
   session: {
     idle: {
       title: 'Are you still there?',

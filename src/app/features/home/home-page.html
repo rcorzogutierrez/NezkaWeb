@@ -96,7 +96,8 @@
   </section>
 
   <div class="mt-6 grid items-start gap-6 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
-    <div class="grid gap-6">
+    <!-- On phones the two columns melt into one list, with "needs attention" on top. -->
+    <div class="contents lg:grid lg:gap-6">
       <!-- Recent estimates, under the proforma's blue header -->
       <section
         class="overflow-hidden rounded-2xl border border-line bg-white"
@@ -216,9 +217,12 @@
       </section>
     </div>
 
-    <div class="grid gap-6">
+    <div class="contents lg:grid lg:gap-6">
       <!-- What someone should pick up next -->
-      <section class="rounded-2xl border border-line bg-white" aria-labelledby="home-attention">
+      <section
+        class="rounded-2xl border border-line bg-white max-lg:order-first"
+        aria-labelledby="home-attention"
+      >
         <h2
           id="home-attention"
           class="border-b border-line px-5 py-3.5 text-base font-semibold text-ink"

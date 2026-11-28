@@ -71,6 +71,15 @@ export const es = {
       logout: 'Cerrar sesión',
     },
   },
+  connection: {
+    offline: 'Sin conexión a internet. La app sigue en cuanto vuelva.',
+  },
+  update: {
+    available: 'Hay una versión nueva de la app.',
+    reload: 'Actualizar',
+    dismiss: 'Más tarde',
+    unsaved: 'Guarda tus cambios antes de actualizar, o se perderán.',
+  },
   session: {
     idle: {
       title: '¿Sigues ahí?',

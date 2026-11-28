@@ -58,3 +58,7 @@ Selection in brand tint, brand caret, 2px brand focus ring with offset, thin neu
 ## Touch
 
 On touch screens (`pointer-coarse:`) every control is at least 44px tall, row checkboxes are 24px inside a 44px label, and text fields use 16px type so iOS Safari does not zoom on focus.
+
+## Installed app (PWA)
+
+`public/manifest.webmanifest` and the Angular service worker (`ngsw-config.json`) make the site installable. The icon is the blue "E" tile with the red band (`public/brand/icon-*.png`; the maskable ones keep the mark inside the safe zone). Two floating notices sit outside the shell, in `App`: a dark pill at the top while offline (`OfflineBanner`) and a white card at the bottom when a new version is ready (`UpdateBanner`), which never reloads by itself so no form is lost.

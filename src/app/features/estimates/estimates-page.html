@@ -192,9 +192,11 @@
                 class="align-middle transition-colors hover:bg-brand-50/40 max-lg:relative max-lg:grid max-lg:grid-cols-[minmax(0,1fr)_auto] max-lg:gap-x-3 max-lg:gap-y-1 max-lg:px-4 max-lg:py-3 max-lg:active:bg-brand-50/60"
                 [class.text-ink-muted]="e.status === 'rejected'"
               >
-                <td class="py-3 pr-3 pl-5 whitespace-nowrap max-lg:p-0 max-lg:whitespace-normal">
+                <td
+                  class="py-3 pr-3 pl-5 whitespace-nowrap max-lg:flex max-lg:items-center max-lg:p-0"
+                >
                   <label
-                    class="relative z-10 -my-2.5 mr-0.5 -ml-2.5 inline-grid cursor-pointer place-items-center p-2.5 align-middle"
+                    class="relative z-10 -my-2.5 mr-0.5 -ml-2.5 inline-grid shrink-0 cursor-pointer place-items-center p-2.5 align-middle"
                   >
                     <input
                       type="checkbox"
@@ -204,12 +206,17 @@
                       (change)="toggleMark(e.id, $any($event.target).checked)"
                     />
                   </label>
-                  <a
-                    [routerLink]="e.id"
-                    class="font-bold text-ink tabular-nums decoration-brand-200 decoration-[0.09em] underline-offset-[0.2em] hover:text-brand-700 hover:underline max-lg:after:absolute max-lg:after:inset-0"
-                    >{{ e.number }}</a
-                  >
-                  <span class="text-sm text-ink-muted lg:hidden"> · {{ date(e.date) }}</span>
+                  <!-- On phones the date sits under the number, so neither one breaks. -->
+                  <span class="min-w-0 lg:contents">
+                    <a
+                      [routerLink]="e.id"
+                      class="font-bold text-ink tabular-nums decoration-brand-200 decoration-[0.09em] underline-offset-[0.2em] hover:text-brand-700 hover:underline max-lg:after:absolute max-lg:after:inset-0"
+                      >{{ e.number }}</a
+                    >
+                    <span class="block text-sm text-ink-muted tabular-nums lg:hidden">{{
+                      date(e.date)
+                    }}</span>
+                  </span>
                 </td>
                 <td class="min-w-0 px-3 py-3 max-lg:col-start-1 max-lg:p-0">
                   <p class="font-semibold text-ink">{{ e.clientName || t().estimates.noClient }}</p>
