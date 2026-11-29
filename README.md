@@ -98,6 +98,8 @@ Tras el primer deploy, abre el sitio y usa **Crea la cuenta de administrador** e
 
 La configuración web de Firebase (`src/environments/environment.ts`) no es secreta: los datos los protegen Auth y las reglas.
 
+**App Check** (opcional, recomendado): en **App Check › Apps** registra la app web con el proveedor reCAPTCHA Enterprise y el dominio `nezka-web.web.app` (y `nezka-web.firebaseapp.com`). Copia la clave del sitio en `appCheckSiteKey` de `src/environments/environment.ts` y publica. Cuando la pestaña **APIs** muestre casi todas las solicitudes como verificadas, pulsa **Aplicar** en Cloud Firestore, Cloud Storage y Authentication. Con la clave vacía, App Check queda apagado.
+
 </details>
 
 ---

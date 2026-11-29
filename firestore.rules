@@ -175,6 +175,7 @@ service cloud.firestore {
           'reference', 'status', 'notes', 'lines', 'totalBoxes', 'total',
           'createdAt', 'createdBy', 'updatedAt', 'updatedBy'])
         && data.number is string && data.number.size() > 0 && data.number.size() <= 30
+        && data.number.matches('^[A-Za-z0-9][^/]*$')
         && data.clientId is string && data.clientId.size() > 0
         && exists(/databases/$(database)/documents/clients/$(data.clientId))
         && shortText(data, 'clientName', 200)
@@ -190,17 +191,50 @@ service cloud.firestore {
         && data.updatedBy == request.auth.uid;
     }
 
+    function estimatePath(id) {
+      return /databases/$(database)/documents/estimates/$(id);
+    }
+
+    function numberPath(number) {
+      return /databases/$(database)/documents/estimateNumbers/$(number.lower());
+    }
+
+    // The estimate's number is reserved for it in the same write (see estimateNumbers).
+    function ownsNumber(estimateId, number) {
+      return existsAfter(numberPath(number))
+        && getAfter(numberPath(number)).data.estimateId == estimateId;
+    }
+
     match /estimates/{estimateId} {
       allow read: if isActive();
       allow create: if isActive()
         && validEstimate(request.resource.data)
+        && ownsNumber(estimateId, request.resource.data.number)
         && request.resource.data.createdAt == request.time
         && request.resource.data.createdBy == request.auth.uid;
       allow update: if isActive()
         && validEstimate(request.resource.data)
+        && ownsNumber(estimateId, request.resource.data.number)
         && request.resource.data.createdAt == resource.data.createdAt
         && request.resource.data.createdBy == resource.data.createdBy;
       allow delete: if isAdmin();
+    }
+
+    // Estimate numbers: one document per number (its id is the number in lower case) that
+    // names the estimate owning it. A reservation is created only together with that estimate,
+    // never changed, and removed only when the estimate no longer has that number. So two
+    // estimates can never share a number, even when two people save at once.
+    match /estimateNumbers/{key} {
+      allow get: if isActive();
+      allow create: if isActive()
+        && request.resource.data.keys().hasOnly(['estimateId'])
+        && request.resource.data.estimateId is string
+        && existsAfter(estimatePath(request.resource.data.estimateId))
+        && getAfter(estimatePath(request.resource.data.estimateId)).data.number.lower() == key;
+      allow update: if false;
+      allow delete: if isActive()
+        && (!existsAfter(estimatePath(resource.data.estimateId))
+          || getAfter(estimatePath(resource.data.estimateId)).data.number.lower() != key);
     }
 
     match /settings/setup {

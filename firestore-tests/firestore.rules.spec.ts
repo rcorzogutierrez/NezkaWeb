@@ -8,13 +8,14 @@ import { readFileSync } from 'node:fs';
 import {
   doc,
   getDoc,
+  runTransaction,
   serverTimestamp,
   setDoc,
   updateDoc,
   writeBatch,
   deleteDoc,
 } from 'firebase/firestore';
-import { afterAll, beforeAll, beforeEach, describe, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 let env: RulesTestEnvironment;
 
@@ -407,12 +408,26 @@ describe('estimates', () => {
     });
     await env.withSecurityRulesDisabled(async (ctx) => {
       await setDoc(doc(ctx.firestore(), 'estimates/e1'), estimate('ana'));
+      await setDoc(doc(ctx.firestore(), 'estimateNumbers/pf-2026-1028'), { estimateId: 'e1' });
     });
   });
 
+  /** Writes an estimate together with the reservation of its number, as the app does. */
+  function saveWithNumber(uid: string, id: string, data: Record<string, unknown>) {
+    const db = as(uid);
+    const batch = writeBatch(db);
+    batch.set(doc(db, `estimates/${id}`), data);
+    batch.set(doc(db, `estimateNumbers/${String(data['number']).toLowerCase()}`), {
+      estimateId: id,
+    });
+    return batch.commit();
+  }
+
   it('active users read, create and edit estimates', async () => {
     await assertSucceeds(getDoc(doc(as('beto'), 'estimates/e1')));
-    await assertSucceeds(setDoc(doc(as('beto'), 'estimates/e2'), estimate('beto')));
+    await assertSucceeds(
+      saveWithNumber('beto', 'e2', estimate('beto', { number: 'PF-2026-1029' })),
+    );
     await assertSucceeds(
       updateDoc(doc(as('beto'), 'estimates/e1'), {
         status: 'accepted',
@@ -428,19 +443,115 @@ describe('estimates', () => {
   });
 
   it('rejects unknown clients, statuses, dates and empty estimates', async () => {
-    const bad = (extra: Record<string, unknown>) =>
-      assertFails(setDoc(doc(as('beto'), 'estimates/x'), estimate('beto', extra)));
+    const bad = (extra: Record<string, unknown>) => {
+      const db = as('beto');
+      const batch = writeBatch(db);
+      batch.set(doc(db, 'estimates/x'), estimate('beto', { number: 'PF-2026-1030', ...extra }));
+      batch.set(doc(db, 'estimateNumbers/pf-2026-1030'), { estimateId: 'x' });
+      return assertFails(batch.commit());
+    };
     await bad({ clientId: 'nobody' });
     await bad({ status: 'Enviado' });
     await bad({ date: '28/10/2026' });
     await bad({ lines: [] });
     await bad({ number: '' });
+    await bad({ number: 'PF/2026' });
     await bad({ createdBy: 'ana' });
+  });
+
+  it('needs the number reserved for the estimate in the same write', async () => {
+    const db = as('beto');
+    await assertFails(
+      setDoc(doc(db, 'estimates/e2'), estimate('beto', { number: 'PF-2026-1029' })),
+    );
+    // A reservation alone, or one naming another number, is refused.
+    await assertFails(setDoc(doc(db, 'estimateNumbers/pf-2026-1029'), { estimateId: 'e2' }));
+    const batch = writeBatch(db);
+    batch.set(doc(db, 'estimates/e2'), estimate('beto', { number: 'PF-2026-1029' }));
+    batch.set(doc(db, 'estimateNumbers/pf-2026-9999'), { estimateId: 'e2' });
+    await assertFails(batch.commit());
+  });
+
+  it('two estimates never share a number, whatever the case', async () => {
+    await assertFails(saveWithNumber('beto', 'e2', estimate('beto')));
+    await assertFails(saveWithNumber('beto', 'e2', estimate('beto', { number: 'pf-2026-1028' })));
+    await assertFails(
+      updateDoc(doc(as('beto'), 'estimateNumbers/pf-2026-1028'), { estimateId: 'e2' }),
+    );
+  });
+
+  it('a new number replaces the old reservation', async () => {
+    const db = as('beto');
+    const batch = writeBatch(db);
+    batch.update(doc(db, 'estimates/e1'), {
+      number: 'PF-2026-2000',
+      updatedAt: serverTimestamp(),
+      updatedBy: 'beto',
+    });
+    batch.set(doc(db, 'estimateNumbers/pf-2026-2000'), { estimateId: 'e1' });
+    batch.delete(doc(db, 'estimateNumbers/pf-2026-1028'));
+    await assertSucceeds(batch.commit());
+    // The freed number can be used by another estimate.
+    await assertSucceeds(saveWithNumber('beto', 'e2', estimate('beto')));
+  });
+
+  it('saving in a transaction, as the app does, keeps numbers unique', async () => {
+    const db = as('beto');
+    const save = (id: string, number: string) =>
+      runTransaction(db, async (tx) => {
+        const claimRef = doc(db, `estimateNumbers/${number.toLowerCase()}`);
+        const claim = await tx.get(claimRef);
+        if (claim.exists() && claim.data()['estimateId'] !== id) throw new Error('taken');
+        if (!claim.exists()) tx.set(claimRef, { estimateId: id });
+        tx.set(doc(db, `estimates/${id}`), estimate('beto', { number }));
+      });
+    await assertSucceeds(save('e2', 'PF-2026-1029'));
+    await expect(save('e3', 'PF-2026-1029')).rejects.toThrow('taken');
+  });
+
+  it('a reservation stays while its estimate has that number', async () => {
+    await assertFails(deleteDoc(doc(as('beto'), 'estimateNumbers/pf-2026-1028')));
+    await assertFails(deleteDoc(doc(as('ana'), 'estimateNumbers/pf-2026-1028')));
+  });
+
+  it('an older estimate without a reservation gets one when edited', async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(
+        doc(ctx.firestore(), 'estimates/old'),
+        estimate('ana', { number: 'PF-2025-1001' }),
+      );
+    });
+    const db = as('beto');
+    await assertFails(
+      updateDoc(doc(db, 'estimates/old'), {
+        status: 'accepted',
+        updatedAt: serverTimestamp(),
+        updatedBy: 'beto',
+      }),
+    );
+    const batch = writeBatch(db);
+    batch.update(doc(db, 'estimates/old'), {
+      status: 'accepted',
+      updatedAt: serverTimestamp(),
+      updatedBy: 'beto',
+    });
+    batch.set(doc(db, 'estimateNumbers/pf-2025-1001'), { estimateId: 'old' });
+    await assertSucceeds(batch.commit());
   });
 
   it('only administrators delete estimates', async () => {
     await assertFails(deleteDoc(doc(as('beto'), 'estimates/e1')));
-    await assertSucceeds(deleteDoc(doc(as('ana'), 'estimates/e1')));
+    const db = as('ana');
+    const batch = writeBatch(db);
+    batch.delete(doc(db, 'estimates/e1'));
+    batch.delete(doc(db, 'estimateNumbers/pf-2026-1028'));
+    await assertSucceeds(batch.commit());
+  });
+
+  it('people without access cannot read reservations', async () => {
+    await assertSucceeds(getDoc(doc(as('beto'), 'estimateNumbers/pf-2026-1028')));
+    await assertFails(getDoc(doc(as('carla'), 'estimateNumbers/pf-2026-1028')));
+    await assertFails(getDoc(doc(anonymous(), 'estimateNumbers/pf-2026-1028')));
   });
 });
 

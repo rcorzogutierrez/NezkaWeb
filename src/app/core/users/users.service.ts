@@ -1,5 +1,5 @@
 import { DestroyRef, Service, inject, signal } from '@angular/core';
-import { type FirebaseApp, FirebaseError, getApps, initializeApp } from 'firebase/app';
+import { FirebaseError, getApps, initializeApp } from 'firebase/app';
 import {
   type Auth,
   createUserWithEmailAndPassword,
@@ -10,7 +10,12 @@ import {
   signOut,
   updatePassword,
 } from 'firebase/auth';
-import { APP_ENVIRONMENT, FIREBASE_AUTH, createAuth } from '../firebase/firebase.providers';
+import {
+  APP_ENVIRONMENT,
+  FIREBASE_AUTH,
+  createAuth,
+  startAppCheck,
+} from '../firebase/firebase.providers';
 import { FirestoreLoader } from '../firebase/firestore.loader';
 import {
   SETUP_DOC,
@@ -209,9 +214,12 @@ export class UsersService {
 
   private getProvisioningAuth(): Auth {
     if (!this.provisioningAuth) {
-      const app: FirebaseApp =
-        getApps().find((a) => a.name === PROVISIONING_APP) ??
-        initializeApp(this.env.firebase, PROVISIONING_APP);
+      let app = getApps().find((a) => a.name === PROVISIONING_APP);
+      if (!app) {
+        app = initializeApp(this.env.firebase, PROVISIONING_APP);
+        // Creating accounts goes through Auth, which App Check may protect too.
+        startAppCheck(app, this.env);
+      }
       this.provisioningAuth = createAuth(app, this.env, inMemoryPersistence);
     }
     return this.provisioningAuth;

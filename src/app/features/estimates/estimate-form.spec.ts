@@ -24,6 +24,7 @@ import {
   testProduct,
 } from '../../../testing/products-service.mock';
 import { useLanguage } from '../../../testing/setup';
+import { EstimateNumberTakenError } from '../../core/estimates/estimate';
 import { PdfService } from '../../core/pdf/pdf.service';
 import { EstimateForm } from './estimate-form';
 
@@ -100,8 +101,9 @@ describe('EstimateForm', () => {
     submit(page);
     await settle();
     expect(estimates.save).toHaveBeenCalledTimes(1);
-    const [id, data, savedClient] = estimates.save.mock.calls[0];
+    const [id, data, savedClient, options] = estimates.save.mock.calls[0];
     expect(id).toBeUndefined();
+    expect(options).toEqual({ autoNumber: true });
     expect(savedClient.name).toBe('Tree Logistics');
     expect(data).toEqual(
       expect.objectContaining({ number: 'PF-2026-1029', clientId: 'tree', status: 'draft' }),
@@ -124,11 +126,24 @@ describe('EstimateForm', () => {
 
   it('stops on a duplicate number', async () => {
     await open('/estimates/e1');
-    estimates.numberTaken.mockResolvedValue(true);
+    estimates.save.mockRejectedValueOnce(new EstimateNumberTakenError('PF-2026-1028'));
+    submit(page);
+    await settle();
+    expect(estimates.save.mock.calls[0][3]).toEqual({ autoNumber: false });
+    expect(page.textContent).toContain('There is already an estimate numbered PF-2026-1028.');
+    expect(TestBed.inject(Router).url).toBe('/estimates/e1');
+  });
+
+  it('refuses a number with a slash', async () => {
+    await open('/estimates/e1');
+    const number = inputByLabel(page, 'Number');
+    number.value = 'PF/2026';
+    number.dispatchEvent(new Event('input'));
+    number.dispatchEvent(new Event('blur'));
     submit(page);
     await settle();
     expect(estimates.save).not.toHaveBeenCalled();
-    expect(page.textContent).toContain('There is already an estimate numbered PF-2026-1028.');
+    expect(page.textContent).toContain('Start with a letter or a digit and do not use "/".');
   });
 
   it('offers the PDF only while there are no unsaved changes', async () => {

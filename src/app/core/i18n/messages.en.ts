@@ -602,6 +602,7 @@ export const en: Messages = {
       needClient: 'Choose a client.',
       needLines: 'Add at least one product.',
       badLines: 'Fix the boxes and prices marked.',
+      numberInvalid: 'Start with a letter or a digit and do not use "/".',
       numberTaken: (number: string) => `There is already an estimate numbered ${number}.`,
       submit: 'Save estimate',
       submitting: 'Saving…',

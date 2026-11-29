@@ -611,6 +611,7 @@ export const es = {
       needClient: 'Elige un cliente.',
       needLines: 'Agrega al menos un producto.',
       badLines: 'Corrige las cajas y precios marcados.',
+      numberInvalid: 'Empieza con una letra o un número y no uses "/".',
       numberTaken: (number: string) => `Ya existe un estimado con el número ${number}.`,
       submit: 'Guardar estimado',
       submitting: 'Guardando…',

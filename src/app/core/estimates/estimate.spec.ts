@@ -4,6 +4,8 @@ import {
   addProduct,
   displayDate,
   isIsoDate,
+  isValidNumber,
+  numberKey,
   linkLines,
   longDate,
   matchesEstimateSearch,
@@ -18,6 +20,14 @@ describe('estimate helpers', () => {
   it('continues the PF-year-NNNN series after 1000, like the desktop app', () => {
     expect(nextNumber(2026, [])).toBe('PF-2026-1001');
     expect(nextNumber(2026, ['PF-2026-1028', 'PF-2025-1500', 'PF-2026-X'])).toBe('PF-2026-1029');
+  });
+
+  it('keys numbers without case and accepts only numbers the rules allow', () => {
+    expect(numberKey(' PF-2026-1028 ')).toBe('pf-2026-1028');
+    expect(isValidNumber('PF-2026-1028')).toBe(true);
+    expect(isValidNumber('PF/2026')).toBe(false);
+    expect(isValidNumber('.')).toBe(false);
+    expect(isValidNumber('__x__')).toBe(false);
   });
 
   it('reads and shows dates', () => {

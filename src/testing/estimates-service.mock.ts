@@ -57,10 +57,15 @@ export function createEstimatesServiceMock(list: readonly Estimate[] = []) {
         (estimates() ?? []).map((e) => e.number),
       ),
     ),
-    numberTaken: vi.fn(async () => false),
     save: vi.fn(
-      async (...args: [string | undefined, EstimateData, Pick<Client, 'name' | 'branch'>]) =>
-        args[0] ?? 'new-id',
+      async (
+        ...args: [
+          string | undefined,
+          EstimateData,
+          Pick<Client, 'name' | 'branch'>,
+          { autoNumber?: boolean }?,
+        ]
+      ) => ({ id: args[0] ?? 'new-id', number: args[1].number }),
     ),
     remove: vi.fn(async () => undefined),
   };
