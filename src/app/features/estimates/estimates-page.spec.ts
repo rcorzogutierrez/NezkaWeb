@@ -95,4 +95,17 @@ describe('EstimatesPage', () => {
     await harness.fixture.whenStable();
     expect(boxes().some((b) => b.checked)).toBe(false);
   });
+
+  it('offers "mark all" above the list on phones, where the column headers are hidden', async () => {
+    await open('/estimates?status=all');
+    const phoneAll = [...page.querySelectorAll('label')]
+      .find((l) => l.textContent?.trim() === 'Mark all listed')
+      ?.querySelector('input') as HTMLInputElement;
+    expect(phoneAll.closest('label')?.classList).toContain('lg:hidden');
+    phoneAll.checked = true;
+    phoneAll.dispatchEvent(new Event('change'));
+    await harness.fixture.whenStable();
+    expect(page.textContent).toContain('2 marked');
+    expect(page.querySelector('thead')?.classList).toContain('max-lg:hidden');
+  });
 });

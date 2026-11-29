@@ -57,6 +57,15 @@ describe('ClientsPage', () => {
     expect(page.textContent).toContain('3 clients');
   });
 
+  it('labels each figure for screen readers in the phone card layout', async () => {
+    await open('/clients');
+    const labels = [...page.querySelectorAll('tbody tr')[2].querySelectorAll('.sr-only')].map((l) =>
+      l.textContent?.trim(),
+    );
+    expect(labels).toEqual(['Phone:', 'Location:']);
+    expect(page.querySelector('thead')?.classList).toContain('max-lg:hidden');
+  });
+
   it('filters by search text and keeps it in the URL', async () => {
     await open('/clients');
     search('hialeah');

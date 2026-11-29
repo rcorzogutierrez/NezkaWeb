@@ -130,7 +130,7 @@
             }}
           </caption>
           <thead
-            class="bg-brand-600 text-xs font-bold tracking-wide text-white uppercase max-lg:sr-only"
+            class="bg-brand-600 text-xs font-bold tracking-wide text-white uppercase max-lg:hidden"
           >
             <tr>
               <th scope="col" class="px-5 py-3">{{ t().clients.colClient }}</th>
@@ -160,7 +160,10 @@
                 </td>
                 <td class="px-5 py-3.5 max-lg:col-span-2 max-lg:row-start-2 max-lg:p-0">
                   @if (client.contactName) {
-                    <p class="text-ink">{{ client.contactName }}</p>
+                    <p class="text-ink">
+                      <span class="sr-only lg:hidden">{{ t().clients.colContact }}: </span
+                      >{{ client.contactName }}
+                    </p>
                   }
                   @if (client.email) {
                     <p class="text-sm break-all text-ink-muted">{{ client.email }}</p>
@@ -169,12 +172,17 @@
                 <td
                   class="px-5 py-3.5 whitespace-nowrap text-ink tabular-nums max-lg:col-span-2 max-lg:p-0 max-lg:text-sm max-lg:text-ink-muted"
                 >
-                  {{ phone(client) }}
+                  @if (phone(client); as tel) {
+                    <span class="sr-only lg:hidden">{{ t().clients.colPhone }}: </span>{{ tel }}
+                  }
                 </td>
                 <td
                   class="px-5 py-3.5 text-ink max-lg:col-span-2 max-lg:p-0 max-lg:text-sm max-lg:text-ink-muted"
                 >
-                  {{ location(client) }}
+                  @if (location(client); as place) {
+                    <span class="sr-only lg:hidden">{{ t().clients.colLocation }}: </span
+                    >{{ place }}
+                  }
                 </td>
                 <td class="px-5 py-3.5 max-lg:col-start-2 max-lg:row-start-1 max-lg:p-0">
                   <app-status-badge [active]="client.active">{{
