@@ -321,7 +321,7 @@
               }}
             </caption>
             <thead
-              class="bg-brand-600 text-xs font-bold tracking-wide text-white uppercase max-lg:sr-only"
+              class="bg-brand-600 text-xs font-bold tracking-wide text-white uppercase max-lg:hidden"
             >
               <tr>
                 <th scope="col" class="w-px py-3 pr-2 pl-4">{{ t().estimates.form.colPhoto }}</th>
@@ -423,7 +423,8 @@
                   <td
                     class="px-3 py-2 text-right font-bold whitespace-nowrap text-ink tabular-nums max-lg:col-span-3 max-lg:col-start-1 max-lg:row-start-3 max-lg:p-0"
                   >
-                    {{ money(v.total) }}
+                    <span class="sr-only lg:hidden">{{ t().estimates.form.colTotal }}: </span
+                    >{{ money(v.total) }}
                     @if (v.boxesInvalid || v.priceInvalid) {
                       <p
                         [id]="'line-error-' + i"

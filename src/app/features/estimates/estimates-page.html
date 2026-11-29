@@ -152,6 +152,19 @@
             </button>
           </div>
         }
+        <!-- Phones and tablets hide the column headers, so "mark all" moves here. -->
+        <label
+          class="flex min-h-11 w-fit cursor-pointer items-center gap-3 px-4 text-sm font-semibold text-ink-muted select-none sm:px-5 lg:hidden"
+        >
+          <input
+            type="checkbox"
+            class="size-4 cursor-pointer accent-brand-600 pointer-coarse:size-6"
+            [checked]="allMarked()"
+            [indeterminate]="markedShown().length > 0 && !allMarked()"
+            (change)="markAll($any($event.target).checked)"
+          />
+          {{ t().estimates.markAll }}
+        </label>
         <table class="w-full text-left text-[0.9375rem] max-lg:block">
           <caption class="sr-only">
             {{
@@ -159,7 +172,7 @@
             }}
           </caption>
           <thead
-            class="bg-brand-600 text-xs font-bold tracking-wide text-white uppercase max-lg:sr-only"
+            class="bg-brand-600 text-xs font-bold tracking-wide text-white uppercase max-lg:hidden"
           >
             <tr>
               <th scope="col" class="py-3 pr-3 pl-5">
@@ -236,7 +249,8 @@
                 <td
                   class="px-3 py-3 text-right font-bold whitespace-nowrap text-ink tabular-nums max-lg:col-start-2 max-lg:row-start-2 max-lg:p-0 max-lg:whitespace-normal"
                 >
-                  {{ money(e.total) }}
+                  <span class="sr-only lg:hidden">{{ t().estimates.colTotal }}: </span
+                  >{{ money(e.total) }}
                   <span
                     class="block text-xs font-medium whitespace-nowrap text-ink-muted lg:hidden"
                   >

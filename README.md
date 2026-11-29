@@ -38,7 +38,7 @@ NezkaWeb es la versión web de [nezka-invoice](https://github.com/rcorzogutierre
 | **Español e inglés**   | Se cambia en cualquier momento desde el menú o la pantalla de acceso.                                                                                                                             |
 | **App en el teléfono** | Se instala desde el navegador (Android: «Instalar app»; iPhone: Compartir › «Agregar a inicio») y abre a pantalla completa con su ícono. Avisa cuando hay versión nueva y cuando no hay internet. |
 
-**Seguridad.** Se entra con correo y contraseña; no hay registro público. La sesión se cierra sola tras 15 minutos sin uso, con un aviso un minuto antes. Las reglas de Firestore y Storage protegen los datos, y Hosting envía una política de seguridad (CSP) que solo deja cargar código propio y hablar con Firebase.
+**Seguridad.** Se entra con correo y contraseña; no hay registro público. La sesión se cierra sola tras 15 minutos sin uso, con un aviso un minuto antes. Las reglas de Firestore y Storage protegen los datos, y Hosting envía una política de seguridad (CSP) que solo deja cargar código propio y hablar con Firebase. También apaga cámara, micrófono y ubicación (`Permissions-Policy`), aísla la ventana (`Cross-Origin-Opener-Policy`) y prueba Trusted Types en modo solo-reporte: hoy solo avisa en la consola, porque el registro del service worker todavía no pasa por una política.
 
 ---
 
