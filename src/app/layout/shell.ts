@@ -1,5 +1,15 @@
 import { NgOptimizedImage } from '@angular/common';
-import { Component, computed, inject, signal } from '@angular/core';
+import {
+  Component,
+  DestroyRef,
+  type ElementRef,
+  Injector,
+  afterNextRender,
+  computed,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import {
   LucideDynamicIcon,
@@ -33,11 +43,14 @@ import { ADMIN_NAV_ITEMS, NAV_ITEMS } from './nav-items';
     IdleLogout,
   ],
   templateUrl: './shell.html',
-  host: { '(document:keydown.escape)': 'menuOpen.set(false)' },
+  host: { '(document:keydown.escape)': 'closeMenu()' },
 })
 export class Shell {
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
+  private readonly injector = inject(Injector);
+  private readonly menuToggle = viewChild<ElementRef<HTMLButtonElement>>('menuToggle');
+  private readonly menuClose = viewChild<ElementRef<HTMLButtonElement>>('menuClose');
 
   protected readonly t = inject(I18nService).t;
   protected readonly navItems = NAV_ITEMS;
@@ -57,7 +70,33 @@ export class Shell {
         filter((e) => e instanceof NavigationEnd),
         takeUntilDestroyed(),
       )
-      .subscribe(() => this.menuOpen.set(false));
+      .subscribe(() => this.closeMenu());
+
+    // The drawer only exists below the lg breakpoint: if the window grows past it while the
+    // menu is open, close it so the page does not stay inert.
+    const wide = globalThis.matchMedia?.('(min-width: 64rem)');
+    if (wide) {
+      const onChange = (e: MediaQueryListEvent) => {
+        if (e.matches) this.menuOpen.set(false);
+      };
+      wide.addEventListener('change', onChange);
+      inject(DestroyRef).onDestroy(() => wide.removeEventListener('change', onChange));
+    }
+  }
+
+  /**
+   * Phone and tablet menu, a modal drawer: the rest of the page is inert while it is open,
+   * focus moves to its close button and goes back to the menu button when it closes.
+   */
+  protected openMenu(): void {
+    this.menuOpen.set(true);
+    afterNextRender(() => this.menuClose()?.nativeElement.focus(), { injector: this.injector });
+  }
+
+  protected closeMenu(): void {
+    if (!this.menuOpen()) return;
+    this.menuOpen.set(false);
+    afterNextRender(() => this.menuToggle()?.nativeElement.focus(), { injector: this.injector });
   }
 
   protected async logout(): Promise<void> {

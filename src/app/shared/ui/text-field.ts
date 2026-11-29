@@ -21,7 +21,7 @@ let nextId = 0;
         [attr.aria-invalid]="showError()"
         [attr.aria-describedby]="describedBy()"
         spellcheck="false"
-        class="block h-11 w-full rounded-lg border bg-white px-3.5 text-[0.9375rem] text-ink shadow-xs transition-[border-color,box-shadow] duration-150 outline-none placeholder:text-ink-subtle focus:border-brand-600 focus:ring-3 focus:ring-brand-600/20 disabled:bg-canvas disabled:text-ink-muted"
+        class="block h-11 w-full rounded-lg border bg-white px-3.5 text-[0.9375rem] text-ink shadow-xs outline-hidden transition-[border-color,box-shadow] duration-150 placeholder:text-ink-subtle focus:border-brand-600 focus:ring-3 focus:ring-brand-600/20 disabled:bg-canvas disabled:text-ink-muted"
         [class.pr-11]="type() === 'password'"
         [class.border-line-strong]="!showError()"
         [class.border-danger-600]="showError()"
