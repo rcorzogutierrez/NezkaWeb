@@ -1,9 +1,10 @@
 <div class="brand-rule sticky top-0 z-30" aria-hidden="true"></div>
 
-<a href="#content" class="skip-link">{{ t().app.skipToContent }}</a>
+<a href="#content" class="skip-link" [inert]="menuOpen()">{{ t().app.skipToContent }}</a>
 
 <!-- Phone and tablet: compact bar with the menu button -->
 <header
+  [inert]="menuOpen()"
   class="sticky top-2 z-20 flex h-16 items-center justify-between border-b border-line bg-white px-4 lg:hidden"
 >
   <img
@@ -14,18 +15,15 @@
     class="h-10 w-auto"
   />
   <button
+    #menuToggle
     type="button"
     class="btn-icon"
     aria-controls="navigation"
     [attr.aria-expanded]="menuOpen()"
-    [attr.aria-label]="menuOpen() ? t().nav.closeMenu : t().nav.openMenu"
-    (click)="menuOpen.set(!menuOpen())"
+    [attr.aria-label]="t().nav.openMenu"
+    (click)="openMenu()"
   >
-    @if (menuOpen()) {
-      <svg lucideX class="size-5" aria-hidden="true"></svg>
-    } @else {
-      <svg lucideMenu class="size-5" aria-hidden="true"></svg>
-    }
+    <svg lucideMenu class="size-5" aria-hidden="true"></svg>
   </button>
 </header>
 
@@ -33,7 +31,7 @@
   <div
     class="fixed inset-0 z-30 bg-ink/40 lg:hidden"
     aria-hidden="true"
-    (click)="menuOpen.set(false)"
+    (click)="closeMenu()"
   ></div>
 }
 
@@ -44,16 +42,29 @@
     [class.-translate-x-full]="!menuOpen()"
     [class.max-lg:invisible]="!menuOpen()"
     [attr.aria-label]="t().nav.sections"
+    [attr.role]="menuOpen() ? 'dialog' : null"
+    [attr.aria-modal]="menuOpen() ? 'true' : null"
   >
     <div class="px-6 pt-7 pb-6">
-      <img
-        ngSrc="brand/logo.webp"
-        width="600"
-        height="253"
-        priority
-        [alt]="t().app.company"
-        class="h-auto w-full max-w-[13.5rem]"
-      />
+      <div class="flex items-start gap-2">
+        <img
+          ngSrc="brand/logo.webp"
+          width="600"
+          height="253"
+          priority
+          [alt]="t().app.company"
+          class="h-auto w-full max-w-[13.5rem] min-w-0 flex-1"
+        />
+        <button
+          #menuClose
+          type="button"
+          class="btn-icon -mt-3 -mr-3 shrink-0 lg:hidden"
+          [attr.aria-label]="t().nav.closeMenu"
+          (click)="closeMenu()"
+        >
+          <svg lucideX class="size-5" aria-hidden="true"></svg>
+        </button>
+      </div>
       <p class="mt-2 text-xs text-ink-muted">{{ t().app.address }}</p>
     </div>
 
@@ -143,7 +154,12 @@
     }
   </aside>
 
-  <main id="content" tabindex="-1" class="min-w-0 px-4 py-8 outline-none sm:px-8 lg:px-10 lg:py-10">
+  <main
+    id="content"
+    tabindex="-1"
+    [inert]="menuOpen()"
+    class="min-w-0 px-4 py-8 outline-none sm:px-8 lg:px-10 lg:py-10"
+  >
     <router-outlet />
   </main>
 </div>

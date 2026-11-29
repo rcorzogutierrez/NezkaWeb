@@ -53,7 +53,7 @@
           type="search"
           autocomplete="off"
           spellcheck="false"
-          class="block h-11 w-full rounded-lg border border-line-strong bg-white pr-3.5 pl-10 text-[0.9375rem] text-ink transition-[border-color,box-shadow] duration-150 outline-none placeholder:text-ink-muted focus:border-brand-600 focus:ring-3 focus:ring-brand-600/20"
+          class="block h-11 w-full rounded-lg border border-line-strong bg-white pr-3.5 pl-10 text-[0.9375rem] text-ink outline-hidden transition-[border-color,box-shadow] duration-150 placeholder:text-ink-muted focus:border-brand-600 focus:ring-3 focus:ring-brand-600/20"
           [placeholder]="t().products.searchPlaceholder"
           [value]="search()"
           (input)="setSearch($any($event.target).value)"
@@ -64,7 +64,7 @@
         <label for="product-missing" class="sr-only">{{ t().products.missingLabel }}</label>
         <select
           id="product-missing"
-          class="h-11 w-full rounded-lg border border-line-strong bg-white pr-9 pl-3 text-sm font-medium text-ink focus:border-brand-600 focus:ring-3 focus:ring-brand-600/20 focus:outline-none"
+          class="h-11 w-full rounded-lg border border-line-strong bg-white pr-9 pl-3 text-sm font-medium text-ink focus:border-brand-600 focus:ring-3 focus:ring-brand-600/20 focus:outline-hidden"
           [value]="missingFilter()"
           (change)="setMissing($any($event.target).value)"
         >

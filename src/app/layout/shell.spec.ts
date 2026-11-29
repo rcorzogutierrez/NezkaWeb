@@ -80,4 +80,29 @@ describe('Shell', () => {
     await harness.fixture.whenStable();
     expect(toggle.getAttribute('aria-expanded')).toBe('false');
   });
+
+  it('makes the open menu a modal drawer and returns focus when it closes', async () => {
+    await open(testUser());
+    const toggle = page.querySelector('[aria-controls=navigation]') as HTMLButtonElement;
+    const drawer = page.querySelector('#navigation') as HTMLElement;
+    const main = page.querySelector('main') as HTMLElement;
+    expect(drawer.getAttribute('role')).toBeNull();
+    expect(main.inert).toBe(false);
+
+    toggle.click();
+    await harness.fixture.whenStable();
+    const close = drawer.querySelector('[aria-label="Close menu"]') as HTMLButtonElement;
+    expect(drawer.getAttribute('role')).toBe('dialog');
+    expect(drawer.getAttribute('aria-modal')).toBe('true');
+    expect(main.inert).toBe(true);
+    expect((page.querySelector('header') as HTMLElement).inert).toBe(true);
+    expect(document.activeElement).toBe(close);
+
+    close.click();
+    await harness.fixture.whenStable();
+    expect(drawer.getAttribute('role')).toBeNull();
+    expect(main.inert).toBe(false);
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(document.activeElement).toBe(toggle);
+  });
 });

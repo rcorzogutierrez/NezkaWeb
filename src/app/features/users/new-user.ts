@@ -104,7 +104,7 @@ const CONSOLE_USERS_URL =
                 type="radio"
                 [value]="role"
                 [formField]="userForm.role"
-                class="mt-0.5 size-4 accent-brand-600 focus:outline-none"
+                class="mt-0.5 size-4 accent-brand-600 focus:outline-hidden"
               />
               <span>
                 <span class="block text-[0.9375rem] font-semibold text-ink">
@@ -130,7 +130,7 @@ const CONSOLE_USERS_URL =
                 type="radio"
                 [value]="option"
                 [formField]="userForm.access"
-                class="mt-0.5 size-4 accent-brand-600 focus:outline-none"
+                class="mt-0.5 size-4 accent-brand-600 focus:outline-hidden"
               />
               <span>
                 <span class="block text-[0.9375rem] font-semibold text-ink">
