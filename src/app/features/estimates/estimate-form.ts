@@ -31,11 +31,13 @@ import {
   ESTIMATE_STATUSES,
   type Estimate,
   type EstimateData,
+  EstimateNumberTakenError,
   type EstimateLine,
   type EstimateStatus,
   MAX_BOXES,
   MAX_LINES,
   isIsoDate,
+  isValidNumber,
   lineFromProduct,
   lineTotal,
   linkLines,
@@ -401,6 +403,9 @@ export class EstimateForm {
       required(path.clientId);
       required(path.number);
       maxLength(path.number, ESTIMATE_MAX_LENGTH.number);
+      validate(path.number, ({ value }) =>
+        !value().trim() || isValidNumber(value()) ? null : { kind: 'estimateNumber' },
+      );
       maxLength(path.reference, ESTIMATE_MAX_LENGTH.reference);
       maxLength(path.notes, ESTIMATE_MAX_LENGTH.notes);
       validate(path.date, ({ value }) => (isIsoDate(value()) ? null : { kind: 'date' }));
@@ -419,17 +424,20 @@ export class EstimateForm {
           this.problems.set(problems);
           if (problems.length || !data || !client) return;
           const id = this.id();
+          let number = data.number;
           try {
-            if (await this.estimates.numberTaken(data.number, id)) {
-              this.problems.set([f.numberTaken(data.number)]);
-              return;
-            }
-            await this.estimates.save(id, data, client);
+            // A new estimate that kept the suggested number takes the next free one if
+            // someone else saved that number first.
+            const autoNumber = !id && data.number === this.suggested.value();
+            ({ number } = await this.estimates.save(id, data, client, { autoNumber }));
           } catch (e) {
-            this.error.set(errorKey(e));
+            if (e instanceof EstimateNumberTakenError) {
+              this.problems.set([f.numberTaken(e.number)]);
+            } else {
+              this.error.set(errorKey(e));
+            }
             return;
           }
-          const number = data.number;
           this.notices.show({
             tone: 'success',
             text: () =>

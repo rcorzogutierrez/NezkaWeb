@@ -49,6 +49,31 @@ export interface Estimate extends EstimateData {
 
 export const ESTIMATES_COLLECTION = 'estimates';
 
+/**
+ * One document per estimate number, keyed by the number in lower case, holding the id of the
+ * estimate that owns it. The rules only accept an estimate whose number is reserved for it, so
+ * two estimates can never share a number, even when two people save at the same moment.
+ */
+export const ESTIMATE_NUMBERS_COLLECTION = 'estimateNumbers';
+
+/** The id of a number's reservation document: the same number, ignoring case. */
+export function numberKey(number: string): string {
+  return number.trim().toLowerCase();
+}
+
+/** The rules need a number that starts with a letter or digit and has no "/". */
+export function isValidNumber(number: string): boolean {
+  return /^[A-Za-z0-9][^/]*$/.test(number.trim());
+}
+
+/** Thrown by `EstimatesService.save` when another estimate already has the number. */
+export class EstimateNumberTakenError extends Error {
+  constructor(readonly number: string) {
+    super(`Estimate number taken: ${number}`);
+    this.name = 'EstimateNumberTakenError';
+  }
+}
+
 /** Limits `firestore.rules` checks too. */
 export const ESTIMATE_MAX_LENGTH = { number: 30, reference: 200, notes: 2000 } as const;
 export const MAX_LINES = 300;

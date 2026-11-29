@@ -4,11 +4,14 @@ import { FIREBASE_AUTH } from '../firebase/firebase.providers';
 import { FirestoreLoader } from '../firebase/firestore.loader';
 import {
   ESTIMATES_COLLECTION,
+  ESTIMATE_NUMBERS_COLLECTION,
+  EstimateNumberTakenError,
   type Estimate,
   type EstimateData,
   compareEstimates,
   nextNumber,
   normalizeEstimate,
+  numberKey,
   toEstimate,
   totals,
 } from './estimate';
@@ -50,10 +53,10 @@ export class EstimatesService {
     return snap.exists() ? toEstimate(snap.id, snap.data()) : null;
   }
 
-  private async numbers(exceptId?: string): Promise<string[]> {
+  private async numbers(): Promise<string[]> {
     const { db, collection, getDocs } = await this.firestore.load();
     const snap = await getDocs(collection(db, ESTIMATES_COLLECTION));
-    return snap.docs.filter((d) => d.id !== exceptId).map((d) => String(d.data()['number'] ?? ''));
+    return snap.docs.map((d) => String(d.data()['number'] ?? ''));
   }
 
   /** The next free PF-<year>-NNNN number. */
@@ -61,22 +64,40 @@ export class EstimatesService {
     return nextNumber(year, await this.numbers());
   }
 
-  /** True when another estimate already uses this number (ignoring case). */
-  async numberTaken(number: string, exceptId?: string): Promise<boolean> {
-    const wanted = number.trim().toLowerCase();
-    return (await this.numbers(exceptId)).some((n) => n.trim().toLowerCase() === wanted);
-  }
-
-  /** Creates or updates an estimate. Returns its id. */
+  /**
+   * Creates or updates an estimate and reserves its number in the same transaction, so no
+   * other estimate can take it. With `autoNumber` (a new estimate that kept the suggested
+   * number) a number taken meanwhile is replaced by the next free one; otherwise it throws
+   * `EstimateNumberTakenError`. Returns the id and the number saved.
+   */
   async save(
     id: string | undefined,
     data: EstimateData,
     client: Pick<Client, 'name' | 'branch'>,
-  ): Promise<string> {
-    const { db, collection, doc, setDoc, updateDoc, serverTimestamp } = await this.firestore.load();
+    options: { autoNumber?: boolean } = {},
+  ): Promise<{ id: string; number: string }> {
+    let clean = normalizeEstimate(data);
+    for (let attempt = 0; ; attempt++) {
+      try {
+        return await this.write(id, clean, client);
+      } catch (error) {
+        if (!(error instanceof EstimateNumberTakenError) || !options.autoNumber || attempt >= 4) {
+          throw error;
+        }
+        const year = Number(clean.date.slice(0, 4));
+        clean = { ...clean, number: await this.nextNumber(year) };
+      }
+    }
+  }
+
+  private async write(
+    id: string | undefined,
+    clean: EstimateData,
+    client: Pick<Client, 'name' | 'branch'>,
+  ): Promise<{ id: string; number: string }> {
+    const { db, collection, doc, runTransaction, serverTimestamp } = await this.firestore.load();
     const ref = id ? doc(db, ESTIMATES_COLLECTION, id) : doc(collection(db, ESTIMATES_COLLECTION));
     const uid = this.auth.currentUser?.uid ?? null;
-    const clean = normalizeEstimate(data);
     const sums = totals(clean.lines);
     const values = {
       ...clean,
@@ -88,14 +109,43 @@ export class EstimatesService {
       updatedAt: serverTimestamp(),
       updatedBy: uid,
     };
-    if (id) await updateDoc(ref, values);
-    else await setDoc(ref, { ...values, createdAt: serverTimestamp(), createdBy: uid });
-    return ref.id;
+    const claimRef = doc(db, ESTIMATE_NUMBERS_COLLECTION, numberKey(clean.number));
+    await runTransaction(db, async (tx) => {
+      const claim = await tx.get(claimRef);
+      if (claim.exists() && claim.data()['estimateId'] !== ref.id) {
+        throw new EstimateNumberTakenError(clean.number);
+      }
+      // A changed number frees the old one.
+      const current = id ? await tx.get(ref) : null;
+      const oldNumber = current?.exists() ? String(current.data()['number'] ?? '') : '';
+      const oldRef =
+        oldNumber && numberKey(oldNumber) !== claimRef.id
+          ? doc(db, ESTIMATE_NUMBERS_COLLECTION, numberKey(oldNumber))
+          : null;
+      const oldClaim = oldRef ? await tx.get(oldRef) : null;
+
+      if (!claim.exists()) tx.set(claimRef, { estimateId: ref.id });
+      if (oldRef && oldClaim?.exists() && oldClaim.data()['estimateId'] === ref.id) {
+        tx.delete(oldRef);
+      }
+      if (id) tx.update(ref, values);
+      else tx.set(ref, { ...values, createdAt: serverTimestamp(), createdBy: uid });
+    });
+    return { id: ref.id, number: clean.number };
   }
 
   /** Administrators only (enforced by the rules). */
   async remove(id: string): Promise<void> {
-    const { db, doc, deleteDoc } = await this.firestore.load();
-    await deleteDoc(doc(db, ESTIMATES_COLLECTION, id));
+    const { db, doc, runTransaction } = await this.firestore.load();
+    const ref = doc(db, ESTIMATES_COLLECTION, id);
+    await runTransaction(db, async (tx) => {
+      const current = await tx.get(ref);
+      const number = current.exists() ? String(current.data()['number'] ?? '') : '';
+      const claimRef = number ? doc(db, ESTIMATE_NUMBERS_COLLECTION, numberKey(number)) : null;
+      const claim = claimRef ? await tx.get(claimRef) : null;
+      tx.delete(ref);
+      // Frees the number, so a new estimate can use it again.
+      if (claimRef && claim?.exists() && claim.data()['estimateId'] === id) tx.delete(claimRef);
+    });
   }
 }

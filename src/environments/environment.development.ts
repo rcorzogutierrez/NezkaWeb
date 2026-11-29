@@ -14,4 +14,5 @@ export const environment: AppEnvironment = {
     storageBucket: 'demo-nezka.appspot.com',
     appId: 'demo-app',
   },
+  appCheckSiteKey: '',
 };
