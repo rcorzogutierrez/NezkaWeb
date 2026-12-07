@@ -112,6 +112,15 @@ export const es = {
     userExists: 'Esa persona ya está en la lista de usuarios.',
     unknown: 'No se pudo completar la operación. Inténtalo de nuevo.',
   },
+  pager: {
+    label: 'Paginación',
+    range: (from: number, to: number, total: number) => `${from}–${to} de ${total}`,
+    previous: 'Página anterior',
+    next: 'Página siguiente',
+    page: (n: number) => `Página ${n}`,
+    pageOf: (n: number, pages: number) => `Página ${n} de ${pages}`,
+    perPage: 'Por página',
+  },
   home: {
     title: 'Inicio',
     greeting: {
@@ -208,7 +217,7 @@ export const es = {
     searchPlaceholder: 'Descripción, ref., UPC o notas…',
     markAll: 'Marcar todos',
     markNone: 'Desmarcar todos',
-    markVisibleHint: 'Afecta a los productos que se ven con la búsqueda actual.',
+    markVisibleHint: 'Afecta a todos los productos de la búsqueda actual, en todas las páginas.',
     caption: 'Productos del catálogo',
     colInclude: 'Incluir',
     include: (name: string) => `Incluir ${name} en el catálogo`,

@@ -1,4 +1,4 @@
-import { Component, DOCUMENT, computed, inject, signal } from '@angular/core';
+import { Component, DOCUMENT, computed, inject, linkedSignal, signal } from '@angular/core';
 import { NgOptimizedImage } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import {
@@ -20,6 +20,7 @@ import {
 } from '../../core/products/product';
 import { ProductsService } from '../../core/products/products.service';
 import { FormAlert } from '../../shared/ui/form-alert';
+import { DEFAULT_PAGE_SIZE, Paginator, pageSlice } from '../../shared/ui/paginator';
 
 /** Pick the products and download the catalog PDF, with or without prices. */
 @Component({
@@ -33,6 +34,7 @@ import { FormAlert } from '../../shared/ui/form-alert';
     LucideLoaderCircle,
     LucideSearch,
     FormAlert,
+    Paginator,
   ],
   templateUrl: './catalog-page.html',
 })
@@ -90,6 +92,17 @@ export class CatalogPage {
       return next;
     });
   }
+
+  /** Back to the first page whenever the list changes shape (search or inactive products). */
+  protected readonly page = linkedSignal({
+    source: () => [this.search(), this.includeInactive()],
+    computation: () => 1,
+  });
+  protected readonly pageSize = signal<number>(DEFAULT_PAGE_SIZE);
+  /** Only the rows of the current page are drawn; the PDF always takes every chosen product. */
+  protected readonly pageRows = computed(() =>
+    pageSlice(this.shown(), this.page(), this.pageSize()),
+  );
 
   protected readonly busy = signal(false);
   protected readonly failed = signal(false);
