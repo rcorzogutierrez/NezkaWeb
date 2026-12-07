@@ -191,6 +191,7 @@ export const en: Messages = {
     estimates: 'Estimates',
     catalog: 'Catalog',
     users: 'Users',
+    website: 'Website',
     nezka: 'Nezka',
     produce: 'Produce',
     producePrices: 'Prices',
@@ -777,6 +778,44 @@ export const en: Messages = {
       deleteConfirm: 'Delete',
       deleting: 'Deleting…',
     },
+  },
+  website: {
+    title: 'Website',
+    intro:
+      'What the Nezka section of the public website shows: only active products and, if you want, their price per box.',
+    nowTitle: 'On the website now',
+    loading: 'Loading…',
+    never: 'Nothing has been published yet. The website shows its fixed list, without prices.',
+    nowUnknown: 'Could not check what is published. You can publish anyway.',
+    publishedOn: (date) => `Published ${date}.`,
+    nowSummary: (n, prices) =>
+      `${n === 1 ? '1 product' : `${n} products`}, ${prices ? 'with prices per box' : 'without prices'}.`,
+    open: 'Open the website',
+    publishTitle: 'Publish',
+    showPrices: 'Show prices per box',
+    showPricesHint: 'Anyone will see them. Uncheck and publish again to take them off the website.',
+    summary: (n) => (n === 1 ? '1 product will be published' : `${n} products will be published`),
+    withoutPrice: (n) =>
+      n === 1
+        ? '1 active product without a price goes out without a price.'
+        : `${n} active products without a price go out without a price.`,
+    skip: {
+      inactive: (n) =>
+        n === 1 ? '1 inactive product is left out.' : `${n} inactive products are left out.`,
+      noRef: (n) =>
+        n === 1
+          ? '1 without a Ref. or description is left out.'
+          : `${n} without a Ref. or description are left out.`,
+      duplicateRef: (n) =>
+        n === 1 ? '1 with a repeated Ref. is left out.' : `${n} with a repeated Ref. are left out.`,
+    },
+    private: 'Notes, UPC, costs and client data are never published.',
+    editProducts: 'Edit products',
+    publish: 'Publish to the website',
+    publishing: 'Publishing…',
+    done: 'Published. Anyone who opens the website sees the changes now; Google sees them after the daily update.',
+    failed: 'Could not publish. Check your connection and try again.',
+    loadFailed: 'Could not load the products. Check your connection and reload the page.',
   },
   users: {
     title: 'Users',

@@ -200,6 +200,25 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
+    // Public showcase for the website (elpidiojrproduce.us): the ONLY document anyone can read
+    // without signing in. The app copies into it just ref, description, size, pack, photo URL
+    // and, if chosen, the price per box (see core/website/showcase.ts). Rules cannot loop over
+    // the list, so they check its shape and size; the app builds each item from a fixed list
+    // of fields.
+    function validShowcase(data) {
+      return data.keys().hasOnly(['items', 'showPrices', 'publishedAt'])
+        && data.keys().hasAll(['items', 'showPrices', 'publishedAt'])
+        && data.items is list && data.items.size() <= 2000
+        && data.showPrices is bool
+        && data.publishedAt == request.time;
+    }
+
+    match /public/{docId} {
+      allow get: if docId == 'nezka';
+      allow create, update: if docId == 'nezka' && isAdmin() && validShowcase(request.resource.data);
+      allow delete: if docId == 'nezka' && isAdmin();
+    }
+
     // Estimates (proformas): every active user reads, creates and edits them; only
     // administrators delete. Lines are a list of product snapshots; the app checks each line.
     function validEstimate(data) {

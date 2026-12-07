@@ -1,0 +1,104 @@
+<header class="max-w-2xl">
+  <h1 class="text-[1.75rem] leading-tight font-bold tracking-tight text-ink">
+    {{ t().website.title }}
+  </h1>
+  <p class="mt-1.5 text-base text-ink-muted">{{ t().website.intro }}</p>
+</header>
+
+@if (loadFailed()) {
+  <app-form-alert class="mt-6">{{ t().website.loadFailed }}</app-form-alert>
+} @else {
+  <div class="mt-6 grid max-w-2xl gap-4">
+    <section class="rounded-2xl border border-line bg-white p-5" aria-labelledby="website-now">
+      <h2 id="website-now" class="text-xs font-bold tracking-wide text-ink-muted uppercase">
+        {{ t().website.nowTitle }}
+      </h2>
+      @if (current.isLoading()) {
+        <p class="mt-3 flex items-center gap-2.5 text-ink-muted" role="status">
+          <svg lucideLoaderCircle class="size-4 animate-spin" aria-hidden="true"></svg>
+          {{ t().website.loading }}
+        </p>
+      } @else if (current.value(); as now) {
+        <p class="mt-3 text-[0.9375rem] text-ink">{{ t().website.publishedOn(publishedOn()) }}</p>
+        <p class="mt-1 text-sm text-ink-muted">
+          {{ t().website.nowSummary(now.items.length, now.showPrices) }}
+        </p>
+      } @else if (current.error()) {
+        <p class="mt-3 text-sm text-ink-muted">{{ t().website.nowUnknown }}</p>
+      } @else {
+        <p class="mt-3 text-[0.9375rem] text-ink">{{ t().website.never }}</p>
+      }
+      <a
+        class="link mt-3 inline-flex items-center gap-1.5 text-sm font-semibold"
+        [href]="websiteUrl"
+        target="_blank"
+        rel="noopener"
+      >
+        {{ t().website.open }}
+        <svg lucideExternalLink class="size-3.5" aria-hidden="true"></svg>
+      </a>
+    </section>
+
+    <section class="rounded-2xl border border-line bg-white p-5" aria-labelledby="website-publish">
+      <h2 id="website-publish" class="text-xs font-bold tracking-wide text-ink-muted uppercase">
+        {{ t().website.publishTitle }}
+      </h2>
+      <label class="mt-3 flex cursor-pointer items-start gap-3 text-[0.9375rem] text-ink">
+        <input
+          type="checkbox"
+          class="mt-0.5 size-[1.125rem] shrink-0 accent-brand-600"
+          [checked]="showPrices()"
+          (change)="showPrices.set($any($event.target).checked)"
+        />
+        <span>
+          {{ t().website.showPrices }}
+          <span class="block text-sm text-ink-muted">{{ t().website.showPricesHint }}</span>
+        </span>
+      </label>
+
+      @if (products()) {
+        <p class="mt-5 text-lg font-bold text-brand-700 tabular-nums" aria-live="polite">
+          {{ t().website.summary(plan().items.length) }}
+        </p>
+        <ul class="mt-1 space-y-0.5 text-sm text-ink-muted">
+          @if (plan().withoutPrice) {
+            <li>{{ t().website.withoutPrice(plan().withoutPrice) }}</li>
+          }
+          @for (line of skips(); track line) {
+            <li>{{ line }}</li>
+          }
+        </ul>
+        <p class="mt-3 text-sm text-ink-muted">
+          {{ t().website.private }}
+          <a routerLink="/products" class="link font-semibold">{{ t().website.editProducts }}</a>
+        </p>
+        <button
+          type="button"
+          class="btn-primary mt-4"
+          [disabled]="busy() || !plan().items.length"
+          (click)="publish()"
+        >
+          @if (busy()) {
+            <svg lucideLoaderCircle class="size-4 animate-spin" aria-hidden="true"></svg>
+            {{ t().website.publishing }}
+          } @else {
+            <svg lucideGlobe class="size-4" aria-hidden="true"></svg>
+            {{ t().website.publish }}
+          }
+        </button>
+      } @else {
+        <p class="mt-4 flex items-center gap-2.5 text-ink-muted" role="status">
+          <svg lucideLoaderCircle class="size-4 animate-spin" aria-hidden="true"></svg>
+          {{ t().website.loading }}
+        </p>
+      }
+      <div aria-live="polite" class="empty:hidden">
+        @if (result() === 'done') {
+          <p class="mt-4 rounded-xl bg-brand-50 p-4 text-sm text-ink">{{ t().website.done }}</p>
+        } @else if (result() === 'failed') {
+          <app-form-alert class="mt-4">{{ t().website.failed }}</app-form-alert>
+        }
+      </div>
+    </section>
+  </div>
+}
