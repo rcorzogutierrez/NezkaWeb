@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject, linkedSignal, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import {
   LucideArrowLeft,
@@ -18,6 +18,7 @@ import {
 } from '../../core/clients/quickbooks-import';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { FormAlert } from '../../shared/ui/form-alert';
+import { DEFAULT_PAGE_SIZE, Paginator, pageSlice } from '../../shared/ui/paginator';
 import { NoticeService } from '../../shared/ui/notice.service';
 
 /** Pick a QuickBooks customer export, preview it and add the new clients. */
@@ -30,6 +31,7 @@ import { NoticeService } from '../../shared/ui/notice.service';
     LucideLoaderCircle,
     LucideUpload,
     FormAlert,
+    Paginator,
   ],
   templateUrl: './import-clients.html',
 })
@@ -51,6 +53,12 @@ export class ImportClients {
   protected readonly saveError = signal<ErrorKey | null>(null);
   protected readonly saving = signal(false);
 
+  /** A new file starts on the first page. */
+  protected readonly page = linkedSignal({ source: this.preview, computation: () => 1 });
+  protected readonly pageSize = signal<number>(DEFAULT_PAGE_SIZE);
+  protected readonly pageRows = computed(() =>
+    pageSlice(this.preview()?.rows ?? [], this.page(), this.pageSize()),
+  );
   protected readonly fresh = computed(() => this.preview()?.rows.filter((r) => !r.skip) ?? []);
   protected readonly skipped = computed(
     () => (this.preview()?.rows.length ?? 0) - this.fresh().length,

@@ -123,7 +123,11 @@
             </button>
           }
         </div>
-        <table class="w-full text-left text-[0.9375rem] max-lg:block">
+        <table
+          #list
+          tabindex="-1"
+          class="w-full scroll-mt-4 text-left text-[0.9375rem] outline-hidden max-lg:block"
+        >
           <caption class="sr-only">
             {{
               t().clients.caption
@@ -144,7 +148,7 @@
             </tr>
           </thead>
           <tbody class="divide-y divide-line max-lg:block">
-            @for (client of shown(); track client.id) {
+            @for (client of pageRows(); track client.id) {
               <tr
                 class="align-middle transition-colors hover:bg-brand-50/40 max-lg:relative max-lg:grid max-lg:grid-cols-[1fr_auto] max-lg:gap-x-4 max-lg:gap-y-1.5 max-lg:px-4 max-lg:py-3.5 max-lg:active:bg-brand-50/60"
               >
@@ -203,6 +207,14 @@
             }
           </tbody>
         </table>
+        <app-paginator
+          [total]="shown().length"
+          [page]="pageNumber()"
+          (pageChange)="setPage($event)"
+          [size]="pageSize()"
+          (sizeChange)="setPageSize($event)"
+          [focusTarget]="list"
+        />
       }
     } @else {
       <div aria-busy="true">

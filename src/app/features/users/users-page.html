@@ -26,7 +26,11 @@
 } @else {
   <section class="mt-6 overflow-hidden rounded-2xl border border-line bg-white">
     @if (users(); as list) {
-      <table class="w-full text-left text-[0.9375rem] max-md:block">
+      <table
+        #table
+        tabindex="-1"
+        class="w-full scroll-mt-4 text-left text-[0.9375rem] outline-hidden max-md:block"
+      >
         <caption class="sr-only">
           {{
             t().users.caption
@@ -45,7 +49,7 @@
           </tr>
         </thead>
         <tbody class="divide-y divide-line max-md:block">
-          @for (user of list; track user.uid) {
+          @for (user of pageRows(); track user.uid) {
             @let mine = user.uid === me();
             <tr
               class="align-middle max-md:grid max-md:gap-3 max-md:p-4"
@@ -140,6 +144,12 @@
           }
         </tbody>
       </table>
+      <app-paginator
+        [total]="list.length"
+        [(page)]="page"
+        [(size)]="pageSize"
+        [focusTarget]="table"
+      />
       <p class="border-t border-line px-5 py-3 text-sm text-ink-muted">
         {{ t().users.count(counts().total, counts().inactive) }}
       </p>

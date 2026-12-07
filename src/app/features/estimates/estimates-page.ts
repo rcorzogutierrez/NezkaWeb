@@ -26,6 +26,13 @@ import { I18nService } from '../../core/i18n/i18n.service';
 import { PdfService } from '../../core/pdf/pdf.service';
 import { formatMoney } from '../../core/products/product';
 import { FormAlert } from '../../shared/ui/form-alert';
+import {
+  DEFAULT_PAGE_SIZE,
+  Paginator,
+  pageOf,
+  pageSizeOf,
+  pageSlice,
+} from '../../shared/ui/paginator';
 import { type Notice, NoticeService } from '../../shared/ui/notice.service';
 import { EstimateStatusBadge } from './estimate-status-badge';
 
@@ -47,6 +54,7 @@ const STATUS_FILTERS: readonly StatusFilter[] = ['open', 'all', ...ESTIMATE_STAT
     LucideSearch,
     LucideX,
     FormAlert,
+    Paginator,
     EstimateStatusBadge,
   ],
   templateUrl: './estimates-page.html',
@@ -60,6 +68,8 @@ export class EstimatesPage {
 
   readonly q = input<string>();
   readonly status = input<string>();
+  readonly page = input<string>();
+  readonly size = input<string>();
 
   protected readonly statusFilters = STATUS_FILTERS;
   protected readonly search = linkedSignal(() => this.q() ?? '');
@@ -169,19 +179,39 @@ export class EstimatesPage {
     }
   }
 
+  protected readonly pageNumber = linkedSignal(() => pageOf(this.page()));
+  protected readonly pageSize = linkedSignal(() => pageSizeOf(this.size()));
+  /** Only the rows of the current page are drawn; counts and marks use them all. */
+  protected readonly pageRows = computed(() =>
+    pageSlice(this.shown(), this.pageNumber(), this.pageSize()),
+  );
+
+  protected setPage(page: number): void {
+    this.pageNumber.set(page);
+    this.syncUrl();
+  }
+
+  protected setPageSize(size: number): void {
+    this.pageSize.set(size);
+    this.syncUrl();
+  }
+
   protected setSearch(value: string): void {
     this.search.set(value);
+    this.pageNumber.set(1);
     this.syncUrl();
   }
 
   protected setStatus(value: string): void {
     this.statusFilter.set(value as StatusFilter);
+    this.pageNumber.set(1);
     this.syncUrl();
   }
 
   protected clear(): void {
     this.search.set('');
     this.statusFilter.set('all');
+    this.pageNumber.set(1);
     this.syncUrl();
   }
 
@@ -189,7 +219,12 @@ export class EstimatesPage {
     const q = this.search().trim();
     const status = this.statusFilter();
     void this.router.navigate([], {
-      queryParams: { q: q || null, status: status === 'open' ? null : status },
+      queryParams: {
+        q: q || null,
+        status: status === 'open' ? null : status,
+        page: this.pageNumber() > 1 ? this.pageNumber() : null,
+        size: this.pageSize() === DEFAULT_PAGE_SIZE ? null : this.pageSize(),
+      },
       replaceUrl: true,
     });
   }

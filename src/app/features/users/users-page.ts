@@ -14,6 +14,7 @@ import { I18nService } from '../../core/i18n/i18n.service';
 import { USER_ROLES, type UserProfile, type UserRole } from '../../core/users/user-profile';
 import { UsersService } from '../../core/users/users.service';
 import { FormAlert } from '../../shared/ui/form-alert';
+import { DEFAULT_PAGE_SIZE, Paginator, pageSlice } from '../../shared/ui/paginator';
 import { type Notice, NoticeService } from '../../shared/ui/notice.service';
 import { StatusBadge } from '../../shared/ui/status-badge';
 
@@ -29,6 +30,7 @@ import { StatusBadge } from '../../shared/ui/status-badge';
     LucideUserPlus,
     LucideUserX,
     FormAlert,
+    Paginator,
     StatusBadge,
   ],
   templateUrl: './users-page.html',
@@ -43,6 +45,11 @@ export class UsersPage {
 
   private readonly live = this.usersService.watchAll();
   protected readonly users = this.live.users;
+  protected readonly page = signal(1);
+  protected readonly pageSize = signal<number>(DEFAULT_PAGE_SIZE);
+  protected readonly pageRows = computed(() =>
+    pageSlice(this.users() ?? [], this.page(), this.pageSize()),
+  );
   protected readonly loadFailed = this.live.error;
   protected readonly counts = computed(() => {
     const list = this.users() ?? [];
