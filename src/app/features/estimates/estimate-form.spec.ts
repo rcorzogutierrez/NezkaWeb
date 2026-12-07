@@ -94,9 +94,8 @@ describe('EstimateForm', () => {
     client.dispatchEvent(new Event('change'));
     await addProduct('mango', '3');
     await addProduct('guava', '2');
-    await addProduct('mango', '1');
     expect(page.querySelectorAll('tbody tr')).toHaveLength(2);
-    expect(page.textContent).toContain('$116.00');
+    expect(page.textContent).toContain('$92.00');
 
     submit(page);
     await settle();
@@ -109,10 +108,27 @@ describe('EstimateForm', () => {
       expect.objectContaining({ number: 'PF-2026-1029', clientId: 'tree', status: 'draft' }),
     );
     expect(data.lines.map((l) => [l.productId, l.boxes, l.pricePerBox])).toEqual([
-      ['mango', 4, 24],
+      ['mango', 3, 24],
       ['guava', 2, 10],
     ]);
     expect(TestBed.inject(Router).url).toBe('/estimates');
+  });
+
+  it('shows products already on the estimate as added and does not pick them', async () => {
+    await open('/estimates/new');
+    await addProduct('mango', '3');
+    const pick = page.querySelector<HTMLInputElement>('#pick-input')!;
+    pick.value = 'mango';
+    pick.dispatchEvent(new Event('input'));
+    await settle();
+    const option = page.querySelector<HTMLElement>('[role=option]')!;
+    expect(option.getAttribute('aria-disabled')).toBe('true');
+    expect(option.textContent).toContain('Already added');
+    option.click();
+    pick.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    await settle();
+    expect(pick.value).toBe('mango');
+    expect(page.querySelectorAll('tbody tr')).toHaveLength(1);
   });
 
   it('asks for a client and at least one product', async () => {
