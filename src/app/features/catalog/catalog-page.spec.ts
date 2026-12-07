@@ -12,6 +12,19 @@ import { useLanguage } from '../../../testing/setup';
 import { PdfService } from '../../core/pdf/pdf.service';
 import { CatalogPage } from './catalog-page';
 
+/** A product with every catalog field filled in. */
+function complete(overrides: Parameters<typeof testProduct>[0] = {}) {
+  return testProduct({
+    upc: '0123456789012',
+    size: '14 oz',
+    pack: '12',
+    qtyPerPallet: '80',
+    pricePerBox: 24,
+    photoUrl: 'https://example.com/p.webp',
+    ...overrides,
+  });
+}
+
 describe('CatalogPage', () => {
   const pdf = {
     catalog: vi.fn(async () => new Blob(['%PDF'])),
@@ -27,9 +40,11 @@ describe('CatalogPage', () => {
         provideRouter([{ path: 'catalog', component: CatalogPage }]),
         provideProductsServiceMock(
           createProductsServiceMock([
-            testProduct(),
-            testProduct({ id: 'guava', ref: '13', description: 'Guava Paste' }),
-            testProduct({ id: 'old', ref: '14', description: 'Old Jam', active: false }),
+            complete(),
+            complete({ id: 'guava', ref: '13', description: 'Guava Paste' }),
+            complete({ id: 'old', ref: '14', description: 'Old Jam', active: false }),
+            complete({ id: 'nopr', ref: '15', description: 'Coconut Water', pricePerBox: 0 }),
+            complete({ id: 'nophoto', ref: '16', description: 'Plantain Chips', photoUrl: '' }),
           ]),
         ),
         { provide: PdfService, useValue: pdf },
@@ -78,5 +93,47 @@ describe('CatalogPage', () => {
     inactive.dispatchEvent(new Event('change'));
     await settle();
     expect(page.textContent).toContain('3 products in the catalog');
+  });
+
+  function option(text: string): HTMLInputElement {
+    return [...page.querySelectorAll('label')]
+      .find((l) => l.textContent?.includes(text))!
+      .querySelector('input')!;
+  }
+
+  it('leaves out products without a price or other data by default', async () => {
+    expect(page.textContent).toContain('2 products in the catalog');
+    expect(page.textContent).toContain('2 products left out for missing data');
+    expect(page.textContent).toContain('Left out, missing: price');
+    expect(page.textContent).toContain('Left out, missing: photo');
+    const coconut = page.querySelector<HTMLInputElement>(
+      '[aria-label="Include Coconut Water in the catalog"]',
+    )!;
+    expect(coconut.checked).toBe(false);
+    expect(coconut.disabled).toBe(true);
+  });
+
+  it('can include incomplete products when asked', async () => {
+    const price = option('Leave out products without a price');
+    price.checked = false;
+    price.dispatchEvent(new Event('change'));
+    await settle();
+    expect(page.textContent).toContain('3 products in the catalog');
+
+    const other = option('Leave out products without photo');
+    other.checked = false;
+    other.dispatchEvent(new Event('change'));
+    await settle();
+    expect(page.textContent).toContain('4 products in the catalog');
+    expect(page.textContent).not.toContain('left out for missing data');
+  });
+
+  it('does not need prices in the catalog without prices', async () => {
+    const prices = option('Show prices');
+    prices.checked = false;
+    prices.dispatchEvent(new Event('change'));
+    await settle();
+    expect(page.textContent).toContain('3 products in the catalog');
+    expect(page.textContent).not.toContain('Leave out products without a price');
   });
 });
