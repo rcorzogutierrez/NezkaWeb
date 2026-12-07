@@ -12,6 +12,13 @@ import { type Client, clientLocation, matchesSearch } from '../../core/clients/c
 import { ClientsService } from '../../core/clients/clients.service';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { FormAlert } from '../../shared/ui/form-alert';
+import {
+  DEFAULT_PAGE_SIZE,
+  Paginator,
+  pageOf,
+  pageSizeOf,
+  pageSlice,
+} from '../../shared/ui/paginator';
 import { type Notice, NoticeService } from '../../shared/ui/notice.service';
 import { StatusBadge } from '../../shared/ui/status-badge';
 
@@ -30,6 +37,7 @@ const FILTERS: readonly ClientFilter[] = ['all', 'active', 'inactive'];
     LucideUsers,
     LucideX,
     FormAlert,
+    Paginator,
     StatusBadge,
   ],
   templateUrl: './clients-page.html',
@@ -41,6 +49,8 @@ export class ClientsPage {
   /** `?q=` and `?status=` from the URL. */
   readonly q = input<string>();
   readonly status = input<string>();
+  readonly page = input<string>();
+  readonly size = input<string>();
 
   protected readonly filters = FILTERS;
   protected readonly search = linkedSignal(() => this.q() ?? '');
@@ -75,19 +85,39 @@ export class ClientsPage {
     return c.phone || c.mobile;
   }
 
+  protected readonly pageNumber = linkedSignal(() => pageOf(this.page()));
+  protected readonly pageSize = linkedSignal(() => pageSizeOf(this.size()));
+  /** Only the rows of the current page are drawn; counts and marks use them all. */
+  protected readonly pageRows = computed(() =>
+    pageSlice(this.shown(), this.pageNumber(), this.pageSize()),
+  );
+
+  protected setPage(page: number): void {
+    this.pageNumber.set(page);
+    this.syncUrl();
+  }
+
+  protected setPageSize(size: number): void {
+    this.pageSize.set(size);
+    this.syncUrl();
+  }
+
   protected setSearch(value: string): void {
     this.search.set(value);
+    this.pageNumber.set(1);
     this.syncUrl();
   }
 
   protected setFilter(value: ClientFilter): void {
     this.filter.set(value);
+    this.pageNumber.set(1);
     this.syncUrl();
   }
 
   protected clear(): void {
     this.search.set('');
     this.filter.set('all');
+    this.pageNumber.set(1);
     this.syncUrl();
   }
 
@@ -95,7 +125,12 @@ export class ClientsPage {
     const q = this.search().trim();
     const status = this.filter();
     void this.router.navigate([], {
-      queryParams: { q: q || null, status: status === 'all' ? null : status },
+      queryParams: {
+        q: q || null,
+        status: status === 'all' ? null : status,
+        page: this.pageNumber() > 1 ? this.pageNumber() : null,
+        size: this.pageSize() === DEFAULT_PAGE_SIZE ? null : this.pageSize(),
+      },
       replaceUrl: true,
     });
   }

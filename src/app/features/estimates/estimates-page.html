@@ -165,7 +165,11 @@
           />
           {{ t().estimates.markAll }}
         </label>
-        <table class="w-full text-left text-[0.9375rem] max-lg:block">
+        <table
+          #list
+          tabindex="-1"
+          class="w-full scroll-mt-4 text-left text-[0.9375rem] outline-hidden max-lg:block"
+        >
           <caption class="sr-only">
             {{
               t().estimates.caption
@@ -200,7 +204,7 @@
             </tr>
           </thead>
           <tbody class="divide-y divide-line max-lg:block">
-            @for (e of shown(); track e.id) {
+            @for (e of pageRows(); track e.id) {
               <tr
                 class="align-middle transition-colors hover:bg-brand-50/40 max-lg:relative max-lg:grid max-lg:grid-cols-[minmax(0,1fr)_auto] max-lg:gap-x-3 max-lg:gap-y-1 max-lg:px-4 max-lg:py-3 max-lg:active:bg-brand-50/60"
                 [class.text-ink-muted]="e.status === 'rejected'"
@@ -298,6 +302,14 @@
             }
           </tbody>
         </table>
+        <app-paginator
+          [total]="shown().length"
+          [page]="pageNumber()"
+          (pageChange)="setPage($event)"
+          [size]="pageSize()"
+          (sizeChange)="setPageSize($event)"
+          [focusTarget]="list"
+        />
       }
     } @else {
       <div aria-busy="true">

@@ -20,24 +20,25 @@ describe('EstimatesPage', () => {
     open: vi.fn(),
   };
 
-  async function open(url = '/estimates') {
+  async function open(
+    url = '/estimates',
+    list = [
+      testEstimate(),
+      testEstimate({
+        id: 'e2',
+        number: 'PF-2026-1029',
+        clientName: 'Café Habana',
+        status: 'rejected',
+      }),
+    ],
+  ) {
     TestBed.configureTestingModule({
       providers: [
         provideRouter(
           [{ path: 'estimates', component: EstimatesPage }],
           withComponentInputBinding(),
         ),
-        provideEstimatesServiceMock(
-          createEstimatesServiceMock([
-            testEstimate(),
-            testEstimate({
-              id: 'e2',
-              number: 'PF-2026-1029',
-              clientName: 'Café Habana',
-              status: 'rejected',
-            }),
-          ]),
-        ),
+        provideEstimatesServiceMock(createEstimatesServiceMock(list)),
         { provide: PdfService, useValue: pdf },
       ],
     });
@@ -107,5 +108,21 @@ describe('EstimatesPage', () => {
     await harness.fixture.whenStable();
     expect(page.textContent).toContain('2 marked');
     expect(page.querySelector('thead')?.classList).toContain('max-lg:hidden');
+  });
+
+  it('draws one page at a time but marks every listed estimate', async () => {
+    const many = Array.from({ length: 30 }, (_, i) =>
+      testEstimate({ id: `e${i + 1}`, number: `PF-2026-${1000 + i}` }),
+    );
+    await open('/estimates?size=25', many);
+    expect(numbers()).toHaveLength(25);
+    expect(page.textContent).toContain('1–25 of 30');
+    const all = [...page.querySelectorAll('label')]
+      .find((l) => l.textContent?.includes('Mark all listed'))!
+      .querySelector('input')!;
+    all.checked = true;
+    all.dispatchEvent(new Event('change'));
+    harness.detectChanges();
+    expect(page.textContent).toContain('30 marked');
   });
 });

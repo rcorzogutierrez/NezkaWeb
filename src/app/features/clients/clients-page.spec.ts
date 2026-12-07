@@ -96,4 +96,24 @@ describe('ClientsPage', () => {
     await open('/clients', []);
     expect(page.textContent).toContain('No clients yet');
   });
+
+  it('draws one page at a time, keeps it in the URL and starts over on a new search', async () => {
+    const many = Array.from({ length: 30 }, (_, i) =>
+      testClient({ id: `c${i + 1}`, name: `Client ${String(i + 1).padStart(2, '0')}` }),
+    );
+    await open('/clients?page=2', many);
+    expect(names()).toHaveLength(5);
+    expect(page.textContent).toContain('26–30 of 30');
+    (page.querySelector('[aria-label="Page 1"]') as HTMLButtonElement).click();
+    await harness.fixture.whenStable();
+    expect(names()).toHaveLength(25);
+    expect(TestBed.inject(Router).url).toBe('/clients');
+    (page.querySelector('[aria-label="Next page"]') as HTMLButtonElement).click();
+    await harness.fixture.whenStable();
+    expect(TestBed.inject(Router).url).toBe('/clients?page=2');
+    search('client');
+    await harness.fixture.whenStable();
+    expect(TestBed.inject(Router).url).toBe('/clients?q=client');
+    expect(names()).toHaveLength(25);
+  });
 });

@@ -62,16 +62,14 @@
 
 @if (preview(); as p) {
   <section class="mt-6 max-w-5xl overflow-hidden rounded-2xl border border-line bg-white">
-    <div class="max-h-[28rem] overflow-auto">
-      <table class="w-full text-left text-sm">
+    <div class="overflow-x-auto">
+      <table #list tabindex="-1" class="w-full scroll-mt-4 text-left text-sm outline-hidden">
         <caption class="sr-only">
           {{
             t().clients.import.caption
           }}
         </caption>
-        <thead
-          class="sticky top-0 bg-brand-600 text-xs font-bold tracking-wide text-white uppercase"
-        >
+        <thead class="bg-brand-600 text-xs font-bold tracking-wide text-white uppercase">
           <tr>
             <th scope="col" class="px-4 py-3">{{ t().clients.import.colStatus }}</th>
             <th scope="col" class="px-4 py-3">{{ t().clients.colClient }}</th>
@@ -81,7 +79,7 @@
           </tr>
         </thead>
         <tbody class="divide-y divide-line">
-          @for (row of p.rows; track row.line) {
+          @for (row of pageRows(); track row.line) {
             <tr [class.text-ink-muted]="row.skip" [class.text-ink]="!row.skip">
               <td class="px-4 py-2.5 whitespace-nowrap">
                 @if (row.skip) {
@@ -113,6 +111,12 @@
         </tbody>
       </table>
     </div>
+    <app-paginator
+      [total]="p.rows.length"
+      [(page)]="page"
+      [(size)]="pageSize"
+      [focusTarget]="list"
+    />
 
     <div class="border-t border-line bg-canvas/60 px-5 py-4">
       @if (saveError(); as key) {
