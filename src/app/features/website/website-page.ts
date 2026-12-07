@@ -8,7 +8,7 @@ import { ShowcaseService } from '../../core/website/showcase.service';
 import { FormAlert } from '../../shared/ui/form-alert';
 
 /** The Nezka page of the public website. Update it when the address changes. */
-export const WEBSITE_NEZKA_URL = 'https://web-elpidiojrproduce.web.app/nezka';
+export const WEBSITE_NEZKA_URL = 'https://elpidiojrproduce.us/nezka';
 
 const SKIP_ORDER: readonly ShowcaseSkip[] = ['inactive', 'noRef', 'duplicateRef'];
 
