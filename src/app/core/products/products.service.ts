@@ -1,4 +1,5 @@
-import { DestroyRef, Service, inject, signal } from '@angular/core';
+import { DestroyRef, Service, type WritableSignal, inject, signal } from '@angular/core';
+import { onAuthStateChanged } from 'firebase/auth';
 import { FIREBASE_AUTH } from '../firebase/firebase.providers';
 import { FirestoreLoader } from '../firebase/firestore.loader';
 import { StorageLoader } from '../firebase/storage.loader';
@@ -17,6 +18,20 @@ import {
 /** What to do with the photo when saving: keep it, replace it with a new file, or remove it. */
 export type PhotoChange = { kind: 'keep' } | { kind: 'replace'; file: Blob } | { kind: 'remove' };
 
+/** How long the shared listener stays open after the last page that uses it closes. */
+const KEEP_ALIVE_MS = 5 * 60_000;
+
+interface LiveCatalog {
+  /** Who opened it; a different user (or none) closes it. */
+  readonly uid: string | undefined;
+  readonly products: WritableSignal<readonly Product[] | undefined>;
+  readonly error: WritableSignal<boolean>;
+  users: number;
+  idle?: ReturnType<typeof setTimeout>;
+  stop: (() => void) | null;
+  closed: boolean;
+}
+
 /** The product catalog in Firestore, with photos in Storage. */
 @Service()
 export class ProductsService {
@@ -24,28 +39,75 @@ export class ProductsService {
   private readonly firestore = inject(FirestoreLoader);
   private readonly storage = inject(StorageLoader);
 
+  /**
+   * One live listener shared by every page that shows products (Products, Catalog, the estimate
+   * form, Home). Firestore charges one read per product when a listener starts and then one per
+   * changed product, so sharing it means moving between pages costs no new reads. It stays open
+   * for a few minutes after the last page leaves, and closes at once on sign-out so nothing is
+   * left in memory (there is no persistent cache on purpose, see the idle sign-out).
+   */
+  private live: LiveCatalog | null = null;
+
+  constructor() {
+    onAuthStateChanged(this.auth, (user) => {
+      if (this.live && user?.uid !== this.live.uid) this.close(this.live);
+    });
+  }
+
   /** Live catalog, sorted by reference, while the calling component is alive. */
   watchAll(destroyRef = inject(DestroyRef)) {
-    const products = signal<readonly Product[] | undefined>(undefined);
-    const error = signal(false);
-    let stop: (() => void) | null = null;
-    let destroyed = false;
+    const live = (this.live ??= this.open());
+    live.users++;
+    clearTimeout(live.idle);
     destroyRef.onDestroy(() => {
-      destroyed = true;
-      stop?.();
+      live.users--;
+      if (live.users > 0 || live !== this.live) return;
+      live.idle = setTimeout(() => this.close(live), KEEP_ALIVE_MS);
     });
-    this.firestore.load().then(
-      ({ db, collection, onSnapshot }) => {
-        if (destroyed) return;
-        stop = onSnapshot(
-          collection(db, PRODUCTS_COLLECTION),
-          (snap) => products.set(snap.docs.map((d) => toProduct(d.id, d.data())).sort(compareRefs)),
-          () => error.set(true),
-        );
-      },
-      () => error.set(true),
-    );
-    return { products: products.asReadonly(), error: error.asReadonly() };
+    return { products: live.products.asReadonly(), error: live.error.asReadonly() };
+  }
+
+  private open(): LiveCatalog {
+    const live: LiveCatalog = {
+      uid: this.auth.currentUser?.uid,
+      products: signal(undefined),
+      error: signal(false),
+      users: 0,
+      stop: null,
+      closed: false,
+    };
+    const fail = () => {
+      live.error.set(true);
+      // The next page to open tries again instead of reusing the failed listener.
+      if (this.live === live) this.live = null;
+      live.stop?.();
+    };
+    this.firestore.load().then(({ db, collection, onSnapshot }) => {
+      if (live.closed) return;
+      live.stop = onSnapshot(
+        collection(db, PRODUCTS_COLLECTION),
+        (snap) =>
+          live.products.set(snap.docs.map((d) => toProduct(d.id, d.data())).sort(compareRefs)),
+        fail,
+      );
+    }, fail);
+    return live;
+  }
+
+  private close(live: LiveCatalog): void {
+    live.closed = true;
+    clearTimeout(live.idle);
+    live.stop?.();
+    if (this.live === live) this.live = null;
+  }
+
+  /** The loaded live catalog when there is one, else a one-time read of the collection. */
+  private async current(): Promise<Product[]> {
+    const loaded = this.live?.products();
+    if (loaded && !this.live?.error()) return [...loaded];
+    const { db, collection, getDocs } = await this.firestore.load();
+    const snap = await getDocs(collection(db, PRODUCTS_COLLECTION));
+    return snap.docs.map((d) => toProduct(d.id, d.data()));
   }
 
   async get(id: string): Promise<Product | null> {
@@ -54,11 +116,9 @@ export class ProductsService {
     return snap.exists() ? toProduct(snap.id, snap.data()) : null;
   }
 
-  /** Every product, once (not live). */
-  async list(): Promise<Product[]> {
-    const { db, collection, getDocs } = await this.firestore.load();
-    const snap = await getDocs(collection(db, PRODUCTS_COLLECTION));
-    return snap.docs.map((d) => toProduct(d.id, d.data()));
+  /** Every product, once (not live). Uses the live catalog when a page already has it open. */
+  list(): Promise<Product[]> {
+    return this.current();
   }
 
   /** The photo thumbnails of some products, by id (products without one are left out). */
@@ -81,9 +141,7 @@ export class ProductsService {
     data: Pick<ProductData, 'ref' | 'upc'>,
     exceptId?: string,
   ): Promise<{ ref: Product | null; upc: Product | null }> {
-    const { db, collection, getDocs } = await this.firestore.load();
-    const snap = await getDocs(collection(db, PRODUCTS_COLLECTION));
-    const others = snap.docs.filter((d) => d.id !== exceptId).map((d) => toProduct(d.id, d.data()));
+    const others = (await this.current()).filter((p) => p.id !== exceptId);
     const ref = data.ref.trim().toLowerCase();
     const upc = normalizeUpc(data.upc);
     return {

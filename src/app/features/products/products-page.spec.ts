@@ -140,4 +140,59 @@ describe('ProductsPage', () => {
     await open('/products?q=mango');
     expect(buttonByText(page, 'Export missing data').disabled).toBe(true);
   });
+
+  describe('pages', () => {
+    const many = Array.from({ length: 60 }, (_, i) =>
+      testProduct({ id: `p${i + 1}`, ref: String(i + 1), description: `Item ${i + 1}` }),
+    );
+
+    it('draws 25 rows a page and moves between pages', async () => {
+      await open('/products', many);
+      expect(rows()).toHaveLength(25);
+      expect(page.textContent).toContain('1–25 of 60');
+      expect(page.textContent).toContain('60 products');
+      (page.querySelector('[aria-label="Page 3"]') as HTMLButtonElement).click();
+      await harness.fixture.whenStable();
+      expect(names()).toEqual(many.slice(50).map((p) => p.description));
+      expect(TestBed.inject(Router).url).toBe('/products?page=3');
+      expect(document.activeElement).toBe(page.querySelector('table'));
+    });
+
+    it('reads the page and size from the URL and changes the size', async () => {
+      await open('/products?page=2&size=50', many);
+      expect(names()).toEqual(many.slice(50).map((p) => p.description));
+      const size = page.querySelector('nav select') as HTMLSelectElement;
+      size.value = '25';
+      size.dispatchEvent(new Event('change'));
+      await harness.fixture.whenStable();
+      // Row 51 stays in view: it is on page 3 of 25.
+      expect(TestBed.inject(Router).url).toBe('/products?page=3');
+      expect(rows()).toHaveLength(10);
+    });
+
+    it('goes back to the first page when a filter changes', async () => {
+      await open('/products?page=2', many);
+      const input = page.querySelector('input[type=search]') as HTMLInputElement;
+      input.value = 'item';
+      input.dispatchEvent(new Event('input'));
+      await harness.fixture.whenStable();
+      expect(TestBed.inject(Router).url).toBe('/products?q=item');
+      expect(names()[0]).toBe('Item 1');
+    });
+
+    it('hides the pages when everything fits on one', async () => {
+      await open('/products');
+      expect(page.querySelector('nav')).toBeNull();
+    });
+
+    it('exports every product that lacks data, not just the page', async () => {
+      files.download.mockClear();
+      await open('/products', many);
+      buttonByText(page, 'Export missing data').click();
+      await vi.waitFor(() => expect(files.download).toHaveBeenCalled());
+      const [blob] = files.download.mock.calls[0] as [Blob, string];
+      const xml = new TextDecoder().decode(await blob.arrayBuffer());
+      expect(xml).toContain('Item 60');
+    });
+  });
 });

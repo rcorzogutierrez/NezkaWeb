@@ -117,7 +117,11 @@
             {{ t().catalog.noMatches(search().trim()) }}
           </p>
         } @else {
-          <table class="w-full text-left text-[0.9375rem]">
+          <table
+            #list
+            tabindex="-1"
+            class="w-full scroll-mt-4 text-left text-[0.9375rem] outline-hidden"
+          >
             <caption class="sr-only">
               {{
                 t().catalog.caption
@@ -138,7 +142,7 @@
               </tr>
             </thead>
             <tbody class="divide-y divide-line">
-              @for (p of shown(); track p.id) {
+              @for (p of pageRows(); track p.id) {
                 <tr
                   class="align-middle transition-colors hover:bg-brand-50/40"
                   [class.opacity-60]="!isIncluded(p)"
@@ -202,6 +206,12 @@
               }
             </tbody>
           </table>
+          <app-paginator
+            [total]="shown().length"
+            [(page)]="page"
+            [(size)]="pageSize"
+            [focusTarget]="list"
+          />
         }
       } @else {
         <p class="flex items-center gap-2.5 px-5 py-8 text-ink-muted" role="status">

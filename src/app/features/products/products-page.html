@@ -149,7 +149,11 @@
             </button>
           }
         </div>
-        <table class="w-full text-left text-[0.9375rem] max-lg:block">
+        <table
+          #list
+          tabindex="-1"
+          class="w-full scroll-mt-4 text-left text-[0.9375rem] outline-hidden max-lg:block"
+        >
           <caption class="sr-only">
             {{
               t().products.caption
@@ -173,7 +177,7 @@
             </tr>
           </thead>
           <tbody class="divide-y divide-line max-lg:block">
-            @for (row of shown(); track row.product.id) {
+            @for (row of pageRows(); track row.product.id) {
               @let p = row.product;
               <tr
                 class="align-middle transition-colors hover:bg-brand-50/40 max-lg:relative max-lg:grid max-lg:grid-cols-[4rem_1fr_auto] max-lg:gap-x-3 max-lg:gap-y-1 max-lg:px-4 max-lg:py-3 max-lg:active:bg-brand-50/60"
@@ -264,6 +268,14 @@
             }
           </tbody>
         </table>
+        <app-paginator
+          [total]="shown().length"
+          [page]="pageNumber()"
+          (pageChange)="setPage($event)"
+          [size]="pageSize()"
+          (sizeChange)="setPageSize($event)"
+          [focusTarget]="list"
+        />
       }
     } @else {
       <div aria-busy="true">

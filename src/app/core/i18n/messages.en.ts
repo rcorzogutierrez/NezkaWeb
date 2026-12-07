@@ -113,6 +113,15 @@ export const en: Messages = {
     userExists: 'That person is already in the user list.',
     unknown: 'Something went wrong. Please try again.',
   },
+  pager: {
+    label: 'Pagination',
+    range: (from: number, to: number, total: number) => `${from}–${to} of ${total}`,
+    previous: 'Previous page',
+    next: 'Next page',
+    page: (n: number) => `Page ${n}`,
+    pageOf: (n: number, pages: number) => `Page ${n} of ${pages}`,
+    perPage: 'Per page',
+  },
   home: {
     title: 'Home',
     greeting: {
@@ -203,7 +212,7 @@ export const en: Messages = {
     searchPlaceholder: 'Description, ref., UPC or notes…',
     markAll: 'Check all',
     markNone: 'Uncheck all',
-    markVisibleHint: 'Applies to the products shown by the current search.',
+    markVisibleHint: 'Applies to every product in the current search, on all pages.',
     caption: 'Catalog products',
     colInclude: 'Include',
     include: (name) => `Include ${name} in the catalog`,

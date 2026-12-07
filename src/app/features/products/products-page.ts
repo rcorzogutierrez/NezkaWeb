@@ -24,6 +24,13 @@ import {
 import { ProductsService } from '../../core/products/products.service';
 import { FormAlert } from '../../shared/ui/form-alert';
 import { type Notice, NoticeService } from '../../shared/ui/notice.service';
+import {
+  DEFAULT_PAGE_SIZE,
+  Paginator,
+  pageOf,
+  pageSizeOf,
+  pageSlice,
+} from '../../shared/ui/paginator';
 import { StatusBadge } from '../../shared/ui/status-badge';
 
 type StatusFilter = 'all' | 'active' | 'inactive';
@@ -31,7 +38,7 @@ const STATUS_FILTERS: readonly StatusFilter[] = ['all', 'active', 'inactive'];
 /** `any` lists products missing something; a MissingInfo lists those missing that one item. */
 type MissingFilter = '' | 'any' | MissingInfo;
 
-/** The catalog with photos, search, status and missing-data filters (all kept in the URL). */
+/** The catalog with photos, search, status and missing-data filters and pages (all kept in the URL). */
 @Component({
   selector: 'app-products-page',
   imports: [
@@ -45,6 +52,7 @@ type MissingFilter = '' | 'any' | MissingInfo;
     LucideSearch,
     LucideX,
     FormAlert,
+    Paginator,
     StatusBadge,
   ],
   templateUrl: './products-page.html',
@@ -58,6 +66,8 @@ export class ProductsPage {
   readonly q = input<string>();
   readonly status = input<string>();
   readonly missing = input<string>();
+  readonly page = input<string>();
+  readonly size = input<string>();
 
   protected readonly statusFilters = STATUS_FILTERS;
   protected readonly missingOptions = MISSING_INFO;
@@ -70,6 +80,8 @@ export class ProductsPage {
     const m = this.missing() ?? '';
     return m === 'any' || MISSING_INFO.includes(m as MissingInfo) ? (m as MissingFilter) : '';
   });
+  protected readonly pageNumber = linkedSignal(() => pageOf(this.page()));
+  protected readonly pageSize = linkedSignal(() => pageSizeOf(this.size()));
 
   private readonly live = inject(ProductsService).watchAll();
   protected readonly products = this.live.products;
@@ -95,6 +107,11 @@ export class ProductsPage {
           matchesProductSearch(product, search),
       );
   });
+
+  /** Only the rows of the current page are drawn; filters, counts and exports use them all. */
+  protected readonly pageRows = computed(() =>
+    pageSlice(this.shown(), this.pageNumber(), this.pageSize()),
+  );
 
   protected readonly money = formatMoney;
   protected readonly unitPrice = unitPrice;
@@ -141,16 +158,19 @@ export class ProductsPage {
 
   protected setSearch(value: string): void {
     this.search.set(value);
+    this.pageNumber.set(1);
     this.syncUrl();
   }
 
   protected setStatus(value: StatusFilter): void {
     this.statusFilter.set(value);
+    this.pageNumber.set(1);
     this.syncUrl();
   }
 
   protected setMissing(value: string): void {
     this.missingFilter.set(value as MissingFilter);
+    this.pageNumber.set(1);
     this.syncUrl();
   }
 
@@ -158,6 +178,17 @@ export class ProductsPage {
     this.search.set('');
     this.statusFilter.set('all');
     this.missingFilter.set('');
+    this.pageNumber.set(1);
+    this.syncUrl();
+  }
+
+  protected setPage(page: number): void {
+    this.pageNumber.set(page);
+    this.syncUrl();
+  }
+
+  protected setPageSize(size: number): void {
+    this.pageSize.set(size);
     this.syncUrl();
   }
 
@@ -170,6 +201,8 @@ export class ProductsPage {
         q: q || null,
         status: status === 'all' ? null : status,
         missing: missing || null,
+        page: this.pageNumber() > 1 ? this.pageNumber() : null,
+        size: this.pageSize() === DEFAULT_PAGE_SIZE ? null : this.pageSize(),
       },
       replaceUrl: true,
     });
