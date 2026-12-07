@@ -5,7 +5,8 @@ import {
   missingInfo,
   normalizeProduct,
   normalizeUpc,
-  nextRef,
+  replaceProduct,
+  sameRef,
   parsePrice,
   priceText,
   unitPrice,
@@ -84,11 +85,43 @@ describe('unitPriceFromBox', () => {
   });
 });
 
-describe('nextRef', () => {
-  it('proposes one more than the highest numeric reference, with two digits', () => {
-    expect(nextRef([])).toBe('01');
-    expect(nextRef([{ ref: '01' }, { ref: '9' }, { ref: 'A-7' }, { ref: '' }])).toBe('10');
-    expect(nextRef([{ ref: '103' }, { ref: '56' }])).toBe('104');
+describe('sameRef', () => {
+  it('ignores case and spaces, and never matches an empty reference', () => {
+    expect(sameRef(' a-7', 'A-7 ')).toBe(true);
+    expect(sameRef('12', '012')).toBe(false);
+    expect(sameRef('', '')).toBe(false);
+  });
+});
+
+describe('replaceProduct', () => {
+  it('takes the new values and keeps the old ones where the new entry is empty', () => {
+    const current = testProduct({
+      ref: '12',
+      description: 'Mango Pulp',
+      upc: '012345678905',
+      size: '14 oz',
+      notes: 'Old notes',
+      pricePerBox: 24,
+      pricePerUnit: 1.1,
+      active: false,
+    });
+    const incoming = testProduct({ ref: '12', description: 'Mango Pulp 400 g', size: '' });
+    const merged = replaceProduct(current, incoming);
+    expect(merged).toMatchObject({
+      ref: '12',
+      description: 'Mango Pulp 400 g',
+      upc: '012345678905',
+      size: '14 oz',
+      notes: 'Old notes',
+      pricePerBox: 24,
+      pricePerUnit: 1.1,
+      active: true,
+    });
+    // A new price per box brings its automatic price per unit with it.
+    expect(replaceProduct(current, { ...incoming, pricePerBox: 30 })).toMatchObject({
+      pricePerBox: 30,
+      pricePerUnit: 0,
+    });
   });
 });
 

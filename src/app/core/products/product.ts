@@ -101,17 +101,29 @@ export function normalizeUpc(upc: string): string {
   return upc.replace(/[\s-]/g, '');
 }
 
+/** References as compared for duplicates: "A-7 " equals "a-7". */
+export function sameRef(a: string, b: string): boolean {
+  const x = a.trim().toLowerCase();
+  return !!x && x === b.trim().toLowerCase();
+}
+
 /**
- * The reference proposed for a new product: one more than the highest numeric reference, with
- * at least two digits like the catalog (01, 02 … 104).
+ * What a product becomes when a new entry with its reference replaces it: the new values win,
+ * but a field left empty (or a price of 0) keeps what the product had, so nothing is lost.
  */
-export function nextRef(products: readonly Pick<Product, 'ref'>[]): string {
-  const numbers = products
-    .map((p) => p.ref.trim())
-    .filter((r) => /^\d+$/.test(r))
-    .map(Number);
-  const next = (numbers.length ? Math.max(...numbers) : 0) + 1;
-  return String(next).padStart(2, '0');
+export function replaceProduct(current: ProductData, incoming: ProductData): ProductData {
+  const text = Object.fromEntries(
+    PRODUCT_TEXT_FIELDS.map((f) => [f, incoming[f].trim() ? incoming[f] : current[f]]),
+  ) as Record<ProductTextField, string>;
+  const newPrice = incoming.pricePerBox > 0;
+  return {
+    ...text,
+    pricePerBox: newPrice ? incoming.pricePerBox : current.pricePerBox,
+    // A new price per box brings its own price per unit, automatic (0) or typed.
+    pricePerUnit:
+      newPrice || incoming.pricePerUnit > 0 ? incoming.pricePerUnit : current.pricePerUnit,
+    active: incoming.active,
+  };
 }
 
 /** Numeric references first, in numeric order (2 before 10), like the desktop app. */

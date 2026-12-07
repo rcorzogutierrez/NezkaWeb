@@ -126,10 +126,11 @@
         <h2 id="sec-details" class="form-section-title">{{ t().products.form.details }}</h2>
         <div class="grid grid-cols-2 gap-x-4 gap-y-5 sm:grid-cols-6 sm:gap-x-5">
           <app-text-field
+            #refField
             class="col-span-1 sm:col-span-2"
             [field]="productForm.ref"
             [label]="t().products.form.ref"
-            [hint]="refSuggested() ? t().products.form.refSuggested : ''"
+            [hint]="t().products.form.refHint"
             autocomplete="off"
           />
           <app-text-field
@@ -240,7 +241,7 @@
             @if (dup.upc; as other) {
               {{ t().products.form.duplicateUpc(other.description) }}
             }
-            {{ t().products.form.duplicateHint }}
+            {{ dup.ref ? t().products.form.refTaken : t().products.form.duplicateHint }}
           </app-form-alert>
         }
       </div>
@@ -253,7 +254,7 @@
           @if (productForm().submitting()) {
             <svg lucideLoaderCircle class="size-4 animate-spin" aria-hidden="true"></svg>
             {{ t().products.form.submitting }}
-          } @else if (duplicate()) {
+          } @else if (duplicate() && !duplicate()!.ref) {
             {{ t().products.form.saveAnyway }}
           } @else {
             {{ t().products.form.submit }}
@@ -301,6 +302,133 @@
       }
     </button>
   </div>
+</dialog>
+
+<dialog
+  #compareDialog
+  aria-labelledby="compare-title"
+  aria-describedby="compare-intro"
+  class="m-auto max-h-[calc(100dvh-2rem)] w-[min(52rem,calc(100vw-2rem))] rounded-2xl bg-white p-0 text-ink shadow-panel backdrop:bg-brand-900/40"
+>
+  @if (conflict(); as c) {
+    <div class="p-6">
+      <h2 id="compare-title" class="text-lg font-bold text-ink">
+        {{ t().products.form.compareTitle(c.existing.ref) }}
+      </h2>
+      <p id="compare-intro" class="mt-2 text-[0.9375rem] leading-relaxed text-ink-muted">
+        {{ t().products.form.compareIntro }}
+      </p>
+      <div class="mt-5 overflow-x-auto rounded-xl border border-line">
+        <table class="w-full min-w-[32rem] text-left text-sm">
+          <thead class="bg-canvas/60 text-ink-muted">
+            <tr>
+              <th scope="col" class="w-32 px-3 py-2.5 font-semibold">
+                {{ t().products.form.compareField }}
+              </th>
+              <th scope="col" class="px-3 py-2.5 font-semibold">
+                {{ t().products.form.compareExisting }}
+              </th>
+              <th scope="col" class="px-3 py-2.5 font-semibold">
+                {{ t().products.form.compareIncoming }}
+              </th>
+            </tr>
+          </thead>
+          <!-- The new photo is a blob: preview, which NgOptimizedImage does not accept. -->
+          <!-- eslint-disable @angular-eslint/template/prefer-ngsrc -->
+          <tbody class="divide-y divide-line">
+            <tr>
+              <th scope="row" class="px-3 py-2.5 align-top font-semibold text-ink">
+                {{ t().products.form.photo }}
+              </th>
+              <td class="px-3 py-2.5 align-top">
+                @if (c.existing.photoUrl) {
+                  <img
+                    [src]="c.existing.photoUrl"
+                    [alt]="t().products.photoOf(c.existing.description)"
+                    class="size-24 rounded-lg border border-line object-contain"
+                  />
+                } @else {
+                  <span class="text-ink-muted">{{ t().products.form.compareNoPhoto }}</span>
+                }
+              </td>
+              <td class="px-3 py-2.5 align-top">
+                @if (preview(); as src) {
+                  <img
+                    [src]="src"
+                    [alt]="
+                      t().products.photoOf(c.incoming.description || t().products.form.newTitle)
+                    "
+                    class="size-24 rounded-lg border border-line object-contain"
+                  />
+                } @else if (c.existing.photoUrl) {
+                  <span class="text-ink-muted italic">{{
+                    t().products.form.compareKeepsPhoto
+                  }}</span>
+                } @else {
+                  <span class="text-ink-muted">{{ t().products.form.compareNoPhoto }}</span>
+                }
+              </td>
+            </tr>
+            @for (row of compareRows(); track row.label) {
+              <tr>
+                <th scope="row" class="px-3 py-2.5 align-top font-semibold text-ink">
+                  {{ row.label }}
+                </th>
+                <td class="px-3 py-2.5 align-top break-words whitespace-pre-line text-ink">
+                  {{ row.existing || '—' }}
+                </td>
+                <td
+                  class="px-3 py-2.5 align-top break-words whitespace-pre-line"
+                  [class.bg-brand-50]="row.changes"
+                >
+                  @if (row.kept) {
+                    <span class="text-ink-muted italic">{{ t().products.form.compareKept }}</span>
+                  } @else {
+                    <span class="text-ink">{{ row.incoming || '—' }}</span>
+                  }
+                  @if (row.changes) {
+                    {{ ' ' }}
+                    <span
+                      class="ml-1 inline-block rounded-full bg-brand-100 px-2 py-0.5 text-xs font-semibold text-brand-800"
+                      >{{ t().products.form.compareChanges }}</span
+                    >
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+          <!-- eslint-enable @angular-eslint/template/prefer-ngsrc -->
+        </table>
+      </div>
+      <p class="mt-4 text-sm leading-relaxed text-ink-muted">
+        {{ t().products.form.compareReplaceNote }}
+      </p>
+      @if (compareError(); as key) {
+        <app-form-alert class="mt-4">{{ t().errors[key] }}</app-form-alert>
+      }
+    </div>
+    <div class="flex flex-wrap justify-end gap-3 border-t border-line bg-canvas/60 px-6 py-4">
+      <button type="button" class="btn-secondary mr-auto" (click)="changeRef()" autofocus>
+        {{ t().products.form.changeRef }}
+      </button>
+      <button type="button" class="btn-secondary" [disabled]="resolving()" (click)="keepExisting()">
+        {{ t().products.form.keepExisting }}
+      </button>
+      <button
+        type="button"
+        class="btn-primary"
+        [disabled]="resolving()"
+        (click)="replaceExisting()"
+      >
+        @if (resolving()) {
+          <svg lucideLoaderCircle class="size-4 animate-spin" aria-hidden="true"></svg>
+          {{ t().products.form.replacing }}
+        } @else {
+          {{ t().products.form.replaceExisting }}
+        }
+      </button>
+    </div>
+  }
 </dialog>
 
 <!-- A click on the backdrop closes it; keyboard users have Esc and the X button. -->
