@@ -1,7 +1,7 @@
 import {
   Component,
   DestroyRef,
-  type ElementRef,
+  ElementRef,
   computed,
   effect,
   inject,
@@ -25,6 +25,7 @@ import {
 import { type ErrorKey, errorKey } from '../../core/auth/auth-errors';
 import { AuthService } from '../../core/auth/auth.service';
 import { I18nService } from '../../core/i18n/i18n.service';
+import type { Messages } from '../../core/i18n/messages.es';
 import { UnsavedChanges } from '../../core/session/unsaved-changes.service';
 import { PhotoError, preparePhoto } from '../../core/products/photo';
 import {
@@ -35,9 +36,10 @@ import {
   type ProductTextField,
   normalizeUpc,
   formatMoney,
-  nextRef,
   parsePrice,
   priceText,
+  replaceProduct,
+  unitPrice,
   unitPriceFromBox,
 } from '../../core/products/product';
 import { type PhotoChange, ProductsService } from '../../core/products/products.service';
@@ -129,13 +131,6 @@ export class ProductForm {
 
   private readonly model = linkedSignal<ProductModel>(() => toModel(this.existing.value()));
 
-  /** New products get the next free catalog reference, which the person can change. */
-  private readonly suggestedRef = resource({
-    params: () => (this.id() ? undefined : true),
-    loader: async () => nextRef(await this.products.list()),
-  });
-  protected readonly refSuggested = signal(false);
-
   // The photo: kept, replaced by a prepared file, or removed. Saved together with the form.
   protected readonly photo = signal<PhotoChange>({ kind: 'keep' });
   protected readonly photoBusy = signal(false);
@@ -160,12 +155,6 @@ export class ProductForm {
       if (untracked(this.model).unitPrice !== text) {
         this.model.update((m) => ({ ...m, unitPrice: text }));
       }
-    });
-    effect(() => {
-      const ref = this.suggestedRef.hasValue() ? this.suggestedRef.value() : null;
-      if (!ref || this.editing() || untracked(this.model).ref) return;
-      this.model.update((m) => ({ ...m, ref }));
-      this.refSuggested.set(true);
     });
   }
 
@@ -244,6 +233,9 @@ export class ProductForm {
     this.model,
     (path) => {
       required(path.description);
+      // The reference is the supplier's, typed by hand. Old products saved without one can still
+      // be edited without it.
+      required(path.ref, { when: () => !this.editing() || !!this.existing.value()?.ref.trim() });
       for (const f of PRODUCT_TEXT_FIELDS) maxLength(path[f], PRODUCT_MAX_LENGTH[f]);
       validate(path.price, ({ value }) =>
         parsePrice(value()) === null ? { kind: 'price' } : null,
@@ -261,12 +253,16 @@ export class ProductForm {
           const id = this.id();
           const name = data.description.trim();
           try {
-            if (!this.duplicate()) {
-              const found = await this.products.duplicates(data, id);
-              if (found.ref || found.upc) {
-                this.checked.set({ key: duplicateKey(model), ...found });
-                return;
-              }
+            // A reference is never repeated. A repeated UPC only needs a second click.
+            const found = await this.products.duplicates(data, id);
+            if (found.ref && !id) {
+              this.checked.set(null);
+              this.openCompare(found.ref, data);
+              return;
+            }
+            if (found.ref || (found.upc && !this.duplicate()?.upc)) {
+              this.checked.set({ key: duplicateKey(model), ...found });
+              return;
             }
             await this.products.save(id, data, this.photo(), this.existing.value() ?? undefined);
           } catch (e) {
@@ -282,6 +278,84 @@ export class ProductForm {
       },
     },
   );
+
+  // A new product whose reference already exists: both side by side, and the person decides.
+  private readonly compareDialog = viewChild<ElementRef<HTMLDialogElement>>('compareDialog');
+  private readonly refField = viewChild('refField', { read: ElementRef });
+  protected readonly conflict = signal<{ existing: Product; incoming: ProductData } | null>(null);
+  protected readonly resolving = signal(false);
+  protected readonly compareError = signal<ErrorKey | null>(null);
+  protected readonly compareRows = computed(() => {
+    const c = this.conflict();
+    return c ? compareRows(c.existing, c.incoming, this.t()) : [];
+  });
+
+  private openCompare(existing: Product, incoming: ProductData): void {
+    this.compareError.set(null);
+    this.conflict.set({ existing, incoming });
+    this.compareDialog()?.nativeElement.showModal();
+  }
+
+  protected closeCompare(): void {
+    this.compareDialog()?.nativeElement.close();
+  }
+
+  /** Back to the form to type another reference. */
+  protected changeRef(): void {
+    this.closeCompare();
+    const input = (this.refField()?.nativeElement as HTMLElement | undefined)?.querySelector(
+      'input',
+    );
+    input?.focus();
+    input?.select();
+  }
+
+  /** The new entry is dropped; the product already saved stays as it is. */
+  protected async keepExisting(): Promise<void> {
+    const c = this.conflict();
+    if (!c) return;
+    this.closeCompare();
+    this.discard();
+    const name = c.existing.description;
+    this.notices.show({ tone: 'success', text: () => this.t().products.form.keptExisting(name) });
+    await this.router.navigateByUrl('/products');
+  }
+
+  /**
+   * The saved product takes the new values under its own id, so estimates that use it stay
+   * linked. Empty fields keep the old values, and the old photo stays unless a new one was chosen.
+   */
+  protected async replaceExisting(): Promise<void> {
+    const c = this.conflict();
+    if (!c) return;
+    this.resolving.set(true);
+    this.compareError.set(null);
+    try {
+      await this.products.save(
+        c.existing.id,
+        replaceProduct(c.existing, c.incoming),
+        this.photo(),
+        c.existing,
+      );
+    } catch (e) {
+      this.compareError.set(errorKey(e));
+      return;
+    } finally {
+      this.resolving.set(false);
+    }
+    this.closeCompare();
+    this.discard();
+    const name = c.incoming.description.trim() || c.existing.description;
+    this.notices.show({ tone: 'success', text: () => this.t().products.form.replaced(name) });
+    await this.router.navigateByUrl('/products');
+  }
+
+  /** Nothing left to save: leaving the page must not ask about unsaved changes. */
+  private discard(): void {
+    this.productForm().reset();
+    this.setNewPhotoUrl(null);
+    this.photo.set({ kind: 'keep' });
+  }
 
   // The photo, shown large in a dialog. Esc, the X or a click outside the photo closes it.
   private readonly zoomDialog = viewChild<ElementRef<HTMLDialogElement>>('zoomDialog');
@@ -331,4 +405,57 @@ export class ProductForm {
     this.notices.show({ tone: 'success', text: () => this.t().products.deleted(name) });
     await this.router.navigateByUrl('/products');
   }
+}
+
+export interface CompareRow {
+  readonly label: string;
+  readonly existing: string;
+  readonly incoming: string;
+  /** The new entry left it empty, so the saved value stays if it replaces the product. */
+  readonly kept: boolean;
+  readonly changes: boolean;
+}
+
+/** One row per field, as the product reads now and as the new entry has it. */
+function compareRows(existing: Product, incoming: ProductData, t: Messages): CompareRow[] {
+  const f = t.products.form;
+  const money = (n: number) => (n > 0 ? formatMoney(n) : '');
+  const result = replaceProduct(existing, incoming);
+  const row = (label: string, before: string, typed: string, after: string): CompareRow => {
+    const kept = !typed.trim() && !!before.trim();
+    return {
+      label,
+      existing: before,
+      incoming: typed,
+      kept,
+      changes: after.trim() !== before.trim(),
+    };
+  };
+  const text = (
+    label: string,
+    key: 'ref' | 'description' | 'upc' | 'size' | 'pack' | 'qtyPerPallet' | 'notes',
+  ) => row(label, existing[key], incoming[key], result[key]);
+  const status = (active: boolean) => (active ? f.compareActive : f.compareInactive);
+  return [
+    text(f.ref, 'ref'),
+    text(f.description, 'description'),
+    text(f.upc, 'upc'),
+    text(f.size, 'size'),
+    text(f.pack, 'pack'),
+    row(
+      f.price,
+      money(existing.pricePerBox),
+      money(incoming.pricePerBox),
+      money(result.pricePerBox),
+    ),
+    row(
+      f.unitPrice,
+      money(unitPrice(existing)),
+      money(unitPrice(incoming)),
+      money(unitPrice(result)),
+    ),
+    text(f.pallet, 'qtyPerPallet'),
+    text(f.notes, 'notes'),
+    row(f.active, status(existing.active), status(incoming.active), status(result.active)),
+  ];
 }

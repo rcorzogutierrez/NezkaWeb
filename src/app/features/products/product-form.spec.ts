@@ -95,12 +95,18 @@ describe('ProductForm', () => {
 
   it('creates a product with a typed price and goes back with a notice', async () => {
     await open('/products/new');
+    type(page, 'Ref.', 'NZ-301');
     type(page, 'Description', 'Guava Paste');
     type(page, 'Price per case', '$1,250.5');
     await send();
     expect(products.save).toHaveBeenCalledWith(
       undefined,
-      expect.objectContaining({ description: 'Guava Paste', pricePerBox: 1250.5, active: true }),
+      expect.objectContaining({
+        ref: 'NZ-301',
+        description: 'Guava Paste',
+        pricePerBox: 1250.5,
+        active: true,
+      }),
       { kind: 'keep' },
       undefined,
     );
@@ -108,10 +114,12 @@ describe('ProductForm', () => {
     expect(TestBed.inject(NoticeService).take()?.text()).toBe('Guava Paste was saved.');
   });
 
-  it('proposes the next free reference for a new product', async () => {
+  it('leaves the reference empty for the person to type the supplier one', async () => {
     await open('/products/new');
-    await vi.waitFor(() => expect(inputByLabel(page, 'Ref.').value).toBe('13'));
-    expect(page.textContent).toContain('Next free number.');
+    await harness.fixture.whenStable();
+    expect(inputByLabel(page, 'Ref.').value).toBe('');
+    expect(products.list).not.toHaveBeenCalled();
+    expect(page.textContent).toContain("The supplier's own (Nezka). Required.");
   });
 
   it('requires a description and a valid price', async () => {
@@ -119,26 +127,127 @@ describe('ProductForm', () => {
     type(page, 'Price per case', '12,5,0');
     await send();
     expect(products.save).not.toHaveBeenCalled();
+    expect(inputByLabel(page, 'Ref.').getAttribute('aria-invalid')).toBe('true');
     expect(page.textContent).toContain('This field is required.');
     expect(page.textContent).toContain('Enter a valid price, for example 24.00.');
   });
 
-  it('warns about a repeated ref or UPC and saves on the second try', async () => {
+  it('warns about a repeated UPC and saves on the second try', async () => {
     await open('/products/new');
-    products.duplicates.mockResolvedValue({ ref: mango, upc: mango });
-    type(page, 'Ref.', '12');
+    products.duplicates.mockResolvedValue({ ref: null, upc: mango });
+    type(page, 'Ref.', '40');
     type(page, 'Description', 'Mango Pulp 2');
     await send();
     expect(products.save).not.toHaveBeenCalled();
-    expect(page.textContent).toContain('Reference 12 is already used by “Mango Pulp”.');
     expect(page.textContent).toContain('“Mango Pulp” already has that UPC.');
     buttonByText(page, 'Save anyway');
     await send();
     expect(products.save).toHaveBeenCalledTimes(1);
   });
 
+  describe('when the reference of a new product already exists', () => {
+    let dialog: HTMLDialogElement;
+
+    async function enterRepeated() {
+      await open('/products/new');
+      products.duplicates.mockResolvedValue({ ref: mango, upc: null });
+      dialog = page.querySelector('dialog[aria-labelledby="compare-title"]') as HTMLDialogElement;
+      dialog.showModal = function () {
+        this.open = true;
+      };
+      dialog.close = function () {
+        this.open = false;
+      };
+      type(page, 'Ref.', '12');
+      type(page, 'Description', 'Mango Pulp 400 g');
+      type(page, 'Price per case', '30');
+      await send();
+      harness.fixture.detectChanges();
+    }
+
+    it('compares both side by side instead of saving', async () => {
+      await enterRepeated();
+      expect(products.save).not.toHaveBeenCalled();
+      expect(dialog.open).toBe(true);
+      expect(dialog.textContent).toContain('Ref. 12 already exists');
+      const rows = [...dialog.querySelectorAll('tbody tr')].map((r) =>
+        [...r.children].map((c) => c.textContent?.replace(/\s+/g, ' ').trim()),
+      );
+      expect(rows).toContainEqual(['Description', 'Mango Pulp', 'Mango Pulp 400 g Changes']);
+      expect(rows).toContainEqual(['UPC', '012345678905', 'Empty: the saved value stays']);
+      expect(rows).toContainEqual(['Price per case', '$24.00', '$30.00 Changes']);
+      expect(rows).toContainEqual(['Photo', '', 'No new photo: the saved one stays']);
+      expect(dialog.querySelector('img')?.getAttribute('src')).toBe(mango.photoUrl);
+    });
+
+    it('replaces the saved product under its own id, keeping what was left empty', async () => {
+      await enterRepeated();
+      buttonByText(dialog, 'Replace with the new one').click();
+      await harness.fixture.whenStable();
+      expect(products.save).toHaveBeenCalledWith(
+        'mango',
+        expect.objectContaining({
+          ref: '12',
+          description: 'Mango Pulp 400 g',
+          upc: '012345678905',
+          pricePerBox: 30,
+        }),
+        { kind: 'keep' },
+        mango,
+      );
+      expect(TestBed.inject(Router).url).toBe('/products');
+      expect(TestBed.inject(NoticeService).take()?.text()).toBe(
+        'The product was replaced with the new details: Mango Pulp 400 g.',
+      );
+    });
+
+    it('keeps the saved product and drops the new one', async () => {
+      await enterRepeated();
+      buttonByText(dialog, 'Keep the saved one').click();
+      await harness.fixture.whenStable();
+      expect(products.save).not.toHaveBeenCalled();
+      expect(TestBed.inject(Router).url).toBe('/products');
+      expect(TestBed.inject(NoticeService).take()?.text()).toBe(
+        'Mango Pulp was kept as it was. The new one was not saved.',
+      );
+    });
+
+    it('goes back to the reference to type another', async () => {
+      await enterRepeated();
+      buttonByText(dialog, "Change the new one's Ref.").click();
+      harness.fixture.detectChanges();
+      expect(dialog.open).toBe(false);
+      expect(document.activeElement).toBe(inputByLabel(page, 'Ref.'));
+      products.duplicates.mockResolvedValue({ ref: null, upc: null });
+      type(page, 'Ref.', '41');
+      await send();
+      expect(products.save).toHaveBeenCalledWith(
+        undefined,
+        expect.objectContaining({ ref: '41' }),
+        { kind: 'keep' },
+        undefined,
+      );
+    });
+  });
+
+  it('never saves an edit that takes the reference of another product', async () => {
+    await open('/products/mango');
+    products.duplicates.mockResolvedValue({
+      ref: testProduct({ id: 'b', ref: '13', description: 'Guava' }),
+      upc: null,
+    });
+    type(page, 'Ref.', '13');
+    await send();
+    await send();
+    expect(products.save).not.toHaveBeenCalled();
+    expect(page.textContent).toContain('Reference 13 is already used by “Guava”.');
+    expect(page.textContent).toContain('Each reference belongs to one product only.');
+    expect(page.textContent).not.toContain('Save anyway');
+  });
+
   it('works out the price per unit from case price and pack, unless typed by hand', async () => {
     await open('/products/new');
+    type(page, 'Ref.', '50');
     type(page, 'Description', 'Guava Paste');
     type(page, 'Price per case', '21');
     type(page, 'Pack', '24');
@@ -166,6 +275,7 @@ describe('ProductForm', () => {
 
   it('keeps a price per unit typed by hand', async () => {
     await open('/products/new');
+    type(page, 'Ref.', '51');
     type(page, 'Description', 'Guava Paste');
     type(page, 'Price per unit', '0.95');
     await send();
