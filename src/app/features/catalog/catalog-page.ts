@@ -13,9 +13,11 @@ import { I18nService } from '../../core/i18n/i18n.service';
 import { catalogFileName } from '../../core/pdf/catalog';
 import { PdfService } from '../../core/pdf/pdf.service';
 import {
+  type MissingInfo,
   type Product,
   formatMoney,
   matchesProductSearch,
+  missingInfo,
   unitPrice,
 } from '../../core/products/product';
 import { ProductsService } from '../../core/products/products.service';
@@ -47,6 +49,9 @@ export class CatalogPage {
 
   protected readonly showPrices = signal(true);
   protected readonly includeInactive = signal(false);
+  /** On by default so a catalog never goes out with blank prices or data by mistake. */
+  protected readonly skipNoPrice = signal(true);
+  protected readonly skipIncomplete = signal(true);
   protected readonly search = signal('');
   /** Products unchecked by the person; everything else goes in, so new products do too. */
   private readonly excluded = signal<ReadonlySet<string>>(new Set());
@@ -58,15 +63,41 @@ export class CatalogPage {
   protected readonly shown = computed(() =>
     this.candidates().filter((p) => matchesProductSearch(p, this.search())),
   );
+  /** Missing data that keeps each product out of the catalog with the current options. */
+  private readonly gaps = computed(() => {
+    const price = this.showPrices() && this.skipNoPrice();
+    const other = this.skipIncomplete();
+    const gaps = new Map<string, MissingInfo[]>();
+    for (const p of this.candidates()) {
+      const lacks = missingInfo(p).filter((m) =>
+        m === 'price' ? price : m !== 'upcToConfirm' && other,
+      );
+      if (lacks.length) gaps.set(p.id, lacks);
+    }
+    return gaps;
+  });
   protected readonly chosen = computed(() =>
-    this.candidates().filter((p) => !this.excluded().has(p.id)),
+    this.candidates().filter((p) => !this.excluded().has(p.id) && !this.gaps().has(p.id)),
+  );
+  /** Checked products left out because they lack data. */
+  protected readonly skipped = computed(
+    () =>
+      this.candidates().filter((p) => !this.excluded().has(p.id) && this.gaps().has(p.id)).length,
   );
 
   protected readonly money = formatMoney;
   protected readonly unitPrice = unitPrice;
 
   protected isIncluded(p: Product): boolean {
-    return !this.excluded().has(p.id);
+    return !this.excluded().has(p.id) && !this.gaps().has(p.id);
+  }
+
+  /** "falta precio, foto" when the product is left out for missing data, else ''. */
+  protected gapText(p: Product): string {
+    const lacks = this.gaps().get(p.id);
+    if (!lacks) return '';
+    const short = this.t().products.missingShort;
+    return lacks.map((m) => short[m]).join(', ');
   }
 
   protected toggle(p: Product, included: boolean): void {

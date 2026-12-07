@@ -193,6 +193,12 @@ export const en: Messages = {
     options: 'In the document',
     showPrices: 'Show prices',
     includeInactive: 'Include inactive products',
+    skipLegend: 'Incomplete products',
+    skipNoPrice: 'Leave out products without a price',
+    skipIncomplete: 'Leave out products without photo, UPC, size, pack or cases per pallet',
+    skipped: (n) =>
+      n === 1 ? '1 product left out for missing data' : `${n} products left out for missing data`,
+    skippedRow: (lacks) => `Left out, missing: ${lacks}`,
     summary: (n) => (n === 1 ? '1 product in the catalog' : `${n} products in the catalog`),
     download: 'Download PDF',
     open: 'View PDF',

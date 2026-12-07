@@ -197,6 +197,14 @@ export const es = {
     options: 'En el documento',
     showPrices: 'Mostrar precios',
     includeInactive: 'Incluir productos inactivos',
+    skipLegend: 'Productos incompletos',
+    skipNoPrice: 'Omitir productos sin precio',
+    skipIncomplete: 'Omitir productos sin foto, UPC, tamaño, pack o cajas por pallet',
+    skipped: (n: number) =>
+      n === 1
+        ? '1 producto omitido por datos faltantes'
+        : `${n} productos omitidos por datos faltantes`,
+    skippedRow: (lacks: string) => `Se omite, falta: ${lacks}`,
     summary: (n: number) =>
       n === 1 ? '1 producto en el catálogo' : `${n} productos en el catálogo`,
     download: 'Descargar PDF',
