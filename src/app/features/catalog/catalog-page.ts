@@ -1,4 +1,15 @@
-import { Component, DOCUMENT, computed, inject, linkedSignal, signal } from '@angular/core';
+import {
+  Component,
+  DOCUMENT,
+  type ElementRef,
+  afterNextRender,
+  computed,
+  inject,
+  Injector,
+  linkedSignal,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { NgOptimizedImage } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import {
@@ -6,12 +17,16 @@ import {
   LucideFileDown,
   LucideImageOff,
   LucideLoaderCircle,
+  LucideMail,
+  LucideMessageCircle,
   LucideSearch,
+  LucideShare2,
 } from '@lucide/angular';
 import { todayIso } from '../../core/estimates/estimate';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { catalogFileName } from '../../core/pdf/catalog';
 import { PdfService } from '../../core/pdf/pdf.service';
+import { emailLink, shareFile, whatsappLink } from '../../core/pdf/share';
 import {
   type MissingInfo,
   type Product,
@@ -24,7 +39,7 @@ import { ProductsService } from '../../core/products/products.service';
 import { FormAlert } from '../../shared/ui/form-alert';
 import { DEFAULT_PAGE_SIZE, Paginator, pageSlice } from '../../shared/ui/paginator';
 
-/** Pick the products and download the catalog PDF, with or without prices. */
+/** Pick the products and download or share the catalog PDF, with or without prices. */
 @Component({
   selector: 'app-catalog-page',
   imports: [
@@ -34,7 +49,10 @@ import { DEFAULT_PAGE_SIZE, Paginator, pageSlice } from '../../shared/ui/paginat
     LucideFileDown,
     LucideImageOff,
     LucideLoaderCircle,
+    LucideMail,
+    LucideMessageCircle,
     LucideSearch,
+    LucideShare2,
     FormAlert,
     Paginator,
   ],
@@ -43,6 +61,7 @@ import { DEFAULT_PAGE_SIZE, Paginator, pageSlice } from '../../shared/ui/paginat
 export class CatalogPage {
   private readonly pdf = inject(PdfService);
   private readonly document = inject(DOCUMENT);
+  private readonly injector = inject(Injector);
   protected readonly t = inject(I18nService).t;
 
   private readonly live = inject(ProductsService).watchAll();
@@ -137,6 +156,76 @@ export class CatalogPage {
 
   protected readonly busy = signal(false);
   protected readonly failed = signal(false);
+
+  /**
+   * Where sharing stands: 'ready' when the PDF is made but the phone wants another tap to open
+   * its share menu, 'links' on computers that can't share files (the PDF was downloaded).
+   * Any change to the products or options goes back to 'idle', so an old PDF is never sent.
+   */
+  protected readonly shareState = linkedSignal<unknown[], 'idle' | 'ready' | 'links'>({
+    source: () => [this.chosen(), this.showPrices()],
+    computation: () => 'idle',
+  });
+  private readyFile: File | null = null;
+  protected readonly fileName = signal('');
+  private readonly shareNowButton = viewChild<ElementRef<HTMLButtonElement>>('shareNowBtn');
+  private readonly shareLinks = viewChild<ElementRef<HTMLElement>>('shareLinks');
+
+  protected readonly whatsappHref = computed(() => whatsappLink(this.t().catalog.shareText));
+  protected readonly emailHref = computed(() =>
+    emailLink(this.t().catalog.shareSubject, this.t().catalog.shareText),
+  );
+
+  /** Makes the PDF and opens the device's share menu (WhatsApp, email, any app that takes files). */
+  protected async share(): Promise<void> {
+    const products = this.chosen();
+    if (!products.length || this.busy()) return;
+    const date = todayIso();
+    this.busy.set(true);
+    this.failed.set(false);
+    let file: File;
+    try {
+      const blob = await this.pdf.catalog(products, this.showPrices(), date);
+      file = new File([blob], catalogFileName(date), { type: 'application/pdf' });
+    } catch {
+      this.failed.set(true);
+      return;
+    } finally {
+      this.busy.set(false);
+    }
+    await this.offer(file);
+  }
+
+  /** Second tap, when the phone didn't let the share menu open after the PDF was made. */
+  protected async shareNow(): Promise<void> {
+    const file = this.readyFile;
+    if (file) await this.offer(file);
+  }
+
+  private async offer(file: File): Promise<void> {
+    this.readyFile = null;
+    this.fileName.set(file.name);
+    const outcome = await shareFile(
+      this.document.defaultView?.navigator,
+      file,
+      this.t().catalog.shareText,
+    );
+    if (outcome === 'needsTap') {
+      this.readyFile = file;
+      this.shareState.set('ready');
+      this.focusLater(this.shareNowButton);
+    } else if (outcome === 'unsupported' || outcome === 'failed') {
+      this.pdf.download(file, file.name);
+      this.shareState.set('links');
+      this.focusLater(this.shareLinks);
+    } else {
+      this.shareState.set('idle');
+    }
+  }
+
+  private focusLater(target: () => ElementRef<HTMLElement> | undefined): void {
+    afterNextRender(() => target()?.nativeElement.focus(), { injector: this.injector });
+  }
 
   protected async makePdf(open: boolean): Promise<void> {
     const products = this.chosen();

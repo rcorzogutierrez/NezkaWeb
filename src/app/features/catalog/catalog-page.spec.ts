@@ -141,4 +141,70 @@ describe('CatalogPage', () => {
     expect(page.textContent).toContain('4 products in the catalog');
     expect(page.textContent).not.toContain('Leave out products without a price');
   });
+  describe('sharing', () => {
+    const nav = navigator as Navigator & Record<string, unknown>;
+    const original = { share: nav.share, canShare: nav.canShare };
+
+    function stubShare(share: ((data: ShareData) => Promise<void>) | undefined) {
+      Object.defineProperty(nav, 'share', { value: share, configurable: true });
+      Object.defineProperty(nav, 'canShare', {
+        value: share ? () => true : undefined,
+        configurable: true,
+      });
+    }
+
+    beforeEach(() => {
+      pdf.catalog.mockClear();
+      pdf.download.mockClear();
+    });
+
+    afterEach(() => {
+      Object.defineProperty(nav, 'share', { value: original.share, configurable: true });
+      Object.defineProperty(nav, 'canShare', { value: original.canShare, configurable: true });
+    });
+
+    it('opens the device share menu with the catalog PDF', async () => {
+      const share = vi.fn<(data: ShareData) => Promise<void>>(async () => undefined);
+      stubShare(share);
+      buttonByText(page, 'Share').click();
+      await settle();
+      await settle();
+      const data = share.mock.calls[0][0];
+      const file = data.files![0];
+      expect(file.type).toBe('application/pdf');
+      expect(file.name).toMatch(/^Catalogo_Elpidio_Jr_.*\.pdf$/);
+      expect(pdf.download).not.toHaveBeenCalled();
+      expect(page.textContent).not.toContain('Open WhatsApp');
+    });
+
+    it('asks for another tap when the phone blocks the share menu', async () => {
+      const share = vi
+        .fn<(data: ShareData) => Promise<void>>(async () => undefined)
+        .mockRejectedValueOnce(new DOMException('no gesture', 'NotAllowedError'));
+      stubShare(share);
+      buttonByText(page, 'Share').click();
+      await vi.waitFor(async () => {
+        await settle();
+        expect(page.textContent).toContain('The PDF is ready');
+      });
+      buttonByText(page, 'Share PDF').click();
+      await settle();
+      await settle();
+      expect(share).toHaveBeenCalledTimes(2);
+      expect(pdf.catalog).toHaveBeenCalledTimes(1);
+      expect(page.textContent).not.toContain('The PDF is ready');
+    });
+
+    it('downloads the PDF and offers WhatsApp and email where files cannot be shared', async () => {
+      stubShare(undefined);
+      buttonByText(page, 'Share').click();
+      await settle();
+      await settle();
+      expect(pdf.download).toHaveBeenCalled();
+      const links = [...page.querySelectorAll<HTMLAnchorElement>('a[href]')].map((a) => a.href);
+      expect(links.some((h) => h.startsWith('https://wa.me/?text='))).toBe(true);
+      expect(links.some((h) => h.startsWith('mailto:?subject='))).toBe(true);
+      expect(page.textContent).toContain('attach it to the message');
+    });
+  });
 });
