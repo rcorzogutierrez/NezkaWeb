@@ -2,6 +2,7 @@ import {
   LucideBookOpen,
   LucideCarrot,
   LucideFileText,
+  LucideGlobe,
   LucideHouse,
   LucidePackage,
   LucideReceiptText,
@@ -55,4 +56,5 @@ export const NAV_GROUPS: readonly NavGroup[] = [
 
 export const ADMIN_NAV_ITEMS: readonly NavItem[] = [
   { path: '/users', label: 'users', icon: LucideUserCog },
+  { path: '/website', label: 'website', icon: LucideGlobe },
 ];

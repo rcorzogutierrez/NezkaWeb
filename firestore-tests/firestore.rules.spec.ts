@@ -401,6 +401,49 @@ describe('produce', () => {
   });
 });
 
+describe('public showcase', () => {
+  const showcase = (extra: Record<string, unknown> = {}) => ({
+    items: [
+      { ref: '12', description: 'Mango Pulp', size: '14 oz', pack: '24', photoUrl: '', price: 24 },
+    ],
+    showPrices: true,
+    publishedAt: serverTimestamp(),
+    ...extra,
+  });
+
+  beforeEach(async () => {
+    await seed({
+      'users/ana': profile('Ana', 'admin'),
+      'users/beto': profile('Beto', 'user'),
+    });
+  });
+
+  it('anyone, even without signing in, reads the published showcase', async () => {
+    await seed({ 'public/nezka': { items: [], showPrices: false } });
+    await assertSucceeds(getDoc(doc(anonymous(), 'public/nezka')));
+  });
+
+  it('nothing else under public can be read', async () => {
+    await seed({ 'public/other': { secret: true } });
+    await assertFails(getDoc(doc(anonymous(), 'public/other')));
+    await assertFails(getDoc(doc(as('ana'), 'public/other')));
+  });
+
+  it('only administrators publish', async () => {
+    await assertFails(setDoc(doc(anonymous(), 'public/nezka'), showcase()));
+    await assertFails(setDoc(doc(as('beto'), 'public/nezka'), showcase()));
+    await assertSucceeds(setDoc(doc(as('ana'), 'public/nezka'), showcase()));
+    await assertSucceeds(setDoc(doc(as('ana'), 'public/nezka'), showcase({ showPrices: false })));
+  });
+
+  it('rejects extra fields, a missing date and other documents', async () => {
+    await assertFails(setDoc(doc(as('ana'), 'public/nezka'), showcase({ notes: 'x' })));
+    await assertFails(setDoc(doc(as('ana'), 'public/nezka'), showcase({ publishedAt: null })));
+    await assertFails(setDoc(doc(as('ana'), 'public/nezka'), showcase({ items: 'all' })));
+    await assertFails(setDoc(doc(as('ana'), 'public/other'), showcase()));
+  });
+});
+
 describe('product photos (Storage)', () => {
   const image = new Uint8Array([82, 73, 70, 70]);
   const put = (uid: string | null, path: string, size = image, contentType = 'image/webp') => {

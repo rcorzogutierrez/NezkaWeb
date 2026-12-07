@@ -134,6 +134,12 @@ export const routes: Routes = [
           import('./features/produce/price-list-page').then((m) => m.PriceListPage),
       },
       {
+        path: 'website',
+        canMatch: [adminGuard],
+        title: 'nav.website',
+        loadComponent: () => import('./features/website/website-page').then((m) => m.WebsitePage),
+      },
+      {
         path: 'users',
         canMatch: [adminGuard],
         children: [

@@ -194,6 +194,7 @@ export const es = {
     estimates: 'Estimados',
     catalog: 'Catálogo',
     users: 'Usuarios',
+    website: 'Página web',
     nezka: 'Nezka',
     produce: 'Produce',
     producePrices: 'Precios',
@@ -787,6 +788,45 @@ export const es = {
       deleteConfirm: 'Eliminar',
       deleting: 'Eliminando…',
     },
+  },
+  website: {
+    title: 'Página web',
+    intro:
+      'Lo que muestra la sección Nezka de la página pública: solo los productos activos y, si quieres, su precio por caja.',
+    nowTitle: 'En la página ahora',
+    loading: 'Cargando…',
+    never: 'Todavía no se ha publicado nada. La página muestra su lista fija, sin precios.',
+    nowUnknown: 'No se pudo consultar lo publicado. Puedes publicar de todos modos.',
+    publishedOn: (date: string) => `Publicado el ${date}.`,
+    nowSummary: (n: number, prices: boolean) =>
+      `${n === 1 ? '1 producto' : `${n} productos`}, ${prices ? 'con precios por caja' : 'sin precios'}.`,
+    open: 'Ver la página',
+    publishTitle: 'Publicar',
+    showPrices: 'Mostrar precios por caja',
+    showPricesHint:
+      'Cualquier persona los verá. Desmárcalo y publica de nuevo para quitarlos de la página.',
+    summary: (n: number) => (n === 1 ? 'Se publicará 1 producto' : `Se publicarán ${n} productos`),
+    withoutPrice: (n: number) =>
+      n === 1
+        ? '1 producto activo sin precio sale sin precio.'
+        : `${n} productos activos sin precio salen sin precio.`,
+    skip: {
+      inactive: (n: number) =>
+        n === 1 ? '1 inactivo queda fuera.' : `${n} inactivos quedan fuera.`,
+      noRef: (n: number) =>
+        n === 1
+          ? '1 sin Ref. o descripción queda fuera.'
+          : `${n} sin Ref. o descripción quedan fuera.`,
+      duplicateRef: (n: number) =>
+        n === 1 ? '1 con la Ref. repetida queda fuera.' : `${n} con la Ref. repetida quedan fuera.`,
+    },
+    private: 'Nunca se publican notas, UPC, costos ni datos de clientes.',
+    editProducts: 'Editar productos',
+    publish: 'Publicar en la web',
+    publishing: 'Publicando…',
+    done: 'Publicado. La página ya muestra los cambios a quien la abra; Google los ve tras la actualización diaria.',
+    failed: 'No se pudo publicar. Revisa tu conexión e inténtalo de nuevo.',
+    loadFailed: 'No se pudieron cargar los productos. Revisa tu conexión y recarga la página.',
   },
   users: {
     title: 'Usuarios',
