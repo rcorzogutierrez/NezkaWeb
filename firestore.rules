@@ -168,6 +168,38 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
+    // Fresh produce for the price list: every active user reads, creates and edits it (prices
+    // change daily); only administrators delete. A price is a positive number, or null while
+    // the item has none.
+    function validProduce(data) {
+      return data.keys().hasOnly(['name', 'unit', 'category', 'price', 'active', 'priceUpdatedAt',
+          'createdAt', 'createdBy', 'updatedAt', 'updatedBy'])
+        && data.keys().hasAll(['name', 'unit', 'category', 'price', 'active'])
+        && data.name is string && data.name.size() > 0 && data.name.size() <= 120
+        && shortText(data, 'unit', 40)
+        && data.category in ['fruits', 'vegetables', 'greens', 'herbs', 'roots', 'other']
+        && (data.price == null
+          || (data.price is number && data.price > 0 && data.price < 1000000))
+        && data.active is bool
+        && (!('priceUpdatedAt' in data) || data.priceUpdatedAt == null
+          || data.priceUpdatedAt is timestamp)
+        && data.updatedAt == request.time
+        && data.updatedBy == request.auth.uid;
+    }
+
+    match /produce/{itemId} {
+      allow read: if isActive();
+      allow create: if isActive()
+        && validProduce(request.resource.data)
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.createdBy == request.auth.uid;
+      allow update: if isActive()
+        && validProduce(request.resource.data)
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.createdBy == resource.data.createdBy;
+      allow delete: if isAdmin();
+    }
+
     // Estimates (proformas): every active user reads, creates and edits them; only
     // administrators delete. Lines are a list of product snapshots; the app checks each line.
     function validEstimate(data) {

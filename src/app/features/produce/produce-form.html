@@ -1,0 +1,143 @@
+<a
+  routerLink="/produce"
+  class="link inline-flex items-center gap-1.5 text-sm font-semibold pointer-coarse:min-h-11"
+>
+  <svg lucideArrowLeft class="size-4" aria-hidden="true"></svg>
+  {{ t().produce.form.back }}
+</a>
+
+<header class="mt-4 max-w-2xl">
+  <h1 class="text-[1.75rem] leading-tight font-bold tracking-tight text-ink">
+    @if (editing() && savedName()) {
+      {{ savedName() }}
+    } @else {
+      {{ editing() ? t().produce.form.editTitle : t().produce.form.newTitle }}
+    }
+  </h1>
+  <p class="mt-1.5 text-base leading-relaxed text-ink-muted">{{ t().produce.form.intro }}</p>
+</header>
+
+@if (loading()) {
+  <p class="mt-8 flex items-center gap-2.5 text-ink-muted" role="status">
+    <svg lucideLoaderCircle class="size-4 animate-spin" aria-hidden="true"></svg>
+    {{ t().produce.loading }}
+  </p>
+} @else if (loadError(); as key) {
+  <app-form-alert class="mt-8 max-w-2xl">{{ t().errors[key] }}</app-form-alert>
+} @else if (notFound()) {
+  <app-form-alert class="mt-8 max-w-2xl">{{ t().produce.form.notFound }}</app-form-alert>
+} @else {
+  <form
+    [formRoot]="produceForm"
+    class="mt-8 max-w-3xl overflow-hidden rounded-2xl border border-line bg-white"
+    novalidate
+  >
+    <div class="grid grid-cols-1 gap-x-5 gap-y-5 px-6 py-6 sm:grid-cols-6 sm:px-8">
+      <app-text-field
+        class="sm:col-span-6"
+        [field]="produceForm.name"
+        [label]="t().produce.form.name"
+        [hint]="t().produce.form.nameHint"
+        autocomplete="off"
+      />
+      <app-text-field
+        class="sm:col-span-3"
+        [field]="produceForm.unit"
+        [label]="t().produce.form.unit"
+        [hint]="t().produce.form.unitHint"
+        autocomplete="off"
+      />
+      <div class="sm:col-span-3">
+        <label for="produce-category" class="mb-1.5 block text-sm font-semibold text-ink">{{
+          t().produce.form.category
+        }}</label>
+        <select id="produce-category" class="field-select" [formField]="produceForm.category">
+          @for (c of categories; track c) {
+            <option [value]="c">{{ t().produce.categories[c] }}</option>
+          }
+        </select>
+      </div>
+      <app-text-field
+        class="sm:col-span-3"
+        [field]="produceForm.price"
+        [label]="t().produce.form.price"
+        [hint]="t().produce.form.priceHint"
+        inputMode="decimal"
+        autocomplete="off"
+      />
+      <label class="flex cursor-pointer items-start gap-3 sm:col-span-6">
+        <input
+          type="checkbox"
+          [formField]="produceForm.active"
+          aria-describedby="produce-active-hint"
+          class="mt-0.5 size-[1.125rem] shrink-0 accent-brand-600"
+        />
+        <span>
+          <span class="block text-[0.9375rem] font-semibold text-ink">{{
+            t().produce.form.active
+          }}</span>
+          <span id="produce-active-hint" class="mt-0.5 block text-sm text-ink-muted">{{
+            t().produce.form.activeHint
+          }}</span>
+        </span>
+      </label>
+    </div>
+
+    <div class="border-t border-line bg-canvas/60 px-6 py-4 sm:px-8">
+      <div aria-live="polite" class="mb-4 empty:hidden">
+        @if (error(); as key) {
+          <app-form-alert>{{ t().errors[key] }}</app-form-alert>
+        }
+      </div>
+      <div class="flex flex-wrap items-center gap-3">
+        <button type="submit" class="btn-primary" [disabled]="produceForm().submitting()">
+          @if (produceForm().submitting()) {
+            <svg lucideLoaderCircle class="size-4 animate-spin" aria-hidden="true"></svg>
+            {{ t().produce.form.submitting }}
+          } @else {
+            {{ t().produce.form.submit }}
+          }
+        </button>
+        <a routerLink="/produce" class="btn-secondary">{{ t().produce.form.cancel }}</a>
+        @if (editing() && isAdmin()) {
+          <button type="button" class="btn-danger-ghost ml-auto" (click)="askDelete()">
+            <svg lucideTrash2 class="size-4" aria-hidden="true"></svg>
+            {{ t().produce.form.delete }}
+          </button>
+        }
+      </div>
+    </div>
+  </form>
+}
+
+<dialog
+  #deleteDialog
+  aria-labelledby="delete-title"
+  aria-describedby="delete-body"
+  class="m-auto w-[min(28rem,calc(100vw-2rem))] rounded-2xl bg-white p-0 text-ink shadow-panel backdrop:bg-brand-900/40"
+>
+  <div class="p-6">
+    <h2 id="delete-title" class="text-lg font-bold text-ink">
+      {{ t().produce.form.deleteTitle(savedName()) }}
+    </h2>
+    <p id="delete-body" class="mt-2 text-[0.9375rem] leading-relaxed text-ink-muted">
+      {{ t().produce.form.deleteBody }}
+    </p>
+    @if (deleteError(); as key) {
+      <app-form-alert class="mt-4">{{ t().errors[key] }}</app-form-alert>
+    }
+  </div>
+  <div class="flex flex-wrap justify-end gap-3 border-t border-line bg-canvas/60 px-6 py-4">
+    <button type="button" class="btn-secondary" (click)="closeDelete()" autofocus>
+      {{ t().produce.form.cancel }}
+    </button>
+    <button type="button" class="btn-danger" [disabled]="deleting()" (click)="confirmDelete()">
+      @if (deleting()) {
+        <svg lucideLoaderCircle class="size-4 animate-spin" aria-hidden="true"></svg>
+        {{ t().produce.form.deleting }}
+      } @else {
+        {{ t().produce.form.deleteConfirm }}
+      }
+    </button>
+  </div>
+</dialog>

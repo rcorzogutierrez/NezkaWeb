@@ -24,7 +24,7 @@ import { AuthService } from '../core/auth/auth.service';
 import { I18nService } from '../core/i18n/i18n.service';
 import { LanguageSwitch } from '../shared/ui/language-switch';
 import { IdleLogout } from './idle-logout';
-import { ADMIN_NAV_ITEMS, NAV_ITEMS } from './nav-items';
+import { ADMIN_NAV_ITEMS, NAV_GROUPS } from './nav-items';
 
 /** Signed-in frame: brand rule, sidebar navigation and the current page. */
 @Component({
@@ -53,7 +53,7 @@ export class Shell {
   private readonly menuClose = viewChild<ElementRef<HTMLButtonElement>>('menuClose');
 
   protected readonly t = inject(I18nService).t;
-  protected readonly navItems = NAV_ITEMS;
+  protected readonly navGroups = NAV_GROUPS;
   protected readonly adminItems = ADMIN_NAV_ITEMS;
   protected readonly isAdmin = this.auth.isAdmin;
   protected readonly menuOpen = signal(false);

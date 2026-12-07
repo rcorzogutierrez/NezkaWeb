@@ -2,6 +2,7 @@
 import { jsPDF } from 'jspdf';
 import { COMPANY_NAME, type BrandImages } from './pdf-kit';
 import { CATALOG_TITLE, type CatalogInput, drawCatalog } from './catalog';
+import { PRICE_LIST_TITLE, type PriceListInput, drawPriceList } from './price-list';
 import { type ProformaInput, drawProforma } from './proforma';
 
 function newDocument(title: string): jsPDF {
@@ -27,5 +28,12 @@ export function proformasPdf(inputs: readonly ProformaInput[], brand: BrandImage
 export function catalogPdf(input: CatalogInput, brand: BrandImages): Blob {
   const doc = newDocument(CATALOG_TITLE);
   drawCatalog(doc, input, brand);
+  return doc.output('blob');
+}
+
+/** The fresh produce price list. */
+export function priceListPdf(input: PriceListInput, brand: BrandImages): Blob {
+  const doc = newDocument(PRICE_LIST_TITLE);
+  drawPriceList(doc, input, brand);
   return doc.output('blob');
 }

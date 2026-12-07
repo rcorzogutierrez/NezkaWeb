@@ -1,6 +1,7 @@
 import { DOCUMENT, Service, inject } from '@angular/core';
 import { ClientsService } from '../clients/clients.service';
 import { type Estimate, linkLines } from '../estimates/estimate';
+import type { Produce } from '../produce/produce';
 import type { Product } from '../products/product';
 import { ProductsService } from '../products/products.service';
 import type { BrandImages, PdfImage } from './pdf-kit';
@@ -45,6 +46,12 @@ export class PdfService {
       this.imagesOf(new Map(products.filter((p) => p.photoThumb).map((p) => [p.id, p.photoThumb]))),
     ]);
     return lazy.catalogPdf({ products, showPrices, date, photos }, brand);
+  }
+
+  /** The fresh produce price list, in the given order. */
+  async priceList(items: readonly Produce[], date: string): Promise<Blob> {
+    const [lazy, brand] = await Promise.all([import('./pdf.lazy'), this.brandImages()]);
+    return lazy.priceListPdf({ items, date }, brand);
   }
 
   /** Saves the file with its name, as the browser's download. */

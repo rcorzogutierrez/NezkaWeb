@@ -334,6 +334,73 @@ describe('products', () => {
   });
 });
 
+describe('produce', () => {
+  const item = (uid: string, extra: Record<string, unknown> = {}) => ({
+    name: 'Avocado Hass #1',
+    unit: '60 ct',
+    category: 'fruits',
+    price: null,
+    active: true,
+    priceUpdatedAt: null,
+    createdAt: serverTimestamp(),
+    createdBy: uid,
+    updatedAt: serverTimestamp(),
+    updatedBy: uid,
+    ...extra,
+  });
+
+  beforeEach(async () => {
+    await seed({
+      'users/ana': profile('Ana', 'admin'),
+      'users/beto': profile('Beto', 'user'),
+      'users/carla': profile('Carla', 'user', { active: false }),
+    });
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), 'produce/a1'), item('ana'));
+    });
+  });
+
+  it('active users read, create and change prices, also many at once', async () => {
+    await assertSucceeds(getDoc(doc(as('beto'), 'produce/a1')));
+    await assertSucceeds(
+      setDoc(
+        doc(as('beto'), 'produce/a2'),
+        item('beto', { price: 33, priceUpdatedAt: serverTimestamp() }),
+      ),
+    );
+    const db = as('beto');
+    const batch = writeBatch(db);
+    const change = { updatedAt: serverTimestamp(), updatedBy: 'beto' };
+    batch.update(doc(db, 'produce/a1'), {
+      ...change,
+      price: 28.5,
+      priceUpdatedAt: serverTimestamp(),
+    });
+    batch.update(doc(db, 'produce/a2'), { ...change, price: null, active: false });
+    await assertSucceeds(batch.commit());
+  });
+
+  it('people without access see nothing', async () => {
+    await assertFails(getDoc(doc(as('carla'), 'produce/a1')));
+    await assertFails(getDoc(doc(anonymous(), 'produce/a1')));
+  });
+
+  it('rejects bad prices, unknown groups and missing names', async () => {
+    await assertFails(setDoc(doc(as('beto'), 'produce/x'), item('beto', { price: 0 })));
+    await assertFails(setDoc(doc(as('beto'), 'produce/x'), item('beto', { price: -2 })));
+    await assertFails(setDoc(doc(as('beto'), 'produce/x'), item('beto', { price: '3.00' })));
+    await assertFails(setDoc(doc(as('beto'), 'produce/x'), item('beto', { category: 'meat' })));
+    await assertFails(setDoc(doc(as('beto'), 'produce/x'), item('beto', { name: '' })));
+    await assertFails(setDoc(doc(as('beto'), 'produce/x'), item('beto', { photoUrl: 'x' })));
+    await assertFails(setDoc(doc(as('beto'), 'produce/x'), item('ana')));
+  });
+
+  it('only administrators delete produce', async () => {
+    await assertFails(deleteDoc(doc(as('beto'), 'produce/a1')));
+    await assertSucceeds(deleteDoc(doc(as('ana'), 'produce/a1')));
+  });
+});
+
 describe('product photos (Storage)', () => {
   const image = new Uint8Array([82, 73, 70, 70]);
   const put = (uid: string | null, path: string, size = image, contentType = 'image/webp') => {

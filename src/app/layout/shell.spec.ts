@@ -37,7 +37,15 @@ describe('Shell', () => {
 
   it('shows the work sections and marks the current one', async () => {
     await open(testUser());
-    expect(navLabels()).toEqual(['Home', 'Clients', 'Products', 'Estimates', 'Catalog']);
+    expect(navLabels()).toEqual([
+      'Home',
+      'Clients',
+      'Estimates',
+      'Products',
+      'Catalog',
+      'Prices',
+      'Price list',
+    ]);
     const current = [...page.querySelectorAll('nav a[aria-current=page]')];
     expect(current.map((a) => a.textContent?.trim())).toEqual(['Clients']);
   });
@@ -58,7 +66,15 @@ describe('Shell', () => {
     await open(testUser());
     buttonByText(page, 'es Español').click();
     await harness.fixture.whenStable();
-    expect(navLabels()).toEqual(['Inicio', 'Clientes', 'Productos', 'Estimados', 'Catálogo']);
+    expect(navLabels()).toEqual([
+      'Inicio',
+      'Clientes',
+      'Estimados',
+      'Productos',
+      'Catálogo',
+      'Precios',
+      'Lista de precios',
+    ]);
   });
 
   it('signs out and returns to the login page', async () => {

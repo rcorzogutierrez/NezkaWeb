@@ -69,26 +69,36 @@
     </div>
 
     <nav class="flex-1 overflow-y-auto px-3">
-      <ul class="space-y-1">
-        @for (item of navItems; track item.path) {
-          <li>
-            <a
-              [routerLink]="item.path"
-              routerLinkActive="is-active"
-              [routerLinkActiveOptions]="{ exact: !!item.exact }"
-              ariaCurrentWhenActive="page"
-              class="nav-link"
-            >
-              <svg
-                [lucideIcon]="item.icon"
-                class="size-[1.125rem] shrink-0"
-                aria-hidden="true"
-              ></svg>
-              {{ t().nav[item.label] }}
-            </a>
-          </li>
+      @for (group of navGroups; track $index) {
+        @if (group.label; as label) {
+          <p
+            [id]="'nav-' + label"
+            class="mt-6 mb-2 px-3.5 text-xs font-semibold tracking-wide text-ink-muted uppercase"
+          >
+            {{ t().nav[label] }}
+          </p>
         }
-      </ul>
+        <ul class="space-y-1" [attr.aria-labelledby]="group.label ? 'nav-' + group.label : null">
+          @for (item of group.items; track item.path) {
+            <li>
+              <a
+                [routerLink]="item.path"
+                routerLinkActive="is-active"
+                [routerLinkActiveOptions]="{ exact: !!item.exact }"
+                ariaCurrentWhenActive="page"
+                class="nav-link"
+              >
+                <svg
+                  [lucideIcon]="item.icon"
+                  class="size-[1.125rem] shrink-0"
+                  aria-hidden="true"
+                ></svg>
+                {{ t().nav[item.label] }}
+              </a>
+            </li>
+          }
+        </ul>
+      }
       @if (isAdmin()) {
         <p
           id="nav-admin"

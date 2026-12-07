@@ -43,6 +43,13 @@ Figtree Variable, self-hosted via `@fontsource-variable/figtree`, one family for
 - Confirmations use a native `<dialog>` (focus trapped, Escape closes), only for destructive actions. The one other dialog is the inactivity warning (`app-idle-logout`): one minute before the 15-minute sign-out, a countdown with "Stay signed in" (primary, focused) and "Sign out"; Escape counts as staying.
 - `app-form-alert`: tinted block with icon for form-level errors (`role=alert`) and confirmations (`role=status`).
 
+## Two businesses: Nezka and Produce
+
+- The sidebar has one shared group (Inicio, Clientes, Estimados) and then a labelled group per business: **Nezka** (branded products with photo and UPC: Productos, Catálogo) and **Produce** (fresh fruits and vegetables: Precios, Lista de precios). No mode switch: everything is one tap away.
+- Produce pages carry a small green eyebrow ("Produce · frescos", `success-700`) over the title, so it is clear which business a page belongs to.
+- Produce has no photos: stock rotates daily. The Prices page edits prices in place in the table, rows grouped by kind with a `brand-50` group band; changes collect in a sticky bar and are saved together.
+- The price list PDF reuses the catalog letterhead (logo, address, mascots, title band) and prints two columns grouped by kind, each group under a blue band. Items without a price are left out unless asked, then printed as "Call".
+
 ## Icons
 
 Lucide (`@lucide/angular`), stroke 2, 16–20px, decorative icons `aria-hidden`.
