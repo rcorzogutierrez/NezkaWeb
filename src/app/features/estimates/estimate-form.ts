@@ -15,6 +15,7 @@ import { FormField, FormRoot, form, maxLength, required, validate } from '@angul
 import { Router, RouterLink } from '@angular/router';
 import {
   LucideArrowLeft,
+  LucideCheck,
   LucideExternalLink,
   LucideFileDown,
   LucideImageOff,
@@ -118,6 +119,7 @@ const MAX_OPTIONS = 40;
     NgOptimizedImage,
     RouterLink,
     LucideArrowLeft,
+    LucideCheck,
     LucideExternalLink,
     LucideFileDown,
     LucideImageOff,
@@ -272,6 +274,20 @@ export class EstimateForm {
       .slice(0, MAX_OPTIONS);
   });
 
+  /** Products already on the estimate: the picker shows them but does not offer them again. */
+  private readonly addedIds = computed(
+    () =>
+      new Set(
+        this.lines()
+          .map((d) => this.productIdOf(d.line))
+          .filter(Boolean),
+      ),
+  );
+
+  protected isAdded(p: Product): boolean {
+    return this.addedIds().has(p.id);
+  }
+
   protected optionLabel(p: Product): string {
     return p.ref ? `${p.ref}. ${p.description}` : p.description;
   }
@@ -299,8 +315,9 @@ export class EstimateForm {
       case 'Enter': {
         event.preventDefault();
         const option = this.pickOpen() ? this.options()[this.activeOption()] : null;
-        if (option) this.choose(option);
-        else if (this.picked()) this.addPicked();
+        if (option) {
+          if (!this.isAdded(option)) this.choose(option);
+        } else if (this.picked()) this.addPicked();
         break;
       }
       case 'Escape':
@@ -313,6 +330,7 @@ export class EstimateForm {
   }
 
   protected choose(p: Product): void {
+    if (this.isAdded(p)) return;
     this.picked.set(p);
     this.pickQuery.set(this.optionLabel(p));
     this.pickOpen.set(false);

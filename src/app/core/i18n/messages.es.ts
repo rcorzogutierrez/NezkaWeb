@@ -584,6 +584,7 @@ export const es = {
       pick: 'Producto del catálogo',
       pickPlaceholder: 'Escribe para buscar un producto…',
       pickNone: 'Ningún producto activo coincide.',
+      alreadyAdded: 'Ya agregado',
       pickCount: (n: number) => `${n} ${n === 1 ? 'producto' : 'productos'} en la lista`,
       addBoxes: 'Cajas',
       add: 'Agregar',

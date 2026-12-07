@@ -575,6 +575,7 @@ export const en: Messages = {
       pick: 'Catalog product',
       pickPlaceholder: 'Type to search a product…',
       pickNone: 'No active product matches.',
+      alreadyAdded: 'Already added',
       pickCount: (n: number) => `${n} ${n === 1 ? 'product' : 'products'} in the list`,
       addBoxes: 'Boxes',
       add: 'Add',
