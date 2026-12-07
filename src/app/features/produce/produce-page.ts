@@ -1,0 +1,232 @@
+import { Component, computed, inject, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
+import {
+  LucideCarrot,
+  LucideLoaderCircle,
+  LucidePlus,
+  LucideReceiptText,
+  LucideSearch,
+  LucideX,
+} from '@lucide/angular';
+import { type ErrorKey, errorKey } from '../../core/auth/auth-errors';
+import { I18nService } from '../../core/i18n/i18n.service';
+import {
+  PRODUCE_CATEGORIES,
+  type Produce,
+  type ProduceCategory,
+  matchesProduceSearch,
+} from '../../core/produce/produce';
+import { type ProduceChange, ProduceService } from '../../core/produce/produce.service';
+import { parsePrice, priceText } from '../../core/products/product';
+import { UnsavedChanges } from '../../core/session/unsaved-changes.service';
+import { FormAlert } from '../../shared/ui/form-alert';
+import { type Notice, NoticeService } from '../../shared/ui/notice.service';
+
+/** What the person typed in a row and has not saved yet. */
+interface Draft {
+  readonly price: string;
+  readonly active: boolean;
+}
+
+/** A row of the table: a group title or an item. */
+type Row =
+  | { readonly kind: 'group'; readonly category: ProduceCategory }
+  | { readonly kind: 'item'; readonly item: Produce };
+
+/** The fresh produce with its prices, edited in place and saved all together. */
+@Component({
+  selector: 'app-produce-page',
+  imports: [
+    RouterLink,
+    LucideCarrot,
+    LucideLoaderCircle,
+    LucidePlus,
+    LucideReceiptText,
+    LucideSearch,
+    LucideX,
+    FormAlert,
+  ],
+  templateUrl: './produce-page.html',
+})
+export class ProducePage {
+  private readonly produce = inject(ProduceService);
+  private readonly i18n = inject(I18nService);
+  protected readonly t = this.i18n.t;
+
+  private readonly live = this.produce.watchAll();
+  protected readonly items = this.live.items;
+  protected readonly loadFailed = this.live.error;
+
+  protected readonly groupOptions: readonly (ProduceCategory | 'all')[] = [
+    'all',
+    ...PRODUCE_CATEGORIES,
+  ];
+  protected readonly search = signal('');
+  protected readonly category = signal<ProduceCategory | 'all'>('all');
+  protected readonly onlyUnpriced = signal(false);
+
+  protected readonly notice = signal<Notice | null>(inject(NoticeService).take());
+
+  private readonly drafts = signal<ReadonlyMap<string, Draft>>(new Map());
+
+  protected readonly pricedCount = computed(
+    () => (this.items() ?? []).filter((p) => p.price !== null).length,
+  );
+
+  private readonly shown = computed(() => {
+    const cat = this.category();
+    return (this.items() ?? []).filter(
+      (p) =>
+        (cat === 'all' || p.category === cat) &&
+        (!this.onlyUnpriced() || p.price === null) &&
+        matchesProduceSearch(p, this.search()),
+    );
+  });
+
+  /** Items with a group title before each group. */
+  protected readonly rows = computed(() => {
+    const rows: Row[] = [];
+    let last: ProduceCategory | null = null;
+    for (const item of this.shown()) {
+      if (item.category !== last) rows.push({ kind: 'group', category: item.category });
+      rows.push({ kind: 'item', item });
+      last = item.category;
+    }
+    return rows;
+  });
+
+  /** Drafts that really change something, ready to save. */
+  private readonly changes = computed(() => {
+    const byId = new Map((this.items() ?? []).map((p) => [p.id, p]));
+    const list: ProduceChange[] = [];
+    for (const [id, draft] of this.drafts()) {
+      const item = byId.get(id);
+      const parsed = parsePrice(draft.price);
+      if (!item || parsed === null) continue;
+      const price = parsed > 0 ? parsed : null;
+      if (price !== item.price || draft.active !== item.active) {
+        list.push({ id, price, active: draft.active });
+      }
+    }
+    return list;
+  });
+
+  /** Drafts whose price is not a number. */
+  private readonly invalid = computed(
+    () =>
+      new Set([...this.drafts()].filter(([, d]) => parsePrice(d.price) === null).map(([id]) => id)),
+  );
+
+  protected readonly pending = computed(() => this.changes().length + this.invalid().size);
+
+  protected readonly saving = signal(false);
+  protected readonly showInvalid = signal(false);
+  protected readonly error = signal<ErrorKey | null>(null);
+
+  protected readonly seeding = signal(false);
+
+  constructor() {
+    inject(UnsavedChanges).watch(() => this.pending() > 0);
+  }
+
+  protected priceValue(p: Produce): string {
+    return this.drafts().get(p.id)?.price ?? priceText(p.price ?? 0);
+  }
+
+  protected activeValue(p: Produce): boolean {
+    return this.drafts().get(p.id)?.active ?? p.active;
+  }
+
+  protected isInvalid(p: Produce): boolean {
+    return this.invalid().has(p.id);
+  }
+
+  private readonly changedIds = computed(() => new Set(this.changes().map((c) => c.id)));
+
+  protected isChanged(p: Produce): boolean {
+    return this.changedIds().has(p.id);
+  }
+
+  protected groupName(c: ProduceCategory | 'all'): string {
+    return c === 'all' ? this.t().produce.all : this.t().produce.categories[c];
+  }
+
+  protected typePrice(p: Produce, price: string): void {
+    this.edit(p, { price, active: this.activeValue(p) });
+  }
+
+  protected setActive(p: Produce, active: boolean): void {
+    this.edit(p, { price: this.priceValue(p), active });
+  }
+
+  private edit(p: Produce, draft: Draft): void {
+    this.notice.set(null);
+    this.drafts.update((map) => new Map(map).set(p.id, draft));
+  }
+
+  /** "hoy", or the day the price last changed. */
+  protected changedOn(p: Produce): string {
+    const date = p.priceUpdatedAt?.toDate?.();
+    if (!date || p.price === null) return '';
+    const now = new Date();
+    if (date.toDateString() === now.toDateString()) return this.t().produce.today;
+    return new Intl.DateTimeFormat(this.i18n.language(), { day: 'numeric', month: 'short' }).format(
+      date,
+    );
+  }
+
+  protected discard(): void {
+    this.drafts.set(new Map());
+    this.showInvalid.set(false);
+    this.error.set(null);
+  }
+
+  protected async save(): Promise<void> {
+    if (this.saving()) return;
+    if (this.invalid().size) {
+      this.showInvalid.set(true);
+      return;
+    }
+    const changes = this.changes();
+    if (!changes.length) {
+      this.discard();
+      return;
+    }
+    this.saving.set(true);
+    this.error.set(null);
+    try {
+      await this.produce.saveChanges(changes, this.items() ?? []);
+    } catch (e) {
+      this.error.set(errorKey(e));
+      return;
+    } finally {
+      this.saving.set(false);
+    }
+    this.discard();
+    const n = changes.length;
+    this.notice.set({ tone: 'success', text: () => this.t().produce.saved(n) });
+  }
+
+  /** Loads the starting list (only offered while there is nothing yet). */
+  protected async loadSeed(): Promise<void> {
+    if (this.seeding()) return;
+    this.seeding.set(true);
+    this.error.set(null);
+    try {
+      const { PRODUCE_SEED } = await import('../../core/produce/produce-seed');
+      await this.produce.seed(PRODUCE_SEED);
+      const n = PRODUCE_SEED.length;
+      this.notice.set({ tone: 'success', text: () => this.t().produce.seeded(n) });
+    } catch (e) {
+      this.error.set(errorKey(e));
+    } finally {
+      this.seeding.set(false);
+    }
+  }
+
+  protected clearFilters(): void {
+    this.search.set('');
+    this.category.set('all');
+    this.onlyUnpriced.set(false);
+  }
+}

@@ -12,6 +12,8 @@ const clientForm = () => import('./features/clients/client-form').then((m) => m.
 
 const productForm = () => import('./features/products/product-form').then((m) => m.ProductForm);
 
+const produceForm = () => import('./features/produce/produce-form').then((m) => m.ProduceForm);
+
 const estimateForm = () => import('./features/estimates/estimate-form').then((m) => m.EstimateForm);
 
 /**
@@ -111,6 +113,25 @@ export const routes: Routes = [
         path: 'catalog',
         title: 'nav.catalog',
         loadComponent: () => import('./features/catalog/catalog-page').then((m) => m.CatalogPage),
+      },
+      {
+        path: 'produce',
+        children: [
+          {
+            path: '',
+            title: 'nav.producePrices',
+            loadComponent: () =>
+              import('./features/produce/produce-page').then((m) => m.ProducePage),
+          },
+          { path: 'new', title: 'produce.form.newTitle', loadComponent: produceForm },
+          { path: ':id', title: 'produce.form.editTitle', loadComponent: produceForm },
+        ],
+      },
+      {
+        path: 'price-list',
+        title: 'nav.priceList',
+        loadComponent: () =>
+          import('./features/produce/price-list-page').then((m) => m.PriceListPage),
       },
       {
         path: 'users',

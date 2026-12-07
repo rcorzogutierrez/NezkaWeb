@@ -1,0 +1,174 @@
+import {
+  Component,
+  type ElementRef,
+  computed,
+  inject,
+  input,
+  linkedSignal,
+  resource,
+  signal,
+  viewChild,
+} from '@angular/core';
+import { FormField, FormRoot, form, maxLength, required, validate } from '@angular/forms/signals';
+import { Router, RouterLink } from '@angular/router';
+import { LucideArrowLeft, LucideLoaderCircle, LucideTrash2 } from '@lucide/angular';
+import { type ErrorKey, errorKey } from '../../core/auth/auth-errors';
+import { AuthService } from '../../core/auth/auth.service';
+import { I18nService } from '../../core/i18n/i18n.service';
+import {
+  PRODUCE_CATEGORIES,
+  PRODUCE_MAX,
+  type Produce,
+  type ProduceCategory,
+  type ProduceData,
+} from '../../core/produce/produce';
+import { ProduceService } from '../../core/produce/produce.service';
+import { parsePrice, priceText } from '../../core/products/product';
+import { UnsavedChanges } from '../../core/session/unsaved-changes.service';
+import { FormAlert } from '../../shared/ui/form-alert';
+import { NoticeService } from '../../shared/ui/notice.service';
+import { TextField } from '../../shared/ui/text-field';
+
+/** What the form edits: like ProduceData, but the price is the text typed. */
+interface ProduceModel {
+  name: string;
+  unit: string;
+  category: ProduceCategory;
+  price: string;
+  active: boolean;
+}
+
+function toModel(p?: Produce | null): ProduceModel {
+  return {
+    name: p?.name ?? '',
+    unit: p?.unit ?? '',
+    category: p?.category ?? 'fruits',
+    price: priceText(p?.price ?? 0),
+    active: p?.active ?? true,
+  };
+}
+
+function toData({ price, ...rest }: ProduceModel): ProduceData {
+  const value = parsePrice(price) ?? 0;
+  return { ...rest, price: value > 0 ? value : null };
+}
+
+/** Create (`/produce/new`) or edit (`/produce/:id`) one fresh item. */
+@Component({
+  selector: 'app-produce-form',
+  imports: [
+    FormField,
+    FormRoot,
+    RouterLink,
+    LucideArrowLeft,
+    LucideLoaderCircle,
+    LucideTrash2,
+    FormAlert,
+    TextField,
+  ],
+  templateUrl: './produce-form.html',
+})
+export class ProduceForm {
+  private readonly produce = inject(ProduceService);
+  private readonly notices = inject(NoticeService);
+  private readonly router = inject(Router);
+  protected readonly t = inject(I18nService).t;
+  protected readonly isAdmin = inject(AuthService).isAdmin;
+  protected readonly categories = PRODUCE_CATEGORIES;
+
+  /** Route parameter; absent on `/produce/new`. */
+  readonly id = input<string>();
+
+  private readonly existing = resource({
+    params: () => this.id(),
+    loader: ({ params }) => this.produce.get(params),
+  });
+
+  protected readonly editing = computed(() => !!this.id());
+  protected readonly loading = computed(() => this.editing() && this.existing.isLoading());
+  protected readonly notFound = computed(
+    () => this.editing() && !this.existing.isLoading() && this.existing.value() === null,
+  );
+  protected readonly loadError = computed(() =>
+    this.existing.error() ? errorKey(this.existing.error()) : null,
+  );
+  protected readonly savedName = computed(() => {
+    const p = this.existing.value();
+    return p ? [p.name, p.unit].filter(Boolean).join(' · ') : '';
+  });
+
+  private readonly model = linkedSignal<ProduceModel>(() => toModel(this.existing.value()));
+  protected readonly error = signal<ErrorKey | null>(null);
+
+  protected readonly produceForm = form(
+    this.model,
+    (path) => {
+      required(path.name);
+      maxLength(path.name, PRODUCE_MAX.name);
+      maxLength(path.unit, PRODUCE_MAX.unit);
+      validate(path.price, ({ value }) =>
+        parsePrice(value()) === null ? { kind: 'price' } : null,
+      );
+    },
+    {
+      submission: {
+        action: async (f) => {
+          this.error.set(null);
+          const data = toData(f().value());
+          const id = this.id();
+          const name = data.name.trim();
+          try {
+            await this.produce.save(id, data, this.existing.value() ?? undefined);
+          } catch (e) {
+            this.error.set(errorKey(e));
+            return;
+          }
+          this.notices.show({
+            tone: 'success',
+            text: () =>
+              id ? this.t().produce.form.updated(name) : this.t().produce.form.created(name),
+          });
+          await this.router.navigateByUrl('/produce');
+        },
+      },
+    },
+  );
+
+  constructor() {
+    inject(UnsavedChanges).watch(() => this.produceForm().dirty());
+  }
+
+  // Deleting, behind a confirmation dialog (administrators only).
+  private readonly dialog = viewChild<ElementRef<HTMLDialogElement>>('deleteDialog');
+  protected readonly deleting = signal(false);
+  protected readonly deleteError = signal<ErrorKey | null>(null);
+
+  protected askDelete(): void {
+    this.deleteError.set(null);
+    this.dialog()?.nativeElement.showModal();
+  }
+
+  protected closeDelete(): void {
+    this.dialog()?.nativeElement.close();
+  }
+
+  protected async confirmDelete(): Promise<void> {
+    const item = this.existing.value();
+    if (!item) return;
+    this.deleting.set(true);
+    this.deleteError.set(null);
+    try {
+      await this.produce.remove(item.id);
+    } catch (e) {
+      this.deleteError.set(errorKey(e));
+      return;
+    } finally {
+      this.deleting.set(false);
+    }
+    this.closeDelete();
+    this.produceForm().reset();
+    const name = this.savedName();
+    this.notices.show({ tone: 'success', text: () => this.t().produce.form.deleted(name) });
+    await this.router.navigateByUrl('/produce');
+  }
+}

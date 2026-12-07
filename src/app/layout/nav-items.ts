@@ -1,8 +1,10 @@
 import {
   LucideBookOpen,
+  LucideCarrot,
   LucideFileText,
   LucideHouse,
   LucidePackage,
+  LucideReceiptText,
   LucideUserCog,
   LucideUsers,
   type LucideIcon,
@@ -17,12 +19,38 @@ export interface NavItem {
   readonly exact?: boolean;
 }
 
-export const NAV_ITEMS: readonly NavItem[] = [
-  { path: '/', label: 'home', icon: LucideHouse, exact: true },
-  { path: '/clients', label: 'clients', icon: LucideUsers },
-  { path: '/products', label: 'products', icon: LucidePackage },
-  { path: '/estimates', label: 'estimates', icon: LucideFileText },
-  { path: '/catalog', label: 'catalog', icon: LucideBookOpen },
+export interface NavGroup {
+  /** Heading over the group; the first group (shared by both businesses) has none. */
+  readonly label?: keyof Messages['nav'];
+  readonly items: readonly NavItem[];
+}
+
+/**
+ * Clients and estimates are shared; then each business has its own group: Nezka (branded
+ * products with photo and UPC) and Produce (fresh fruits and vegetables).
+ */
+export const NAV_GROUPS: readonly NavGroup[] = [
+  {
+    items: [
+      { path: '/', label: 'home', icon: LucideHouse, exact: true },
+      { path: '/clients', label: 'clients', icon: LucideUsers },
+      { path: '/estimates', label: 'estimates', icon: LucideFileText },
+    ],
+  },
+  {
+    label: 'nezka',
+    items: [
+      { path: '/products', label: 'products', icon: LucidePackage },
+      { path: '/catalog', label: 'catalog', icon: LucideBookOpen },
+    ],
+  },
+  {
+    label: 'produce',
+    items: [
+      { path: '/produce', label: 'producePrices', icon: LucideCarrot },
+      { path: '/price-list', label: 'priceList', icon: LucideReceiptText },
+    ],
+  },
 ];
 
 export const ADMIN_NAV_ITEMS: readonly NavItem[] = [
