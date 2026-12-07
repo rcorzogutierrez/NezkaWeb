@@ -1,6 +1,7 @@
 import { DOCUMENT, Service, inject } from '@angular/core';
 import { ClientsService } from '../clients/clients.service';
 import { type Estimate, linkLines } from '../estimates/estimate';
+import type { Invoice } from '../invoices/invoice';
 import type { Produce } from '../produce/produce';
 import type { Product } from '../products/product';
 import { ProductsService } from '../products/products.service';
@@ -41,6 +42,41 @@ export class PdfService {
       photos,
     }));
     return lazy.proformasPdf(inputs, brand, layout);
+  }
+
+  /** An invoice, drawn like its estimate's proforma plus P.O., terms, due date and ship to. */
+  async invoice(invoice: Invoice, layout: PdfLayout = 'full'): Promise<Blob> {
+    const asEstimate: Estimate = {
+      id: invoice.estimateId,
+      number: invoice.number,
+      clientId: invoice.clientId,
+      clientName: invoice.clientName,
+      clientBranch: invoice.clientBranch,
+      date: invoice.date,
+      reference: invoice.reference,
+      status: 'accepted',
+      notes: invoice.notes,
+      lines: invoice.lines,
+      totalBoxes: invoice.totalBoxes,
+      total: invoice.total,
+    };
+    const [estimate] = await this.linked([asEstimate]);
+    const [lazy, brand, client, photos] = await Promise.all([
+      import('./pdf.lazy'),
+      this.brandImages(),
+      estimate.clientId ? this.clients.get(estimate.clientId).catch(() => null) : null,
+      layout === 'simple'
+        ? new Map<string, PdfImage>()
+        : this.photos(estimate.lines.map((l) => l.productId).filter(Boolean)),
+    ]);
+    const extras = {
+      poNumber: invoice.poNumber,
+      terms: invoice.terms,
+      dueDate: invoice.dueDate,
+      shipTo: invoice.shipTo,
+      estimateNumber: invoice.estimateNumber,
+    };
+    return lazy.proformasPdf([{ estimate, client, photos, invoice: extras }], brand, layout);
   }
 
   /** The catalog of the given products, in that order, with or without prices. */

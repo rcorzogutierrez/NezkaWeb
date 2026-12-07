@@ -1,0 +1,107 @@
+<header class="max-w-2xl">
+  <h1 class="text-[1.75rem] leading-tight font-bold tracking-tight text-ink">
+    {{ t().invoices.title }}
+  </h1>
+  <p class="mt-1.5 text-base text-ink-muted">{{ t().invoices.intro }}</p>
+</header>
+
+<div aria-live="polite" class="mt-6 empty:hidden">
+  @if (pdfFailed()) {
+    <app-form-alert>{{ t().estimates.pdfFailed }}</app-form-alert>
+  }
+</div>
+
+@if (loadFailed()) {
+  <app-form-alert class="mt-6">{{ t().invoices.loadFailed }}</app-form-alert>
+} @else {
+  <section class="mt-4 overflow-hidden rounded-2xl border border-line bg-white">
+    <div class="border-b border-line px-4 py-3.5 sm:px-5" role="search">
+      <div class="relative">
+        <label for="invoice-search" class="sr-only">{{ t().invoices.search }}</label>
+        <svg
+          lucideSearch
+          class="pointer-events-none absolute top-1/2 left-3.5 size-[1.125rem] -translate-y-1/2 text-ink-subtle"
+          aria-hidden="true"
+        ></svg>
+        <input
+          id="invoice-search"
+          type="search"
+          autocomplete="off"
+          spellcheck="false"
+          class="block h-11 w-full rounded-lg border border-line-strong bg-white pr-3.5 pl-10 text-[0.9375rem] text-ink outline-hidden transition-[border-color,box-shadow] duration-150 placeholder:text-ink-muted focus:border-brand-600 focus:ring-3 focus:ring-brand-600/20"
+          [placeholder]="t().invoices.searchPlaceholder"
+          [value]="search()"
+          (input)="search.set($any($event.target).value)"
+        />
+      </div>
+    </div>
+
+    @if (invoices(); as all) {
+      @if (all.length === 0) {
+        <div class="px-6 py-14 text-center">
+          <span
+            class="mx-auto grid size-12 place-items-center rounded-full bg-brand-50 text-brand-600"
+          >
+            <svg lucideReceipt class="size-6" aria-hidden="true"></svg>
+          </span>
+          <h2 class="mt-4 text-lg font-semibold text-ink">{{ t().invoices.emptyTitle }}</h2>
+          <p class="mx-auto mt-1.5 max-w-[46ch] text-[0.9375rem] leading-relaxed text-ink-muted">
+            {{ t().invoices.emptyBody }}
+          </p>
+          <a routerLink="/estimates" class="btn-secondary mt-6">{{ t().invoices.toEstimates }}</a>
+        </div>
+      } @else if (shown().length === 0) {
+        <p class="px-6 py-10 text-center text-[0.9375rem] text-ink-muted">
+          {{ t().invoices.noMatches }}
+        </p>
+      } @else {
+        <ul class="divide-y divide-line">
+          @for (i of shown(); track i.id) {
+            <li class="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 sm:px-5">
+              <div class="min-w-0 flex-1 basis-56">
+                <a
+                  [routerLink]="i.id"
+                  class="font-semibold text-ink underline-offset-[0.2em] hover:text-brand-700 hover:underline"
+                  >{{ t().invoices.numbered(i.number) }}</a
+                >
+                <p class="truncate text-sm text-ink-muted">
+                  {{ i.clientName }} · {{ date(i.date) }} · {{ i.estimateNumber }}
+                </p>
+              </div>
+              <span
+                class="rounded-full px-2.5 py-1 text-xs font-semibold"
+                [class.bg-success-50]="i.status === 'paid'"
+                [class.text-success-700]="i.status === 'paid'"
+                [class.bg-brand-50]="i.status === 'open'"
+                [class.text-brand-700]="i.status === 'open'"
+                >{{ t().invoices.status[i.status] }}</span
+              >
+              <span class="w-28 text-right font-bold text-ink tabular-nums">{{
+                money(i.total)
+              }}</span>
+              <button
+                type="button"
+                class="btn-icon"
+                [attr.aria-label]="t().invoices.pdfNamed(i.number)"
+                [attr.title]="t().invoices.pdfNamed(i.number)"
+                [disabled]="busyId() !== null"
+                (click)="download(i)"
+              >
+                @if (busyId() === i.id) {
+                  <svg lucideLoaderCircle class="size-4 animate-spin" aria-hidden="true"></svg>
+                } @else {
+                  <svg lucideFileDown class="size-4" aria-hidden="true"></svg>
+                }
+              </button>
+            </li>
+          }
+        </ul>
+      }
+    } @else {
+      <p class="flex items-center gap-2.5 px-6 py-10 text-ink-muted" role="status">
+        <svg lucideLoaderCircle class="size-4 animate-spin" aria-hidden="true"></svg>
+        {{ t().invoices.loading }}
+      </p>
+    }
+  </section>
+}

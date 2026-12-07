@@ -706,3 +706,92 @@ describe('everything else', () => {
     await assertFails(setDoc(doc(as('ana'), 'otra/cosa'), { a: 1 }));
   });
 });
+
+describe('invoices', () => {
+  const line = {
+    kind: 'produce',
+    productId: '',
+    produceId: 'f1',
+    ref: 'L24',
+    description: 'Lettuce Iceberg (California)',
+    upc: '',
+    size: '24 ct',
+    pack: '',
+    boxes: 40,
+    pricePerBox: 26,
+    pricePerUnit: 0,
+    listPrice: 26,
+  };
+  const invoice = (uid: string, number: string, extra: Record<string, unknown> = {}) => ({
+    number,
+    estimateId: 'e1',
+    estimateNumber: 'PF-2026-1028',
+    clientId: 'c1',
+    clientName: 'Luis Five Star',
+    clientBranch: '',
+    reference: '',
+    lines: [line],
+    totalBoxes: 40,
+    total: 1040,
+    date: '2026-12-07',
+    poNumber: '',
+    terms: 'Net 15',
+    dueDate: '2026-12-22',
+    shipTo: '',
+    status: 'open',
+    notes: '',
+    createdAt: serverTimestamp(),
+    createdBy: uid,
+    updatedAt: serverTimestamp(),
+    updatedBy: uid,
+    ...extra,
+  });
+
+  beforeEach(async () => {
+    await seed({
+      'users/ana': profile('Ana', 'admin'),
+      'users/beto': profile('Beto', 'user'),
+      'users/carla': profile('Carla', 'user', { active: false }),
+      'clients/c1': { name: 'Luis Five Star' },
+      'estimates/e1': { number: 'PF-2026-1028' },
+    });
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), 'invoices/121286'), invoice('ana', '121286'));
+    });
+  });
+
+  it('active users read and create invoices numbered by their id', async () => {
+    await assertSucceeds(getDoc(doc(as('beto'), 'invoices/121286')));
+    await assertSucceeds(setDoc(doc(as('beto'), 'invoices/121287'), invoice('beto', '121287')));
+    await assertFails(setDoc(doc(as('beto'), 'invoices/121288'), invoice('beto', '121289')));
+    await assertFails(setDoc(doc(as('beto'), 'invoices/PF-1'), invoice('beto', 'PF-1')));
+    await assertFails(
+      setDoc(doc(as('beto'), 'invoices/121290'), invoice('beto', '121290', { estimateId: 'x' })),
+    );
+  });
+
+  it('a number in use cannot be created again', async () => {
+    await assertFails(setDoc(doc(as('beto'), 'invoices/121286'), invoice('beto', '121286')));
+  });
+
+  it('edits the header but never the lines or totals', async () => {
+    const stamp = { updatedAt: serverTimestamp(), updatedBy: 'beto' };
+    await assertSucceeds(
+      updateDoc(doc(as('beto'), 'invoices/121286'), {
+        ...stamp,
+        poNumber: '4471',
+        status: 'paid',
+        shipTo: 'Warehouse 2',
+      }),
+    );
+    await assertFails(updateDoc(doc(as('beto'), 'invoices/121286'), { ...stamp, total: 1 }));
+    await assertFails(updateDoc(doc(as('beto'), 'invoices/121286'), { ...stamp, status: 'void' }));
+  });
+
+  it('people without access see nothing; only administrators delete', async () => {
+    await assertFails(getDoc(doc(as('carla'), 'invoices/121286')));
+    await assertFails(getDoc(doc(anonymous(), 'invoices/121286')));
+    await assertFails(deleteDoc(doc(as('beto'), 'invoices/121286')));
+    await assertSucceeds(deleteDoc(doc(as('ana'), 'invoices/121286')));
+  });
+});

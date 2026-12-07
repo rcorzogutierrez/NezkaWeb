@@ -110,6 +110,23 @@ export const routes: Routes = [
         ],
       },
       {
+        path: 'invoices',
+        children: [
+          {
+            path: '',
+            title: 'nav.invoices',
+            loadComponent: () =>
+              import('./features/invoices/invoices-page').then((m) => m.InvoicesPage),
+          },
+          {
+            path: ':id',
+            title: 'invoices.details',
+            loadComponent: () =>
+              import('./features/invoices/invoice-form').then((m) => m.InvoiceForm),
+          },
+        ],
+      },
+      {
         path: 'catalog',
         title: 'nav.catalog',
         loadComponent: () => import('./features/catalog/catalog-page').then((m) => m.CatalogPage),

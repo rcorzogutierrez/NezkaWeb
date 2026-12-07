@@ -30,11 +30,25 @@ import {
   pageFrame,
 } from './pdf-kit';
 
+/** What an invoice adds to the proforma's data. */
+export interface InvoiceExtras {
+  readonly poNumber: string;
+  readonly terms: string;
+  /** ISO date. */
+  readonly dueDate: string;
+  readonly shipTo: string;
+  /** The estimate it came from. */
+  readonly estimateNumber: string;
+}
+
 export interface ProformaInput {
+  /** For an invoice, `number` and `date` are the invoice's. */
   readonly estimate: Estimate;
   readonly client: Client | null;
   /** Product photos by product id. */
   readonly photos: ReadonlyMap<string, PdfImage>;
+  /** Present when the document is an invoice instead of a proforma. */
+  readonly invoice?: InvoiceExtras;
 }
 
 const PHOTO_BOX = { w: 32, h: 30 };
@@ -122,6 +136,7 @@ export function drawProforma(doc: jsPDF, input: ProformaInput, brand: BrandImage
   pageFrame(p, page, label);
   companyHeading(p, brand);
   let y = letterhead(p, input) + 14;
+  if (input.invoice) y = invoiceStrip(p, input.invoice, y) + 14;
   if (rows.length) {
     y = tableHeader(p, cols, y);
     rows.forEach((row, index) => {
@@ -182,7 +197,28 @@ function measure(
   return { line, photo, desc, prefixW, height: Math.max(21, photoH + 8, textH + 10) };
 }
 
-function letterhead(p: Painter, { estimate, client }: ProformaInput): number {
+/** P.O., terms, due date and ship to, under the letterhead of an invoice. */
+function invoiceStrip(p: Painter, invoice: InvoiceExtras, top: number): number {
+  const cells: [string, string, number][] = [
+    ['P.O. NO.', invoice.poNumber || '—', 0.16],
+    ['TERMS', invoice.terms || '—', 0.16],
+    ['DUE DATE', longDate(invoice.dueDate), 0.2],
+    ['SHIP TO', invoice.shipTo || 'Same as customer', 0.48],
+  ];
+  const h = 32;
+  let x = MARGIN;
+  for (const [label, value, share] of cells) {
+    const w = CONTENT_W * share;
+    p.fill(x, top, w - 1.5, h, ROW_ALT);
+    p.text(label, x + 11, top + 4, w - 22, 10, 6.3, { bold: true, color: BLUE });
+    p.text(value, x + 11, top + 15, w - 22, 12, TEXT, { bold: label !== 'SHIP TO' });
+    x += w;
+  }
+  return top + h;
+}
+
+function letterhead(p: Painter, input: ProformaInput): number {
+  const { estimate, client } = input;
   const top = 117;
   const customer: string[] = [];
   if (client) {
@@ -217,7 +253,10 @@ function letterhead(p: Painter, { estimate, client }: ProformaInput): number {
   p.paragraph(refLines, x, top + 25, TEXT);
 
   x = MARGIN + widths[0] + widths[1] + 11;
-  p.text('PROFORMA', x, top + 10, 200, 10, 6.3, { bold: true, color: BLUE });
+  p.text(input.invoice ? 'INVOICE' : 'PROFORMA', x, top + 10, 200, 10, 6.3, {
+    bold: true,
+    color: BLUE,
+  });
   p.text(estimate.number, x, top + 24, widths[2] - 22, 12, 7.5, { bold: true });
   p.text(longDate(estimate.date), x, top + 36, widths[2] - 22, 11, TEXT, { color: MUTED });
   return top + height;

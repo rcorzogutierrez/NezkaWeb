@@ -1,7 +1,6 @@
 import type { jsPDF } from 'jspdf';
 import { clientLocation } from '../clients/client';
 import {
-  type Estimate,
   type EstimateLine,
   displayDate,
   isProduceLine,
@@ -80,8 +79,9 @@ export function drawSimpleProforma(doc: jsPDF, input: ProformaInput, brand: Bran
 
   let page = 1;
   footer(p, page, label);
-  let y = heading(p, estimate, brand);
+  let y = heading(p, input, brand);
   y = addresses(p, input, y + 14);
+  if (input.invoice) y = invoiceTable(p, input, y + 10);
   y += 14;
   let tableTop = y;
   y = header(p, y);
@@ -175,14 +175,16 @@ function footer(p: Painter, page: number, label: string): void {
 }
 
 /** Grey logo and address on the left; PROFORMA with its date and number on the right. */
-function heading(p: Painter, estimate: Estimate, brand: BrandImages): number {
+function heading(p: Painter, input: ProformaInput, brand: BrandImages): number {
+  const { estimate } = input;
+  const title = input.invoice ? 'INVOICE' : 'PROFORMA';
   p.image(brand.logoGray ?? null, MARGIN, 30, 120, 50.6);
   const x = MARGIN + 132;
   p.text(COMPANY_NAME.toUpperCase(), x, 32, 220, 12, 9, { bold: true });
   COMPANY_LINES.forEach((line, i) => p.text(line, x, 45 + i * 10.5, 220, 11, 7.5));
 
   const right = PAGE_W - MARGIN;
-  p.text('PROFORMA', right - 200, 28, 200, 18, 15, { bold: true, align: 'right' });
+  p.text(title, right - 200, 28, 200, 18, 15, { bold: true, align: 'right' });
   const w = 82;
   const bx = right - 2 * w;
   const top = 52;
@@ -190,14 +192,40 @@ function heading(p: Painter, estimate: Estimate, brand: BrandImages): number {
   p.hline(bx, right, top + 14, BLACK);
   p.vline(bx + w, top, top + 32);
   p.text('Date', bx, top, w, 14, 7.5, { bold: true, align: 'center' });
-  p.text('Proforma #', bx + w, top, w, 14, 7.5, { bold: true, align: 'center' });
+  p.text(`${input.invoice ? 'Invoice' : 'Proforma'} #`, bx + w, top, w, 14, 7.5, {
+    bold: true,
+    align: 'center',
+  });
   p.text(displayDate(estimate.date, 'en'), bx, top + 14, w, 18, 8, { align: 'center' });
   p.text(estimate.number, bx + w, top + 14, w, 18, 8, { align: 'center' });
   return 92;
 }
 
-/** Bill To and Reference boxes. */
-function addresses(p: Painter, { estimate, client }: ProformaInput, y: number): number {
+/** P.O., Terms, Due Date and Estimate, on the right under the addresses, like the paper one. */
+function invoiceTable(p: Painter, input: ProformaInput, y: number): number {
+  const invoice = input.invoice!;
+  const cells: [string, string][] = [
+    ['P.O. No.', invoice.poNumber],
+    ['Terms', invoice.terms],
+    ['Due Date', displayDate(invoice.dueDate, 'en')],
+    ['Estimate', invoice.estimateNumber],
+  ];
+  const w = 78;
+  const x0 = PAGE_W - MARGIN - cells.length * w;
+  p.box(x0, y, cells.length * w, 32);
+  p.hline(x0, PAGE_W - MARGIN, y + 14, BLACK);
+  cells.forEach(([label, value], i) => {
+    const x = x0 + i * w;
+    if (i) p.vline(x, y, y + 32);
+    p.text(label, x, y, w, 14, 7.5, { bold: true, align: 'center' });
+    p.text(value, x + 3, y + 14, w - 6, 18, 8, { align: 'center' });
+  });
+  return y + 32;
+}
+
+/** Bill To and Reference (or Ship To, on an invoice) boxes. */
+function addresses(p: Painter, input: ProformaInput, y: number): number {
+  const { estimate, client } = input;
   const lines: string[] = [];
   const name = client?.name || estimate.clientName;
   lines.push(name.toUpperCase());
@@ -208,11 +236,14 @@ function addresses(p: Painter, { estimate, client }: ProformaInput, y: number): 
   }
   const gap = 18;
   const w = (CONTENT_W - gap) / 2;
-  const ref = p.lines(estimate.reference.trim() || '—', w - 12, TEXT);
+  const second = input.invoice
+    ? input.invoice.shipTo.trim() || 'Same as Bill To'
+    : estimate.reference.trim() || '—';
+  const ref = p.lines(second, w - 12, TEXT);
   const bodyH = Math.max(40, lines.length * 10.5 + 10, Painter.height(ref.length, TEXT) + 10);
   const boxes: [number, string][] = [
     [MARGIN, 'Bill To'],
-    [MARGIN + w + gap, 'Reference'],
+    [MARGIN + w + gap, input.invoice ? 'Ship To' : 'Reference'],
   ];
   for (const [x, title] of boxes) {
     p.box(x, y, w, 14 + bodyH);

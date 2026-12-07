@@ -29,6 +29,12 @@ import {
   provideProduceServiceMock,
   testProduce,
 } from '../../../testing/produce-service.mock';
+import {
+  type InvoicesServiceMock,
+  createInvoicesServiceMock,
+  provideInvoicesServiceMock,
+  testInvoice,
+} from '../../../testing/invoices-service.mock';
 import { useLanguage } from '../../../testing/setup';
 import { EstimateNumberTakenError } from '../../core/estimates/estimate';
 import { PdfService } from '../../core/pdf/pdf.service';
@@ -61,8 +67,16 @@ describe('EstimateForm', () => {
     open: vi.fn(),
   };
 
-  async function open(url: string, role: 'admin' | 'user' = 'user') {
-    estimates = createEstimatesServiceMock([testEstimate()]);
+  let invoices: InvoicesServiceMock;
+
+  async function open(
+    url: string,
+    role: 'admin' | 'user' = 'user',
+    list = [testEstimate()],
+    invoiceList = [] as ReturnType<typeof testInvoice>[],
+  ) {
+    estimates = createEstimatesServiceMock(list);
+    invoices = createInvoicesServiceMock(invoiceList);
     TestBed.configureTestingModule({
       providers: [
         provideRouter(
@@ -70,6 +84,7 @@ describe('EstimateForm', () => {
             { path: 'estimates/new', component: EstimateForm },
             { path: 'estimates/:id', component: EstimateForm },
             { path: 'estimates', children: [] },
+            { path: 'invoices/:id', children: [] },
           ],
           withComponentInputBinding(),
         ),
@@ -77,6 +92,7 @@ describe('EstimateForm', () => {
         provideClientsServiceMock(createClientsServiceMock([testClient()])),
         provideProductsServiceMock(createProductsServiceMock([mango, guava])),
         provideProduceServiceMock(createProduceServiceMock([lettuce, romaine])),
+        provideInvoicesServiceMock(invoices),
         provideAuthServiceMock(createAuthServiceMock(testUser({ role }))),
         { provide: PdfService, useValue: pdf },
       ],
@@ -213,6 +229,29 @@ describe('EstimateForm', () => {
     expect(pdf.proforma).toHaveBeenCalledWith(expect.objectContaining({ id: 'e1' }), 'simple');
     expect(localStorage.getItem('nezka.pdfLayout.tree')).toBe('simple');
     localStorage.removeItem('nezka.pdfLayout.tree');
+  });
+
+  it('converts an accepted estimate into an invoice, then links to it', async () => {
+    await open('/estimates/e1');
+    expect(buttonByText(page, 'Convert to invoice').disabled).toBe(true);
+    TestBed.resetTestingModule();
+
+    await open('/estimates/e1', 'user', [testEstimate({ status: 'accepted' })]);
+    await settle();
+    buttonByText(page, 'Convert to invoice').click();
+    await settle();
+    expect(invoices.createFromEstimate).toHaveBeenCalledWith(expect.objectContaining({ id: 'e1' }));
+    expect(TestBed.inject(Router).url).toBe('/invoices/121287');
+    TestBed.resetTestingModule();
+
+    await open(
+      '/estimates/e1',
+      'user',
+      [testEstimate({ status: 'accepted' })],
+      [testInvoice({ estimateId: 'e1' })],
+    );
+    await settle();
+    expect(page.textContent).toContain('Open invoice 121286');
   });
 
   it('asks for a client and at least one product', async () => {

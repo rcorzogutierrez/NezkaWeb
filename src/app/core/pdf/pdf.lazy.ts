@@ -23,7 +23,9 @@ export function proformasPdf(
 ): Blob {
   const first = inputs[0]?.estimate;
   const doc = newDocument(
-    inputs.length === 1 && first ? `${first.number} – ${first.clientName}` : 'Proformas',
+    inputs.length === 1 && first
+      ? `${inputs[0].invoice ? 'Invoice ' : ''}${first.number} – ${first.clientName}`
+      : 'Proformas',
   );
   inputs.forEach((input, i) => {
     if (i) doc.addPage();

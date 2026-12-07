@@ -21,6 +21,7 @@ import {
   LucideImageOff,
   LucideLoaderCircle,
   LucidePlus,
+  LucideReceipt,
   LucideSearch,
   LucideTrash2,
 } from '@lucide/angular';
@@ -51,6 +52,7 @@ import {
   totals,
 } from '../../core/estimates/estimate';
 import { EstimatesService } from '../../core/estimates/estimates.service';
+import { InvoicesService } from '../../core/invoices/invoices.service';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { UnsavedChanges } from '../../core/session/unsaved-changes.service';
 import { type PdfLayout, PdfService } from '../../core/pdf/pdf.service';
@@ -144,6 +146,7 @@ const MAX_OPTIONS = 40;
     LucideImageOff,
     LucideLoaderCircle,
     LucidePlus,
+    LucideReceipt,
     LucideSearch,
     LucideTrash2,
     FormAlert,
@@ -667,6 +670,35 @@ export class EstimateForm {
     } finally {
       this.pdfBusy.set(false);
     }
+  }
+
+  // Invoice: an accepted, saved estimate becomes one; afterwards it links to it.
+  private readonly invoicesService = inject(InvoicesService);
+  protected readonly invoice = resource({
+    params: () => this.id(),
+    loader: ({ params }) => this.invoicesService.forEstimate(params),
+  });
+  protected readonly canConvert = computed(
+    () => this.existing.value()?.status === 'accepted' && !this.dirty(),
+  );
+  protected readonly converting = signal(false);
+
+  protected async convert(): Promise<void> {
+    const estimate = this.existing.value();
+    if (!estimate || !this.canConvert() || this.converting() || this.invoice.value()) return;
+    this.converting.set(true);
+    this.error.set(null);
+    let number: string;
+    try {
+      number = await this.invoicesService.createFromEstimate(estimate);
+    } catch (e) {
+      this.error.set(errorKey(e));
+      return;
+    } finally {
+      this.converting.set(false);
+    }
+    this.notices.show({ tone: 'success', text: () => this.t().invoices.created(number) });
+    await this.router.navigate(['/invoices', number]);
   }
 
   // Deleting, behind a confirmation dialog (administrators only).

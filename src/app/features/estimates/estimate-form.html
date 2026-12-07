@@ -721,6 +721,33 @@
           @if (dirty()) {
             <p id="pdf-hint" class="text-sm text-ink-muted">{{ t().estimates.form.pdfHint }}</p>
           }
+          @if (invoice.value(); as inv) {
+            <a [routerLink]="['/invoices', inv.id]" class="btn-secondary">
+              <svg lucideReceipt class="size-4" aria-hidden="true"></svg>
+              {{ t().invoices.open(inv.number) }}
+            </a>
+          } @else if (!invoice.isLoading()) {
+            <button
+              type="button"
+              class="btn-secondary"
+              [disabled]="!canConvert() || converting()"
+              [attr.aria-describedby]="canConvert() ? null : 'convert-hint'"
+              (click)="convert()"
+            >
+              @if (converting()) {
+                <svg lucideLoaderCircle class="size-4 animate-spin" aria-hidden="true"></svg>
+                {{ t().invoices.converting }}
+              } @else {
+                <svg lucideReceipt class="size-4" aria-hidden="true"></svg>
+                {{ t().invoices.convert }}
+              }
+            </button>
+            @if (!canConvert()) {
+              <p id="convert-hint" class="text-sm text-ink-muted">
+                {{ t().invoices.convertHint }}
+              </p>
+            }
+          }
           @if (isAdmin()) {
             <button type="button" class="btn-danger-ghost ml-auto" (click)="askDelete()">
               <svg lucideTrash2 class="size-4" aria-hidden="true"></svg>
