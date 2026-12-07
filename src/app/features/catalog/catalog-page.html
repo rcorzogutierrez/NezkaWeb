@@ -96,7 +96,54 @@
           <svg lucideExternalLink class="size-4" aria-hidden="true"></svg>
           {{ t().catalog.open }}
         </button>
+        <button
+          type="button"
+          class="btn-secondary"
+          [disabled]="busy() || !chosen().length"
+          (click)="share()"
+        >
+          <svg lucideShare2 class="size-4" aria-hidden="true"></svg>
+          {{ t().catalog.share }}
+        </button>
       </div>
+      @switch (shareState()) {
+        @case ('ready') {
+          <div
+            class="mt-4 rounded-xl bg-brand-50 p-4"
+            role="group"
+            aria-labelledby="share-ready-help"
+          >
+            <p id="share-ready-help" class="text-sm text-ink">{{ t().catalog.shareReady }}</p>
+            <button #shareNowBtn type="button" class="btn-primary mt-3 w-full" (click)="shareNow()">
+              <svg lucideShare2 class="size-4" aria-hidden="true"></svg>
+              {{ t().catalog.shareNow }}
+            </button>
+          </div>
+        }
+        @case ('links') {
+          <div
+            #shareLinks
+            tabindex="-1"
+            class="mt-4 rounded-xl bg-brand-50 p-4 outline-hidden"
+            role="group"
+            aria-labelledby="share-links-help"
+          >
+            <p id="share-links-help" class="text-sm text-ink">
+              {{ t().catalog.shareDownloaded(fileName()) }}
+            </p>
+            <div class="mt-3 grid gap-2">
+              <a class="btn-secondary" [href]="whatsappHref()" target="_blank" rel="noopener">
+                <svg lucideMessageCircle class="size-4" aria-hidden="true"></svg>
+                {{ t().catalog.shareWhatsapp }}
+              </a>
+              <a class="btn-secondary" [href]="emailHref()">
+                <svg lucideMail class="size-4" aria-hidden="true"></svg>
+                {{ t().catalog.shareEmail }}
+              </a>
+            </div>
+          </div>
+        }
+      }
       <div aria-live="polite" class="empty:hidden">
         @if (failed()) {
           <app-form-alert class="mt-4">{{ t().catalog.failed }}</app-form-alert>
