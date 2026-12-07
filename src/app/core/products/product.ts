@@ -149,13 +149,28 @@ export function missingInfo(p: Product): MissingInfo[] {
   return missing;
 }
 
+/**
+ * Whether the product matches every word typed in a search box.
+ *
+ * - One to three digits ("5", "05", "105") is a reference: it matches only that Ref., so a UPC
+ *   or a description that merely contains those digits does not show up.
+ * - Four or five digits match the start of the UPC, or the text (description, size, notes).
+ * - Six digits or more match anywhere in the UPC (spaces and dashes ignored) or the text.
+ * - Any other word matches anywhere in the ref, description, UPC, size or notes.
+ */
 export function matchesProductSearch(p: Product, search: string): boolean {
   const words = fold(search).split(/\s+/).filter(Boolean);
   if (!words.length) return true;
-  const haystack = fold(
-    [p.ref, p.description, p.upc, normalizeUpc(p.upc), p.size, p.notes].join(' '),
-  );
-  return words.every((w) => haystack.includes(w));
+  const text = fold([p.description, p.size, p.notes].join(' '));
+  const upc = normalizeUpc(p.upc);
+  const haystack = fold([p.ref, p.description, p.upc, upc, p.size, p.notes].join(' '));
+  return words.every((w) => {
+    const digits = /^(\d+)\.?$/.exec(w)?.[1];
+    if (!digits) return haystack.includes(w);
+    if (digits.length <= 3) return /^\d+$/.test(p.ref.trim()) && Number(p.ref) === Number(digits);
+    if (digits.length < 6) return upc.startsWith(digits) || text.includes(digits);
+    return upc.includes(digits) || text.includes(digits);
+  });
 }
 
 const money = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
