@@ -395,6 +395,12 @@ describe('produce', () => {
     await assertFails(setDoc(doc(as('beto'), 'produce/x'), item('ana')));
   });
 
+  it('takes an optional short code, as text', async () => {
+    await assertSucceeds(setDoc(doc(as('beto'), 'produce/x'), item('beto', { code: 'L24' })));
+    await assertFails(setDoc(doc(as('beto'), 'produce/y'), item('beto', { code: 24 })));
+    await assertFails(setDoc(doc(as('beto'), 'produce/z'), item('beto', { code: 'X'.repeat(21) })));
+  });
+
   it('only administrators delete produce', async () => {
     await assertFails(deleteDoc(doc(as('beto'), 'produce/a1')));
     await assertSucceeds(deleteDoc(doc(as('ana'), 'produce/a1')));
@@ -490,6 +496,20 @@ describe('estimates', () => {
     boxes: 334,
     pricePerBox: 24,
   };
+  const produceLine = {
+    kind: 'produce',
+    productId: '',
+    produceId: 'f1',
+    ref: 'L24',
+    description: 'Lettuce Iceberg (California)',
+    upc: '',
+    size: '24 ct',
+    pack: '',
+    boxes: 40,
+    pricePerBox: 26,
+    pricePerUnit: 0,
+    listPrice: 26,
+  };
   const estimate = (uid: string, extra: Record<string, unknown> = {}) => ({
     number: 'PF-2026-1028',
     clientId: 'c1',
@@ -544,6 +564,21 @@ describe('estimates', () => {
         updatedAt: serverTimestamp(),
         updatedBy: 'beto',
       }),
+    );
+  });
+
+  it('mixes Nezka and produce lines on one estimate', async () => {
+    await assertSucceeds(
+      saveWithNumber(
+        'beto',
+        'e3',
+        estimate('beto', {
+          number: 'PF-2026-1030',
+          lines: [line, produceLine],
+          totalBoxes: 374,
+          total: 9056,
+        }),
+      ),
     );
   });
 

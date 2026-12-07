@@ -1,5 +1,6 @@
 import type { Timestamp } from 'firebase/firestore';
 import { fold } from '../clients/client';
+import type { Produce } from '../produce/produce';
 import { type Product, productKey } from '../products/product';
 
 /** Life of a proforma, as in the desktop app (Borrador, Enviado, Aceptado, Rechazado). */
@@ -7,11 +8,22 @@ export const ESTIMATE_STATUSES = ['draft', 'sent', 'accepted', 'rejected'] as co
 export type EstimateStatus = (typeof ESTIMATE_STATUSES)[number];
 
 /**
+ * Where a line comes from: a Nezka product (sold by the box, with photo and UPC) or a fresh
+ * item from Produce (sold by its own unit: 24 ct, 50 lbs…, no photo).
+ */
+export type LineKind = 'product' | 'produce';
+
+/**
  * One product on an estimate. The product's data is copied, so the proforma keeps what was
- * quoted even if the catalog changes later.
+ * quoted even if the catalog changes later. A produce line keeps its code in `ref`, its name in
+ * `description`, its unit in `size`, the quantity in `boxes` and the price per unit in
+ * `pricePerBox`, so totals work the same for both kinds.
  */
 export interface EstimateLine {
+  readonly kind: LineKind;
   readonly productId: string;
+  /** The produce item, on produce lines; empty on Nezka lines. */
+  readonly produceId: string;
   readonly ref: string;
   readonly description: string;
   readonly upc: string;
@@ -21,6 +33,12 @@ export interface EstimateLine {
   readonly pricePerBox: number;
   /** The product's price per unit when the line was added; 0 when it has none. */
   readonly pricePerUnit: number;
+  /** Produce lines: the price on the Prices page when added (0 if it had none). */
+  readonly listPrice: number;
+}
+
+export function isProduceLine(line: Pick<EstimateLine, 'kind'>): boolean {
+  return line.kind === 'produce';
 }
 
 /** What a person edits on an estimate. */
@@ -129,14 +147,36 @@ export function lineTotal(line: Pick<EstimateLine, 'boxes' | 'pricePerBox'>): nu
   return Math.round(line.boxes * line.pricePerBox * 100) / 100;
 }
 
-export function totals(lines: readonly Pick<EstimateLine, 'boxes' | 'pricePerBox'>[]) {
-  const boxes = lines.reduce((sum, l) => sum + l.boxes, 0);
-  const total = Math.round(lines.reduce((sum, l) => sum + lineTotal(l), 0) * 100) / 100;
-  return { items: lines.length, boxes, total };
+type TotalsLine = Pick<EstimateLine, 'boxes' | 'pricePerBox'> & Partial<Pick<EstimateLine, 'kind'>>;
+
+function sumOf(lines: readonly TotalsLine[]) {
+  return {
+    count: lines.length,
+    quantity: lines.reduce((sum, l) => sum + l.boxes, 0),
+    total: Math.round(lines.reduce((sum, l) => sum + lineTotal(l), 0) * 100) / 100,
+  };
+}
+
+/**
+ * `boxes` counts every quantity (it is what gets stored); `nezka` and `produce` split the
+ * lines by kind, for the screen and the PDF.
+ */
+export function totals(lines: readonly TotalsLine[]) {
+  const all = sumOf(lines);
+  return {
+    items: all.count,
+    boxes: all.quantity,
+    total: all.total,
+    nezka: sumOf(lines.filter((l) => l.kind !== 'produce')),
+    produce: sumOf(lines.filter((l) => l.kind === 'produce')),
+  };
 }
 
 export function lineFromProduct(p: Product, boxes = 1): EstimateLine {
   return {
+    kind: 'product',
+    produceId: '',
+    listPrice: 0,
     productId: p.id,
     ref: p.ref,
     description: p.description,
@@ -149,6 +189,35 @@ export function lineFromProduct(p: Product, boxes = 1): EstimateLine {
   };
 }
 
+/** A fresh item at its list price (0 when it has none: the person types it). */
+export function lineFromProduce(p: Produce, quantity = 1): EstimateLine {
+  return {
+    kind: 'produce',
+    productId: '',
+    produceId: p.id,
+    ref: p.code,
+    description: p.name,
+    upc: '',
+    size: p.unit,
+    pack: '',
+    boxes: quantity,
+    pricePerBox: p.price ?? 0,
+    pricePerUnit: 0,
+    listPrice: p.price ?? 0,
+  };
+}
+
+/** Nezka lines first, then produce, each in the order they were added: how they are shown. */
+export function groupLines<T extends { readonly line: Pick<EstimateLine, 'kind'> }>(
+  list: readonly T[],
+): { item: T; index: number }[] {
+  const indexed = list.map((item, index) => ({ item, index }));
+  return [
+    ...indexed.filter((x) => !isProduceLine(x.item.line)),
+    ...indexed.filter((x) => isProduceLine(x.item.line)),
+  ];
+}
+
 /**
  * Lines saved without their product (estimates imported before their products were on the web)
  * find it again by reference or UPC plus description, so they get its photo.
@@ -157,11 +226,11 @@ export function linkLines(
   lines: readonly EstimateLine[],
   products: readonly Product[],
 ): EstimateLine[] {
-  if (lines.every((l) => l.productId)) return [...lines];
+  if (lines.every((l) => l.productId || isProduceLine(l))) return [...lines];
   const ids = new Map<string, string>();
   for (const p of products) for (const key of productKey(p)) if (!ids.has(key)) ids.set(key, p.id);
   return lines.map((l) =>
-    l.productId
+    l.productId || isProduceLine(l)
       ? l
       : {
           ...l,
@@ -206,7 +275,9 @@ function num(data: Record<string, unknown>, key: string): number {
 
 export function toLine(data: Record<string, unknown>): EstimateLine {
   return {
+    kind: data['kind'] === 'produce' ? 'produce' : 'product',
     productId: text(data, 'productId'),
+    produceId: text(data, 'produceId'),
     ref: text(data, 'ref'),
     description: text(data, 'description'),
     upc: text(data, 'upc'),
@@ -215,6 +286,7 @@ export function toLine(data: Record<string, unknown>): EstimateLine {
     boxes: num(data, 'boxes'),
     pricePerBox: num(data, 'pricePerBox'),
     pricePerUnit: num(data, 'pricePerUnit'),
+    listPrice: num(data, 'listPrice'),
   };
 }
 
@@ -252,7 +324,9 @@ export function normalizeEstimate(data: EstimateData): EstimateData {
     status: data.status,
     notes: data.notes.trim(),
     lines: data.lines.map((l) => ({
+      kind: l.kind,
       productId: l.productId,
+      produceId: l.produceId,
       ref: l.ref,
       description: l.description,
       upc: l.upc,
@@ -261,6 +335,7 @@ export function normalizeEstimate(data: EstimateData): EstimateData {
       boxes: Math.round(l.boxes),
       pricePerBox: Math.round(l.pricePerBox * 100) / 100,
       pricePerUnit: Math.round((l.pricePerUnit || 0) * 100) / 100,
+      listPrice: Math.round((l.listPrice || 0) * 100) / 100,
     })),
   };
 }

@@ -172,9 +172,10 @@ service cloud.firestore {
     // change daily); only administrators delete. A price is a positive number, or null while
     // the item has none.
     function validProduce(data) {
-      return data.keys().hasOnly(['name', 'unit', 'category', 'price', 'active', 'priceUpdatedAt',
-          'createdAt', 'createdBy', 'updatedAt', 'updatedBy'])
+      return data.keys().hasOnly(['code', 'name', 'unit', 'category', 'price', 'active',
+          'priceUpdatedAt', 'createdAt', 'createdBy', 'updatedAt', 'updatedBy'])
         && data.keys().hasAll(['name', 'unit', 'category', 'price', 'active'])
+        && (!('code' in data) || shortText(data, 'code', 20))
         && data.name is string && data.name.size() > 0 && data.name.size() <= 120
         && shortText(data, 'unit', 40)
         && data.category in ['fruits', 'vegetables', 'greens', 'herbs', 'roots', 'other']

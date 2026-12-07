@@ -1,15 +1,24 @@
 import type { jsPDF } from 'jspdf';
 import { type Client, clientLocation } from '../clients/client';
-import { type Estimate, type EstimateLine, lineTotal, longDate } from '../estimates/estimate';
+import {
+  type Estimate,
+  type EstimateLine,
+  isProduceLine,
+  lineTotal,
+  longDate,
+  totals,
+} from '../estimates/estimate';
 import { unitPrice } from '../products/product';
 import {
   BLUE,
   type BrandImages,
   CONTENT_BOTTOM,
   CONTENT_W,
+  GREEN,
   INK,
   MARGIN,
   MUTED,
+  PACA_TEXT,
   PAGE_W,
   Painter,
   type PdfImage,
@@ -58,6 +67,32 @@ const COLUMNS: readonly Column[] = [
   { key: 'total', title: ['TOTAL'], x: 519, w: 54, align: 'right' },
 ];
 
+type ProduceKey = 'code' | 'name' | 'unit' | 'qty' | 'rate' | 'amount';
+
+interface ProduceColumn {
+  readonly key: ProduceKey;
+  readonly title: string;
+  readonly x: number;
+  readonly w: number;
+  readonly align: 'left' | 'center' | 'right';
+}
+
+/** Fresh produce goes in its own table, like the company's invoice: item, qty, rate, amount. */
+const PRODUCE_COLUMNS: readonly ProduceColumn[] = [
+  { key: 'code', title: 'ITEM', x: MARGIN + 6, w: 56, align: 'left' },
+  { key: 'name', title: 'FRESH PRODUCE DESCRIPTION', x: 102, w: 226, align: 'left' },
+  { key: 'unit', title: 'PACK / UNIT', x: 332, w: 84, align: 'left' },
+  { key: 'qty', title: 'QTY', x: 418, w: 40, align: 'center' },
+  { key: 'rate', title: 'RATE', x: 460, w: 54, align: 'right' },
+  { key: 'amount', title: 'AMOUNT', x: 514, w: 62, align: 'right' },
+];
+const PRODUCE_ROW_H = 20;
+
+function produceCell(key: ProduceKey) {
+  const c = PRODUCE_COLUMNS.find((col) => col.key === key)!;
+  return { x: c.x, w: c.w - (c.align === 'right' ? 6 : 0), align: c.align };
+}
+
 /** The cell's box; right-aligned columns keep 4 pt from the next one. */
 function cell(cols: readonly Column[], key: ColumnKey) {
   const c = cols.find((col) => col.key === key)!;
@@ -78,22 +113,45 @@ export function drawProforma(doc: jsPDF, input: ProformaInput, brand: BrandImage
   const { estimate } = input;
   const label = estimate.clientName;
   const cols = COLUMNS;
-  const rows = estimate.lines.map((line) => measure(p, cols, line, input.photos));
+  const rows = estimate.lines
+    .filter((l) => !isProduceLine(l))
+    .map((line) => measure(p, cols, line, input.photos));
+  const fresh = estimate.lines.filter(isProduceLine);
 
   let page = 1;
   pageFrame(p, page, label);
   companyHeading(p, brand);
   let y = letterhead(p, input) + 14;
-  y = tableHeader(p, cols, y);
-  rows.forEach((row, index) => {
-    if (y + row.height > CONTENT_BOTTOM) {
+  if (rows.length) {
+    y = tableHeader(p, cols, y);
+    rows.forEach((row, index) => {
+      if (y + row.height > CONTENT_BOTTOM) {
+        doc.addPage();
+        pageFrame(p, ++page, label);
+        y = tableHeader(p, cols, 30);
+      }
+      tableRow(p, cols, row, y, index % 2 === 1);
+      y += row.height;
+    });
+  }
+  if (fresh.length) {
+    if (rows.length) y += 16;
+    if (y + HEADER_H + PRODUCE_ROW_H > CONTENT_BOTTOM) {
       doc.addPage();
       pageFrame(p, ++page, label);
-      y = tableHeader(p, cols, 30);
+      y = 30;
     }
-    tableRow(p, cols, row, y, index % 2 === 1);
-    y += row.height;
-  });
+    y = produceHeader(p, y);
+    fresh.forEach((line, index) => {
+      if (y + PRODUCE_ROW_H > CONTENT_BOTTOM) {
+        doc.addPage();
+        pageFrame(p, ++page, label);
+        y = produceHeader(p, 30);
+      }
+      produceRow(p, line, y, index % 2 === 1);
+      y += PRODUCE_ROW_H;
+    });
+  }
   if (y + closingHeight(p, estimate) > CONTENT_BOTTOM) {
     doc.addPage();
     pageFrame(p, ++page, label);
@@ -178,6 +236,31 @@ function tableHeader(p: Painter, cols: readonly Column[], y: number): number {
   return y + HEADER_H;
 }
 
+function produceHeader(p: Painter, y: number): number {
+  p.fill(MARGIN, y, CONTENT_W, HEADER_H, GREEN);
+  for (const c of PRODUCE_COLUMNS) {
+    const { x, w, align } = produceCell(c.key);
+    p.text(c.title, x, y, w, HEADER_H, 6.3, { bold: true, color: WHITE, align });
+  }
+  return y + HEADER_H;
+}
+
+function produceRow(p: Painter, line: EstimateLine, y: number, shaded: boolean): void {
+  const h = PRODUCE_ROW_H;
+  if (shaded) p.fill(MARGIN, y, CONTENT_W, h, ROW_ALT);
+  p.hline(MARGIN, PAGE_W - MARGIN, y + h);
+  const at = (key: ProduceKey, value: string, opts: { bold?: boolean; color?: string } = {}) => {
+    const c = produceCell(key);
+    p.text(value, c.x, y, c.w, h, TEXT, { ...opts, align: c.align });
+  };
+  at('code', line.ref, { bold: true });
+  at('name', line.description);
+  at('unit', line.size, { color: MUTED });
+  at('qty', line.boxes.toLocaleString('en-US'), { bold: true });
+  at('rate', money(line.pricePerBox));
+  at('amount', money(lineTotal(line)), { bold: true });
+}
+
 function tableRow(p: Painter, cols: readonly Column[], row: Row, y: number, shaded: boolean): void {
   const { line } = row;
   const h = row.height;
@@ -224,28 +307,49 @@ function notesLines(p: Painter, estimate: Estimate): string[] {
   return notes ? p.lines(notes, CONTENT_W - TOTALS_W - 30, TEXT) : [];
 }
 
+/** Rows above the TOTAL band: what was quoted, split by kind when there is produce. */
+function totalsRows(estimate: Estimate): [string, string][] {
+  const count = estimate.lines.length;
+  const sums = totals(estimate.lines);
+  const qty = (n: number) => n.toLocaleString('en-US');
+  if (!sums.produce.count) {
+    return [
+      ['Items quoted', `${count} of ${count}`],
+      ['Boxes', qty(sums.nezka.quantity)],
+      ['Subtotal', money(estimate.total)],
+    ];
+  }
+  const rows: [string, string][] = [['Items quoted', `${count} of ${count}`]];
+  if (sums.nezka.count) {
+    rows.push([`Nezka groceries · ${qty(sums.nezka.quantity)} boxes`, money(sums.nezka.total)]);
+  }
+  rows.push([`Fresh produce · ${qty(sums.produce.quantity)} units`, money(sums.produce.total)]);
+  return rows;
+}
+
+function pacaLines(p: Painter, estimate: Estimate): string[] {
+  return estimate.lines.some(isProduceLine) ? p.lines(PACA_TEXT, CONTENT_W - 20, 6.6) : [];
+}
+
 function closingHeight(p: Painter, estimate: Estimate): number {
-  const totalsH = 3 * TOTALS_ROW_H + TOTAL_BAND_H;
+  const totalsH = totalsRows(estimate).length * TOTALS_ROW_H + TOTAL_BAND_H;
   const lines = notesLines(p, estimate);
   const notesH = lines.length ? 14 + Painter.height(lines.length, TEXT) : 0;
-  return 18 + Math.max(totalsH, notesH) + 70;
+  const paca = pacaLines(p, estimate);
+  const pacaH = paca.length ? 22 + Painter.height(paca.length, 6.6) : 0;
+  return 18 + Math.max(totalsH, notesH) + pacaH + 70;
 }
 
 function closing(p: Painter, estimate: Estimate, y: number): void {
   const x = PAGE_W - MARGIN - TOTALS_W;
-  const count = estimate.lines.length;
-  const rows: [string, string][] = [
-    ['Items quoted', `${count} of ${count}`],
-    ['Boxes', estimate.totalBoxes.toLocaleString('en-US')],
-    ['Subtotal', money(estimate.total)],
-  ];
+  const rows = totalsRows(estimate);
   rows.forEach(([label, value], i) => {
     const ry = y + i * TOTALS_ROW_H;
     p.text(label, x + 9, ry, TOTALS_W - 18, TOTALS_ROW_H, TEXT);
     p.text(value, x + 9, ry, TOTALS_W - 18, TOTALS_ROW_H, TEXT, { align: 'right' });
     if (i < rows.length - 1) p.hline(x + 9, x + TOTALS_W - 4, ry + TOTALS_ROW_H);
   });
-  const bandY = y + 3 * TOTALS_ROW_H + 2;
+  const bandY = y + rows.length * TOTALS_ROW_H + 2;
   p.fill(x, bandY, TOTALS_W, TOTAL_BAND_H, BLUE);
   p.text('TOTAL USD', x + 9, bandY, TOTALS_W - 18, TOTAL_BAND_H, 10, { bold: true, color: WHITE });
   p.text(money(estimate.total), x + 9, bandY, TOTALS_W - 18, TOTAL_BAND_H, 11, {
@@ -260,6 +364,14 @@ function closing(p: Painter, estimate: Estimate, y: number): void {
     p.text('NOTES', MARGIN, y, 200, 10, 6.3, { bold: true, color: BLUE });
     p.paragraph(lines, MARGIN, y + 14, TEXT);
     bottom = Math.max(bottom, y + 14 + Painter.height(lines.length, TEXT));
+  }
+
+  const paca = pacaLines(p, estimate);
+  if (paca.length) {
+    const h = Painter.height(paca.length, 6.6) + 12;
+    p.fill(MARGIN, bottom + 14, CONTENT_W, h, '#e5f4eb');
+    p.paragraph(paca, MARGIN + 10, bottom + 20, 6.6);
+    bottom += 14 + h;
   }
 
   const signY = bottom + 50;

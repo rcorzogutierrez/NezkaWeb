@@ -13,6 +13,7 @@ describe('produce', () => {
   it('reads documents defensively', () => {
     const p = toProduce('x', { name: 'Leek', price: 0, category: 'meat', active: false });
     expect(p).toMatchObject({
+      code: '',
       name: 'Leek',
       unit: '',
       price: null,
@@ -23,9 +24,16 @@ describe('produce', () => {
   });
 
   it('stores trimmed text, prices in cents and 0 as no price', () => {
-    const base = { name: ' Leek ', unit: ' case ', category: 'vegetables', active: true } as const;
+    const base = {
+      code: ' l24 ',
+      name: ' Leek ',
+      unit: ' case ',
+      category: 'vegetables',
+      active: true,
+    } as const;
     expect(normalizeProduce({ ...base, price: 3.456 })).toEqual({
       ...base,
+      code: 'L24',
       name: 'Leek',
       unit: 'case',
       price: 3.46,
@@ -48,6 +56,7 @@ describe('produce', () => {
     expect(matchesProduceSearch(p, 'jalapeno')).toBe(true);
     expect(matchesProduceSearch(p, 'pepper 50')).toBe(true);
     expect(matchesProduceSearch(p, 'onion')).toBe(false);
+    expect(matchesProduceSearch({ ...p, code: 'L24' }, 'l24')).toBe(true);
   });
 
   it('puts on the list only active items with a price, unless asked for all', () => {
@@ -65,6 +74,7 @@ describe('produce', () => {
     expect(PRODUCE_SEED).toHaveLength(95);
     expect(PRODUCE_SEED.filter((p) => p.price !== null)).toHaveLength(22);
     expect(PRODUCE_SEED).toContainEqual({
+      code: '',
       name: 'Leek',
       unit: 'by bunch',
       category: 'vegetables',

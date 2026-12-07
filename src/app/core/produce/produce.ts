@@ -25,6 +25,8 @@ export const PRODUCE_CATEGORY_PDF: Record<ProduceCategory, string> = {
 
 /** What a fresh product holds. No photo, UPC or reference: it rotates too often for them. */
 export interface ProduceData {
+  /** Short item code from QuickBooks ("L24"), printed on estimates and invoices; may be empty. */
+  code: string;
   /** "Avocado Hass #1", as it is printed. */
   name: string;
   /** Pack or size: "60 ct", "50 lbs", "by bunch". Empty when the name says it all. */
@@ -46,7 +48,7 @@ export interface Produce extends Readonly<ProduceData> {
 export const PRODUCE_COLLECTION = 'produce';
 
 /** Longest values; `firestore.rules` checks the same limits. */
-export const PRODUCE_MAX = { name: 120, unit: 40 } as const;
+export const PRODUCE_MAX = { code: 20, name: 120, unit: 40 } as const;
 
 export function isProduceCategory(value: unknown): value is ProduceCategory {
   return typeof value === 'string' && (PRODUCE_CATEGORIES as readonly string[]).includes(value);
@@ -56,6 +58,7 @@ export function toProduce(id: string, data: Record<string, unknown>): Produce {
   const price = data['price'];
   return {
     id,
+    code: typeof data['code'] === 'string' ? data['code'] : '',
     name: typeof data['name'] === 'string' ? data['name'] : '',
     unit: typeof data['unit'] === 'string' ? data['unit'] : '',
     category: isProduceCategory(data['category']) ? data['category'] : 'other',
@@ -69,6 +72,7 @@ export function toProduce(id: string, data: Record<string, unknown>): Produce {
 export function normalizeProduce(data: ProduceData): ProduceData {
   const price = data.price === null ? null : Math.round(data.price * 100) / 100;
   return {
+    code: data.code.trim().toUpperCase(),
     name: data.name.trim(),
     unit: data.unit.trim(),
     category: data.category,
@@ -86,11 +90,14 @@ export function compareProduce(a: Produce, b: Produce): number {
   );
 }
 
-/** Name and unit, ignoring case and accents: "jalapeno" finds "Jalapeño Pepper". */
-export function matchesProduceSearch(p: Pick<Produce, 'name' | 'unit'>, search: string): boolean {
+/** Code, name and unit, ignoring case and accents: "jalapeno" finds "Jalapeño Pepper". */
+export function matchesProduceSearch(
+  p: Pick<Produce, 'code' | 'name' | 'unit'>,
+  search: string,
+): boolean {
   const words = fold(search).split(/\s+/).filter(Boolean);
   if (!words.length) return true;
-  const text = fold(`${p.name} ${p.unit}`);
+  const text = fold(`${p.code} ${p.name} ${p.unit}`);
   return words.every((w) => text.includes(w));
 }
 

@@ -17,6 +17,20 @@ export const MUTED = '#6b7285';
 export const LINE = '#e3e7ef';
 export const ROW_ALT = '#f5f7fb';
 export const WHITE = '#ffffff';
+export const GREEN = '#17693a';
+export const BLACK = '#000000';
+
+/**
+ * Trust notice of the Perishable Agricultural Commodities Act, printed whenever a document
+ * carries fresh produce. Payment terms as the company prints them (21 days).
+ */
+export const PACA_TEXT =
+  'The perishable agricultural commodities listed on this invoice are sold subject to the ' +
+  'statutory trust authorized by section 5(c) of the Perishable Agricultural Commodities Act, ' +
+  '1930 (7 U.S.C. 499e(c)). The seller of these commodities retains a trust claim over these ' +
+  'commodities, all inventories of food or other products derived from these commodities, and ' +
+  'any receivables or proceeds from the sale of these commodities until full payment is ' +
+  'received. Payment terms 21 days.';
 
 export const COMPANY_NAME = 'Elpidio Jr. Produce Co.';
 export const COMPANY_LINES = [
@@ -36,6 +50,8 @@ export interface PdfImage {
 export interface BrandImages {
   readonly logo: PdfImage | null;
   readonly mascots: PdfImage | null;
+  /** The logo in shades of grey, for the black and white layout. */
+  readonly logoGray?: PdfImage | null;
 }
 
 export const LINE_HEIGHT = 1.2;
@@ -106,6 +122,19 @@ export class Painter {
   fill(x: number, y: number, w: number, h: number, color: string): void {
     this.doc.setFillColor(color);
     this.doc.rect(x, y, w, h, 'F');
+  }
+
+  /** An outlined rectangle. */
+  box(x: number, y: number, w: number, h: number, color = BLACK, width = 0.6): void {
+    this.doc.setDrawColor(color);
+    this.doc.setLineWidth(width);
+    this.doc.rect(x, y, w, h, 'S');
+  }
+
+  vline(x: number, y1: number, y2: number, color = BLACK, width = 0.6): void {
+    this.doc.setDrawColor(color);
+    this.doc.setLineWidth(width);
+    this.doc.line(x, y1, x, y2);
   }
 
   hline(x1: number, x2: number, y: number, color = LINE, width = 0.6): void {
