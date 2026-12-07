@@ -62,14 +62,14 @@ describe('CatalogPage', () => {
   }
 
   it('starts with every active product and downloads the chosen ones', async () => {
-    expect(page.textContent).toContain('2 products in the catalog');
+    expect(page.textContent).toContain('3 products in the catalog');
     const guava = page.querySelector<HTMLInputElement>(
       '[aria-label="Include Guava Paste in the catalog"]',
     )!;
     guava.checked = false;
     guava.dispatchEvent(new Event('change'));
     await settle();
-    expect(page.textContent).toContain('1 product in the catalog');
+    expect(page.textContent).toContain('2 products in the catalog');
 
     buttonByText(page, 'Download PDF').click();
     await settle();
@@ -77,7 +77,7 @@ describe('CatalogPage', () => {
       { id: string }[],
       boolean,
     ];
-    expect(products.map((p) => p.id)).toEqual(['mango']);
+    expect(products.map((p) => p.id)).toEqual(['mango', 'nophoto']);
     expect(showPrices).toBe(true);
     expect(pdf.download).toHaveBeenCalledWith(
       expect.any(Blob),
@@ -92,7 +92,7 @@ describe('CatalogPage', () => {
     inactive.checked = true;
     inactive.dispatchEvent(new Event('change'));
     await settle();
-    expect(page.textContent).toContain('3 products in the catalog');
+    expect(page.textContent).toContain('4 products in the catalog');
   });
 
   function option(text: string): HTMLInputElement {
@@ -101,11 +101,13 @@ describe('CatalogPage', () => {
       .querySelector('input')!;
   }
 
-  it('leaves out products without a price or other data by default', async () => {
-    expect(page.textContent).toContain('2 products in the catalog');
-    expect(page.textContent).toContain('2 products left out for missing data');
+  it('leaves out only products without a price by default', async () => {
+    expect(page.textContent).toContain('3 products in the catalog');
+    expect(page.textContent).toContain('1 product left out for missing data');
     expect(page.textContent).toContain('Left out, missing: price');
-    expect(page.textContent).toContain('Left out, missing: photo');
+    expect(page.textContent).not.toContain('Left out, missing: photo');
+    expect(option('Leave out products without a price').checked).toBe(true);
+    expect(option('Leave out products without photo').checked).toBe(false);
     const coconut = page.querySelector<HTMLInputElement>(
       '[aria-label="Include Coconut Water in the catalog"]',
     )!;
@@ -113,14 +115,17 @@ describe('CatalogPage', () => {
     expect(coconut.disabled).toBe(true);
   });
 
-  it('can include incomplete products when asked', async () => {
+  it('leaves out products with other missing data, or none, when asked', async () => {
+    const other = option('Leave out products without photo');
+    other.checked = true;
+    other.dispatchEvent(new Event('change'));
+    await settle();
+    expect(page.textContent).toContain('2 products in the catalog');
+    expect(page.textContent).toContain('Left out, missing: photo');
+
     const price = option('Leave out products without a price');
     price.checked = false;
     price.dispatchEvent(new Event('change'));
-    await settle();
-    expect(page.textContent).toContain('3 products in the catalog');
-
-    const other = option('Leave out products without photo');
     other.checked = false;
     other.dispatchEvent(new Event('change'));
     await settle();
@@ -133,7 +138,7 @@ describe('CatalogPage', () => {
     prices.checked = false;
     prices.dispatchEvent(new Event('change'));
     await settle();
-    expect(page.textContent).toContain('3 products in the catalog');
+    expect(page.textContent).toContain('4 products in the catalog');
     expect(page.textContent).not.toContain('Leave out products without a price');
   });
 });

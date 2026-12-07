@@ -51,9 +51,9 @@ export class CatalogPage {
 
   protected readonly showPrices = signal(true);
   protected readonly includeInactive = signal(false);
-  /** On by default so a catalog never goes out with blank prices or data by mistake. */
+  /** Prices are required by default so a catalog never goes out with blank prices; other gaps are optional. */
   protected readonly skipNoPrice = signal(true);
-  protected readonly skipIncomplete = signal(true);
+  protected readonly skipIncomplete = signal(false);
   protected readonly search = signal('');
   /** Products unchecked by the person; everything else goes in, so new products do too. */
   private readonly excluded = signal<ReadonlySet<string>>(new Set());
