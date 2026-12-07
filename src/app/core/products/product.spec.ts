@@ -72,6 +72,27 @@ describe('product helpers', () => {
     expect(matchesProductSearch(p, '12 guayaba')).toBe(true);
     expect(matchesProductSearch(p, 'mango')).toBe(false);
   });
+
+  it('treats one to three digits as an exact reference', () => {
+    const ref5 = testProduct({ ref: '05', description: 'Guayaba', upc: '7501050123' });
+    const ref50 = testProduct({ ref: '50', description: 'Mango 05 kg', upc: '0705059' });
+    for (const q of ['5', '05', '005', '05.']) {
+      expect(matchesProductSearch(ref5, q)).toBe(true);
+      expect(matchesProductSearch(ref50, q)).toBe(false);
+    }
+    expect(matchesProductSearch(ref50, '50')).toBe(true);
+    expect(matchesProductSearch(ref5, '50')).toBe(false);
+    expect(matchesProductSearch(ref5, '05 guay')).toBe(true);
+    expect(matchesProductSearch(testProduct({ ref: '' }), '5')).toBe(false);
+  });
+
+  it('finds a UPC by its start or by six digits or more', () => {
+    const p = testProduct({ ref: '07', upc: '7501-0501 2345' });
+    expect(matchesProductSearch(p, '7501')).toBe(true);
+    expect(matchesProductSearch(p, '0501')).toBe(false);
+    expect(matchesProductSearch(p, '050123')).toBe(true);
+    expect(matchesProductSearch(p, '999999')).toBe(false);
+  });
 });
 
 describe('unitPriceFromBox', () => {
