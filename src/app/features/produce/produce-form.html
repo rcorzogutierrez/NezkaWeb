@@ -34,7 +34,14 @@
   >
     <div class="grid grid-cols-1 gap-x-5 gap-y-5 px-6 py-6 sm:grid-cols-6 sm:px-8">
       <app-text-field
-        class="sm:col-span-6"
+        class="sm:col-span-2"
+        [field]="produceForm.code"
+        [label]="t().produce.form.code"
+        [hint]="t().produce.form.codeHint"
+        autocomplete="off"
+      />
+      <app-text-field
+        class="sm:col-span-4"
         [field]="produceForm.name"
         [label]="t().produce.form.name"
         [hint]="t().produce.form.nameHint"

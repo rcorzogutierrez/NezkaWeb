@@ -55,7 +55,14 @@ describe('ProduceForm', () => {
     await send();
     expect(produce.save).toHaveBeenCalledWith(
       undefined,
-      { name: 'Avocado Hass #1', unit: '60 ct', category: 'fruits', price: null, active: true },
+      {
+        code: '',
+        name: 'Avocado Hass #1',
+        unit: '60 ct',
+        category: 'fruits',
+        price: null,
+        active: true,
+      },
       undefined,
     );
     expect(TestBed.inject(Router).url).toBe('/produce');

@@ -104,6 +104,7 @@ const ROWS: readonly (readonly [ProduceCategory, string, string, number | null])
 ];
 
 export const PRODUCE_SEED: readonly ProduceData[] = ROWS.map(([category, name, unit, price]) => ({
+  code: '',
   name,
   unit,
   category,

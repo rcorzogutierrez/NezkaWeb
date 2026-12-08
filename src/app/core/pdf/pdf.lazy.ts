@@ -4,6 +4,7 @@ import { COMPANY_NAME, type BrandImages } from './pdf-kit';
 import { CATALOG_TITLE, type CatalogInput, drawCatalog } from './catalog';
 import { PRICE_LIST_TITLE, type PriceListInput, drawPriceList } from './price-list';
 import { type ProformaInput, drawProforma } from './proforma';
+import { drawSimpleProforma } from './proforma-simple';
 
 function newDocument(title: string): jsPDF {
   const doc = new jsPDF({ unit: 'pt', format: 'letter', compress: true });
@@ -11,15 +12,25 @@ function newDocument(title: string): jsPDF {
   return doc;
 }
 
-/** One or more proformas in one PDF, each starting on a new page. */
-export function proformasPdf(inputs: readonly ProformaInput[], brand: BrandImages): Blob {
+/**
+ * One or more proformas in one PDF, each starting on a new page: in color with photos
+ * (`full`) or in black and white without them (`simple`).
+ */
+export function proformasPdf(
+  inputs: readonly ProformaInput[],
+  brand: BrandImages,
+  layout: 'full' | 'simple' = 'full',
+): Blob {
   const first = inputs[0]?.estimate;
   const doc = newDocument(
-    inputs.length === 1 && first ? `${first.number} – ${first.clientName}` : 'Proformas',
+    inputs.length === 1 && first
+      ? `${inputs[0].invoice ? 'Invoice ' : ''}${first.number} – ${first.clientName}`
+      : 'Proformas',
   );
   inputs.forEach((input, i) => {
     if (i) doc.addPage();
-    drawProforma(doc, input, brand);
+    if (layout === 'simple') drawSimpleProforma(doc, input, brand);
+    else drawProforma(doc, input, brand);
   });
   return doc.output('blob');
 }

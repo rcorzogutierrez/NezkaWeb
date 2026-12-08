@@ -21,6 +21,7 @@ import {
   LucideImageOff,
   LucideLoaderCircle,
   LucidePlus,
+  LucideReceipt,
   LucideSearch,
   LucideTrash2,
 } from '@lucide/angular';
@@ -37,8 +38,11 @@ import {
   type EstimateStatus,
   MAX_BOXES,
   MAX_LINES,
+  groupLines,
   isIsoDate,
+  isProduceLine,
   isValidNumber,
+  lineFromProduce,
   lineFromProduct,
   lineTotal,
   linkLines,
@@ -48,9 +52,12 @@ import {
   totals,
 } from '../../core/estimates/estimate';
 import { EstimatesService } from '../../core/estimates/estimates.service';
+import { InvoicesService } from '../../core/invoices/invoices.service';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { UnsavedChanges } from '../../core/session/unsaved-changes.service';
-import { PdfService } from '../../core/pdf/pdf.service';
+import { type PdfLayout, PdfService } from '../../core/pdf/pdf.service';
+import { type Produce, matchesProduceSearch } from '../../core/produce/produce';
+import { ProduceService } from '../../core/produce/produce.service';
 import {
   type Product,
   formatMoney,
@@ -93,8 +100,22 @@ function toHeader(e: Estimate | null | undefined, suggested = ''): HeaderModel {
 }
 
 function toDraft(line: EstimateLine): LineDraft {
-  return { line, boxes: String(line.boxes), price: priceText(line.pricePerBox) || '0.00' };
+  // A produce item without a list price starts empty, so the person types it.
+  const empty = isProduceLine(line) ? '' : '0.00';
+  return { line, boxes: String(line.boxes), price: priceText(line.pricePerBox) || empty };
 }
+
+/** Where the picker looks: the Nezka catalog or the Produce prices. */
+export type PickSource = 'product' | 'produce';
+
+/** Stable identity of a line in the table. */
+function lineKey(line: EstimateLine): string {
+  return isProduceLine(line)
+    ? `produce:${line.produceId || line.description}`
+    : `product:${line.productId || line.ref + line.description}`;
+}
+
+const LAYOUT_KEY = 'nezka.pdfLayout.';
 
 function parseBoxes(text: string): number | null {
   const clean = text.trim().replace(/,/g, '');
@@ -125,6 +146,7 @@ const MAX_OPTIONS = 40;
     LucideImageOff,
     LucideLoaderCircle,
     LucidePlus,
+    LucideReceipt,
     LucideSearch,
     LucideTrash2,
     FormAlert,
@@ -185,6 +207,7 @@ export class EstimateForm {
   // Catalog and clients, live.
   private readonly liveClients = inject(ClientsService).watchAll();
   private readonly liveProducts = inject(ProductsService).watchAll();
+  private readonly liveProduce = inject(ProduceService).watchAll();
   protected readonly statuses = ESTIMATE_STATUSES;
 
   /** Active clients, plus the estimate's own client even if it was deactivated. */
@@ -200,7 +223,7 @@ export class EstimateForm {
 
   /** The line's product; lines saved without one find it by ref or UPC plus description. */
   private productIdOf(line: EstimateLine): string {
-    if (line.productId) return line.productId;
+    if (line.productId || isProduceLine(line)) return line.productId;
     return linkLines([line], this.liveProducts.products() ?? [])[0].productId;
   }
 
@@ -208,11 +231,38 @@ export class EstimateForm {
     return this.productsById().get(this.productIdOf(line))?.photoUrl ?? '';
   }
 
+  /** Nezka lines first, then produce, with a heading row where each group starts. */
+  protected readonly rows = computed(() => {
+    const grouped = groupLines(this.lines());
+    const mixed = grouped.some((g) => isProduceLine(g.item.line));
+    return grouped.map((g, i) => {
+      const produce = isProduceLine(g.item.line);
+      const starts = i === 0 || produce !== isProduceLine(grouped[i - 1].item.line);
+      return {
+        draft: g.item,
+        index: g.index,
+        key: lineKey(g.item.line),
+        produce,
+        heading: mixed && starts ? (produce ? 'produce' : 'product') : null,
+      } as const;
+    });
+  });
+
+  /** "Lista $35.00" under a produce price that differs from the Prices page. */
+  protected listPriceNote(d: LineDraft): string | null {
+    if (!isProduceLine(d.line)) return null;
+    const typed = parsePrice(d.price);
+    if (!d.line.listPrice) return this.t().estimates.form.noListPrice;
+    if (typed === null || typed === d.line.listPrice) return null;
+    return this.t().estimates.form.listPrice(formatMoney(d.line.listPrice));
+  }
+
   // Totals follow what is typed; invalid values count as zero until fixed.
   protected readonly lineValues = computed(() =>
     this.lines().map((d) => {
       const v = parsed(d);
       return {
+        produce: isProduceLine(d.line),
         boxesInvalid: v.boxes === null,
         priceInvalid: v.price === null,
         total: lineTotal({ boxes: v.boxes ?? 0, pricePerBox: v.price ?? 0 }),
@@ -223,7 +273,7 @@ export class EstimateForm {
     totals(
       this.lines().map((d) => {
         const v = parsed(d);
-        return { boxes: v.boxes ?? 0, pricePerBox: v.price ?? 0 };
+        return { kind: d.line.kind, boxes: v.boxes ?? 0, pricePerBox: v.price ?? 0 };
       }),
     ),
   );
@@ -264,15 +314,40 @@ export class EstimateForm {
   protected readonly pickOpen = signal(false);
   protected readonly activeOption = signal(0);
   protected readonly picked = signal<Product | null>(null);
+  protected readonly pickedProduce = signal<Produce | null>(null);
+  protected readonly source = signal<PickSource>('product');
   protected readonly addBoxes = signal('1');
   protected readonly pickError = signal(false);
 
   protected readonly options = computed(() => {
+    if (this.source() !== 'product') return [];
     const q = this.pickQuery();
     return (this.liveProducts.products() ?? [])
       .filter((p) => p.active && matchesProductSearch(p, q))
       .slice(0, MAX_OPTIONS);
   });
+  protected readonly produceOptions = computed(() => {
+    if (this.source() !== 'produce') return [];
+    const q = this.pickQuery();
+    return (this.liveProduce.items() ?? [])
+      .filter((p) => p.active && matchesProduceSearch(p, q))
+      .slice(0, MAX_OPTIONS);
+  });
+  private readonly optionCount = computed(
+    () => this.options().length + this.produceOptions().length,
+  );
+
+  /** Switches the picker between the Nezka catalog and Produce, clearing the search. */
+  protected setSource(source: PickSource): void {
+    if (this.source() === source) return;
+    this.source.set(source);
+    this.picked.set(null);
+    this.pickedProduce.set(null);
+    this.pickQuery.set('');
+    this.pickError.set(false);
+    this.activeOption.set(0);
+    this.pickOpen.set(false);
+  }
 
   /** Products already on the estimate: the picker shows them but does not offer them again. */
   private readonly addedIds = computed(
@@ -288,6 +363,23 @@ export class EstimateForm {
     return this.addedIds().has(p.id);
   }
 
+  private readonly addedProduceIds = computed(
+    () =>
+      new Set(
+        this.lines()
+          .filter((d) => isProduceLine(d.line))
+          .map((d) => d.line.produceId),
+      ),
+  );
+
+  protected isProduceAdded(p: Produce): boolean {
+    return this.addedProduceIds().has(p.id);
+  }
+
+  protected produceLabel(p: Produce): string {
+    return [p.code, p.name].filter(Boolean).join(' · ');
+  }
+
   protected optionLabel(p: Product): string {
     return p.ref ? `${p.ref}. ${p.description}` : p.description;
   }
@@ -295,13 +387,14 @@ export class EstimateForm {
   protected onPickInput(value: string): void {
     this.pickQuery.set(value);
     this.picked.set(null);
+    this.pickedProduce.set(null);
     this.pickError.set(false);
     this.activeOption.set(0);
     this.pickOpen.set(true);
   }
 
   protected onPickKeydown(event: KeyboardEvent): void {
-    const count = this.options().length;
+    const count = this.optionCount();
     switch (event.key) {
       case 'ArrowDown':
         event.preventDefault();
@@ -314,10 +407,14 @@ export class EstimateForm {
         break;
       case 'Enter': {
         event.preventDefault();
-        const option = this.pickOpen() ? this.options()[this.activeOption()] : null;
+        const i = this.activeOption();
+        const option = this.pickOpen() ? this.options()[i] : null;
+        const fresh = this.pickOpen() ? this.produceOptions()[i] : null;
         if (option) {
           if (!this.isAdded(option)) this.choose(option);
-        } else if (this.picked()) this.addPicked();
+        } else if (fresh) {
+          if (!this.isProduceAdded(fresh)) this.chooseProduce(fresh);
+        } else if (this.picked() || this.pickedProduce()) this.addPicked();
         break;
       }
       case 'Escape':
@@ -340,6 +437,17 @@ export class EstimateForm {
     boxes?.select();
   }
 
+  protected chooseProduce(p: Produce): void {
+    if (this.isProduceAdded(p)) return;
+    this.pickedProduce.set(p);
+    this.pickQuery.set(this.produceLabel(p));
+    this.pickOpen.set(false);
+    this.pickError.set(false);
+    const qty = this.boxesInput()?.nativeElement;
+    qty?.focus();
+    qty?.select();
+  }
+
   /** Closes the list when focus leaves the picker (but not on a click inside it). */
   protected onPickFocusOut(event: FocusEvent): void {
     const next = event.relatedTarget as Node | null;
@@ -350,6 +458,10 @@ export class EstimateForm {
   protected readonly addBoxesInvalid = computed(() => parseBoxes(this.addBoxes()) === null);
 
   protected addPicked(): void {
+    if (this.source() === 'produce') {
+      this.addPickedProduce();
+      return;
+    }
     const product = this.picked();
     if (!product) {
       this.pickError.set(true);
@@ -371,6 +483,34 @@ export class EstimateForm {
     }
     this.lineNotice.set(this.t().estimates.form.added(product.description));
     this.picked.set(null);
+    this.pickQuery.set('');
+    this.addBoxes.set('1');
+    this.pickInput()?.nativeElement.focus();
+  }
+
+  private addPickedProduce(): void {
+    const item = this.pickedProduce();
+    if (!item) {
+      this.pickError.set(true);
+      this.pickInput()?.nativeElement.focus();
+      return;
+    }
+    const quantity = parseBoxes(this.addBoxes());
+    if (quantity === null || this.lines().length >= MAX_LINES) return;
+    const index = this.lines().findIndex(
+      (d) => isProduceLine(d.line) && d.line.produceId === item.id,
+    );
+    if (index >= 0) {
+      this.lines.update((list) =>
+        list.map((d, i) =>
+          i === index ? { ...d, boxes: String((parseBoxes(d.boxes) ?? 0) + quantity) } : d,
+        ),
+      );
+    } else {
+      this.lines.update((list) => [...list, toDraft(lineFromProduce(item, quantity))]);
+    }
+    this.lineNotice.set(this.t().estimates.form.added(item.name));
+    this.pickedProduce.set(null);
     this.pickQuery.set('');
     this.addBoxes.set('1');
     this.pickInput()?.nativeElement.focus();
@@ -483,7 +623,33 @@ export class EstimateForm {
     this.problems.set(problems);
   }
 
-  // PDF of the saved estimate.
+  // PDF of the saved estimate, in the layout last used for this client on this device.
+  private readonly storage = this.document.defaultView?.localStorage ?? null;
+  protected readonly layout = linkedSignal<PdfLayout>(() => {
+    const saved = this.readLayout(this.header().clientId);
+    return saved === 'simple' ? 'simple' : 'full';
+  });
+
+  private readLayout(clientId: string): string | null {
+    if (!clientId) return null;
+    try {
+      return this.storage?.getItem(LAYOUT_KEY + clientId) ?? null;
+    } catch {
+      return null;
+    }
+  }
+
+  protected setLayout(layout: PdfLayout): void {
+    this.layout.set(layout);
+    const clientId = this.header().clientId;
+    if (!clientId) return;
+    try {
+      this.storage?.setItem(LAYOUT_KEY + clientId, layout);
+    } catch {
+      // Private mode: the choice is not remembered, the PDF still uses it.
+    }
+  }
+
   protected readonly pdfBusy = signal(false);
   protected readonly pdfFailed = signal(false);
 
@@ -495,7 +661,7 @@ export class EstimateForm {
     this.pdfBusy.set(true);
     this.pdfFailed.set(false);
     try {
-      const blob = await this.pdf.proforma(saved);
+      const blob = await this.pdf.proforma(saved, this.layout());
       if (open) this.pdf.open(blob, tab ?? null);
       else this.pdf.download(blob, proformaFileName(saved));
     } catch {
@@ -504,6 +670,35 @@ export class EstimateForm {
     } finally {
       this.pdfBusy.set(false);
     }
+  }
+
+  // Invoice: an accepted, saved estimate becomes one; afterwards it links to it.
+  private readonly invoicesService = inject(InvoicesService);
+  protected readonly invoice = resource({
+    params: () => this.id(),
+    loader: ({ params }) => this.invoicesService.forEstimate(params),
+  });
+  protected readonly canConvert = computed(
+    () => this.existing.value()?.status === 'accepted' && !this.dirty(),
+  );
+  protected readonly converting = signal(false);
+
+  protected async convert(): Promise<void> {
+    const estimate = this.existing.value();
+    if (!estimate || !this.canConvert() || this.converting() || this.invoice.value()) return;
+    this.converting.set(true);
+    this.error.set(null);
+    let number: string;
+    try {
+      number = await this.invoicesService.createFromEstimate(estimate);
+    } catch (e) {
+      this.error.set(errorKey(e));
+      return;
+    } finally {
+      this.converting.set(false);
+    }
+    this.notices.show({ tone: 'success', text: () => this.t().invoices.created(number) });
+    await this.router.navigate(['/invoices', number]);
   }
 
   // Deleting, behind a confirmation dialog (administrators only).

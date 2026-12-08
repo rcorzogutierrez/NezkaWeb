@@ -31,6 +31,7 @@ import { TextField } from '../../shared/ui/text-field';
 
 /** What the form edits: like ProduceData, but the price is the text typed. */
 interface ProduceModel {
+  code: string;
   name: string;
   unit: string;
   category: ProduceCategory;
@@ -40,6 +41,7 @@ interface ProduceModel {
 
 function toModel(p?: Produce | null): ProduceModel {
   return {
+    code: p?.code ?? '',
     name: p?.name ?? '',
     unit: p?.unit ?? '',
     category: p?.category ?? 'fruits',
@@ -103,6 +105,7 @@ export class ProduceForm {
   protected readonly produceForm = form(
     this.model,
     (path) => {
+      maxLength(path.code, PRODUCE_MAX.code);
       required(path.name);
       maxLength(path.name, PRODUCE_MAX.name);
       maxLength(path.unit, PRODUCE_MAX.unit);

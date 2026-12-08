@@ -1,0 +1,291 @@
+<a
+  routerLink="/invoices"
+  class="link inline-flex items-center gap-1.5 text-sm font-semibold pointer-coarse:min-h-11"
+>
+  <svg lucideArrowLeft class="size-4" aria-hidden="true"></svg>
+  {{ t().invoices.back }}
+</a>
+
+@if (loading()) {
+  <p class="mt-8 flex items-center gap-2.5 text-ink-muted" role="status">
+    <svg lucideLoaderCircle class="size-4 animate-spin" aria-hidden="true"></svg>
+    {{ t().invoices.loading }}
+  </p>
+} @else if (loadError(); as key) {
+  <app-form-alert class="mt-8 max-w-2xl">{{ t().errors[key] }}</app-form-alert>
+} @else if (notFound()) {
+  <app-form-alert class="mt-8 max-w-2xl">{{ t().invoices.notFound }}</app-form-alert>
+} @else if (invoice(); as inv) {
+  <header class="mt-4 max-w-2xl">
+    <h1 class="text-[1.75rem] leading-tight font-bold tracking-tight text-ink">
+      {{ t().invoices.numbered(inv.number) }}
+    </h1>
+    <p class="mt-1.5 text-base leading-relaxed text-ink-muted">
+      {{ inv.clientName }}{{ inv.clientBranch ? ' · ' + inv.clientBranch : '' }} ·
+      {{ t().invoices.fromEstimate }}
+      <a [routerLink]="['/estimates', inv.estimateId]" class="link font-semibold">{{
+        inv.estimateNumber
+      }}</a>
+    </p>
+  </header>
+
+  <form [formRoot]="invoiceForm" class="mt-8 space-y-4" novalidate>
+    <section
+      class="rounded-2xl border border-line bg-white px-5 py-5 sm:px-6"
+      aria-labelledby="sec-invoice"
+    >
+      <h2 id="sec-invoice" class="text-base font-semibold text-ink">
+        {{ t().invoices.details }}
+      </h2>
+      <div class="mt-4 grid grid-cols-2 gap-x-4 gap-y-5 lg:grid-cols-4">
+        <div class="col-span-2 sm:col-span-1">
+          <label for="invoice-date" class="mb-1.5 block text-sm font-semibold text-ink">{{
+            t().invoices.date
+          }}</label>
+          <input
+            id="invoice-date"
+            type="date"
+            class="field-select"
+            [formField]="invoiceForm.date"
+            (change)="syncDue()"
+          />
+        </div>
+        <app-text-field
+          class="col-span-2 sm:col-span-1"
+          [field]="invoiceForm.terms"
+          [label]="t().invoices.terms"
+          [hint]="t().invoices.termsHint"
+          autocomplete="off"
+          (change)="syncDue()"
+        />
+        <div class="col-span-2 sm:col-span-1">
+          <label for="invoice-due" class="mb-1.5 block text-sm font-semibold text-ink">{{
+            t().invoices.dueDate
+          }}</label>
+          <input
+            id="invoice-due"
+            type="date"
+            class="field-select"
+            [formField]="invoiceForm.dueDate"
+          />
+        </div>
+        <app-text-field
+          class="col-span-2 sm:col-span-1"
+          [field]="invoiceForm.poNumber"
+          [label]="t().invoices.poNumber"
+          autocomplete="off"
+        />
+        <div class="col-span-2">
+          <label for="invoice-ship" class="mb-1.5 block text-sm font-semibold text-ink">{{
+            t().invoices.shipTo
+          }}</label>
+          <textarea
+            id="invoice-ship"
+            rows="2"
+            [formField]="invoiceForm.shipTo"
+            [placeholder]="t().invoices.shipToHint"
+            class="block w-full resize-y rounded-lg border border-line-strong bg-white px-3.5 py-2.5 text-[0.9375rem] leading-relaxed text-ink outline-hidden placeholder:text-ink-muted focus:border-brand-600 focus:ring-3 focus:ring-brand-600/20"
+          ></textarea>
+        </div>
+        <div class="col-span-2 sm:col-span-1">
+          <label for="invoice-status" class="mb-1.5 block text-sm font-semibold text-ink">{{
+            t().invoices.statusLabel
+          }}</label>
+          <select id="invoice-status" class="field-select" [formField]="invoiceForm.status">
+            @for (s of statuses; track s) {
+              <option [value]="s">{{ t().invoices.status[s] }}</option>
+            }
+          </select>
+        </div>
+        <div class="col-span-2 sm:col-span-1">
+          <label for="invoice-notes" class="mb-1.5 block text-sm font-semibold text-ink">{{
+            t().invoices.notes
+          }}</label>
+          <textarea
+            id="invoice-notes"
+            rows="2"
+            [formField]="invoiceForm.notes"
+            class="block w-full resize-y rounded-lg border border-line-strong bg-white px-3.5 py-2.5 text-[0.9375rem] leading-relaxed text-ink outline-hidden focus:border-brand-600 focus:ring-3 focus:ring-brand-600/20"
+          ></textarea>
+        </div>
+      </div>
+    </section>
+
+    <section class="rounded-2xl border border-line bg-white" aria-labelledby="sec-lines">
+      <div class="border-b border-line px-5 py-4 sm:px-6">
+        <h2 id="sec-lines" class="text-base font-semibold text-ink">{{ t().invoices.lines }}</h2>
+        <p class="mt-0.5 text-sm text-ink-muted">{{ t().invoices.linesHint }}</p>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="w-full min-w-[40rem] text-left text-[0.9375rem]">
+          <caption class="sr-only">
+            {{
+              t().invoices.lines
+            }}
+          </caption>
+          <thead class="bg-canvas text-xs font-bold tracking-wide text-ink-muted uppercase">
+            <tr>
+              <th scope="col" class="px-4 py-2.5">{{ t().invoices.colItem }}</th>
+              <th scope="col" class="px-3 py-2.5">{{ t().estimates.form.colDescription }}</th>
+              <th scope="col" class="px-3 py-2.5 text-right">{{ t().estimates.form.colBoxes }}</th>
+              <th scope="col" class="px-3 py-2.5 text-right">{{ t().estimates.form.colPrice }}</th>
+              <th scope="col" class="px-4 py-2.5 text-right">{{ t().estimates.form.colTotal }}</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-line">
+            @for (l of inv.lines; track $index) {
+              <tr>
+                <td class="px-4 py-2 font-medium text-ink-muted tabular-nums">{{ l.ref }}</td>
+                <td class="px-3 py-2 text-ink">
+                  {{ l.description }}
+                  <span class="block text-sm text-ink-muted">{{
+                    isProduceLine(l) ? l.size : l.size + (l.pack ? ' · ' + l.pack : '')
+                  }}</span>
+                </td>
+                <td class="px-3 py-2 text-right tabular-nums">{{ l.boxes }}</td>
+                <td class="px-3 py-2 text-right tabular-nums">{{ money(l.pricePerBox) }}</td>
+                <td class="px-4 py-2 text-right font-bold tabular-nums">
+                  {{ money(lineTotal(l)) }}
+                </td>
+              </tr>
+            }
+          </tbody>
+          <tfoot>
+            <tr class="border-t border-line-strong">
+              <th scope="row" colspan="4" class="px-3 py-3 text-right font-semibold">
+                {{ t().invoices.total }}
+              </th>
+              <td class="px-4 py-3 text-right text-lg font-bold text-brand-700 tabular-nums">
+                {{ money(inv.total) }}
+              </td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+    </section>
+
+    <div class="rounded-2xl border border-line bg-white px-5 py-4 sm:px-6">
+      <div aria-live="polite" class="mb-4 empty:hidden">
+        @if (error(); as key) {
+          <app-form-alert>{{ t().errors[key] }}</app-form-alert>
+        } @else if (pdfFailed()) {
+          <app-form-alert>{{ t().estimates.pdfFailed }}</app-form-alert>
+        }
+      </div>
+      <fieldset class="mb-4">
+        <legend class="mb-2 text-sm font-semibold text-ink">{{ t().estimates.form.layout }}</legend>
+        <div class="grid gap-3 sm:grid-cols-2">
+          <label
+            class="flex cursor-pointer items-start gap-3 rounded-xl border border-line-strong px-4 py-3 has-checked:border-brand-600 has-checked:bg-brand-50"
+          >
+            <input
+              type="radio"
+              name="pdf-layout"
+              class="mt-0.5 size-[1.125rem] accent-brand-600"
+              [checked]="layout() === 'full'"
+              (change)="setLayout('full')"
+            />
+            <span class="text-sm">
+              <span class="block font-semibold text-ink">{{ t().estimates.form.layoutFull }}</span>
+              <span class="text-ink-muted">{{ t().estimates.form.layoutFullHint }}</span>
+            </span>
+          </label>
+          <label
+            class="flex cursor-pointer items-start gap-3 rounded-xl border border-line-strong px-4 py-3 has-checked:border-brand-600 has-checked:bg-brand-50"
+          >
+            <input
+              type="radio"
+              name="pdf-layout"
+              class="mt-0.5 size-[1.125rem] accent-brand-600"
+              [checked]="layout() === 'simple'"
+              (change)="setLayout('simple')"
+            />
+            <span class="text-sm">
+              <span class="block font-semibold text-ink">{{
+                t().estimates.form.layoutSimple
+              }}</span>
+              <span class="text-ink-muted">{{ t().estimates.form.layoutSimpleHint }}</span>
+            </span>
+          </label>
+        </div>
+      </fieldset>
+      <div class="flex flex-wrap items-center gap-3">
+        <button type="submit" class="btn-primary" [disabled]="invoiceForm().submitting()">
+          @if (invoiceForm().submitting()) {
+            <svg lucideLoaderCircle class="size-4 animate-spin" aria-hidden="true"></svg>
+            {{ t().estimates.form.submitting }}
+          } @else {
+            {{ t().invoices.submit }}
+          }
+        </button>
+        <span class="mx-1 hidden h-6 w-px bg-line sm:block" aria-hidden="true"></span>
+        <button
+          type="button"
+          class="btn-secondary"
+          [disabled]="dirty() || pdfBusy()"
+          [attr.aria-describedby]="dirty() ? 'pdf-hint' : null"
+          (click)="makePdf(false)"
+        >
+          @if (pdfBusy()) {
+            <svg lucideLoaderCircle class="size-4 animate-spin" aria-hidden="true"></svg>
+            {{ t().estimates.form.pdfBusy }}
+          } @else {
+            <svg lucideFileDown class="size-4" aria-hidden="true"></svg>
+            {{ t().estimates.form.pdf }}
+          }
+        </button>
+        <button
+          type="button"
+          class="btn-ghost h-11"
+          [disabled]="dirty() || pdfBusy()"
+          [attr.aria-describedby]="dirty() ? 'pdf-hint' : null"
+          (click)="makePdf(true)"
+        >
+          <svg lucideExternalLink class="size-4" aria-hidden="true"></svg>
+          {{ t().estimates.form.pdfOpen }}
+        </button>
+        @if (dirty()) {
+          <p id="pdf-hint" class="text-sm text-ink-muted">{{ t().estimates.form.pdfHint }}</p>
+        }
+        @if (isAdmin()) {
+          <button type="button" class="btn-danger-ghost ml-auto" (click)="askDelete()">
+            <svg lucideTrash2 class="size-4" aria-hidden="true"></svg>
+            {{ t().invoices.delete }}
+          </button>
+        }
+      </div>
+    </div>
+  </form>
+}
+
+<dialog
+  #deleteDialog
+  aria-labelledby="delete-title"
+  aria-describedby="delete-body"
+  class="m-auto w-[min(28rem,calc(100vw-2rem))] rounded-2xl bg-white p-0 text-ink shadow-panel backdrop:bg-brand-900/40"
+>
+  <div class="p-6">
+    <h2 id="delete-title" class="text-lg font-bold text-ink">
+      {{ t().invoices.deleteTitle(id()) }}
+    </h2>
+    <p id="delete-body" class="mt-2 text-[0.9375rem] leading-relaxed text-ink-muted">
+      {{ t().invoices.deleteBody }}
+    </p>
+    @if (deleteError(); as key) {
+      <app-form-alert class="mt-4">{{ t().errors[key] }}</app-form-alert>
+    }
+  </div>
+  <div class="flex flex-wrap justify-end gap-3 border-t border-line bg-canvas/60 px-6 py-4">
+    <button type="button" class="btn-secondary" (click)="closeDelete()" autofocus>
+      {{ t().estimates.form.cancel }}
+    </button>
+    <button type="button" class="btn-danger" [disabled]="deleting()" (click)="confirmDelete()">
+      @if (deleting()) {
+        <svg lucideLoaderCircle class="size-4 animate-spin" aria-hidden="true"></svg>
+        {{ t().estimates.form.deleting }}
+      } @else {
+        {{ t().estimates.form.deleteConfirm }}
+      }
+    </button>
+  </div>
+</dialog>

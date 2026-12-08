@@ -1,10 +1,14 @@
 import { DOCUMENT, Service, inject } from '@angular/core';
 import { ClientsService } from '../clients/clients.service';
 import { type Estimate, linkLines } from '../estimates/estimate';
+import type { Invoice } from '../invoices/invoice';
 import type { Produce } from '../produce/produce';
 import type { Product } from '../products/product';
 import { ProductsService } from '../products/products.service';
 import type { BrandImages, PdfImage } from './pdf-kit';
+
+/** Color with photos, or black and white without them (saves ink). */
+export type PdfLayout = 'full' | 'simple';
 
 /** Builds the PDFs in the browser: nothing is uploaded, the file is saved or opened locally. */
 @Service()
@@ -14,20 +18,22 @@ export class PdfService {
   private readonly products = inject(ProductsService);
   private brand: Promise<BrandImages> | null = null;
 
-  /** The proforma of an estimate, with the client's address and the product photos. */
-  proforma(estimate: Estimate): Promise<Blob> {
-    return this.proformas([estimate]);
+  /** The proforma of an estimate, with the client's address and (in color) the photos. */
+  proforma(estimate: Estimate, layout: PdfLayout = 'full'): Promise<Blob> {
+    return this.proformas([estimate], layout);
   }
 
   /** Several proformas in one PDF, each starting on its own page, in the given order. */
-  async proformas(list: readonly Estimate[]): Promise<Blob> {
+  async proformas(list: readonly Estimate[], layout: PdfLayout = 'full'): Promise<Blob> {
     const estimates = await this.linked(list);
     const clientIds = [...new Set(estimates.map((e) => e.clientId).filter(Boolean))];
     const [lazy, brand, clients, photos] = await Promise.all([
       import('./pdf.lazy'),
       this.brandImages(),
       Promise.all(clientIds.map((id) => this.clients.get(id).catch(() => null))),
-      this.photos(estimates.flatMap((e) => e.lines.map((l) => l.productId))),
+      layout === 'simple'
+        ? new Map<string, PdfImage>()
+        : this.photos(estimates.flatMap((e) => e.lines.map((l) => l.productId).filter(Boolean))),
     ]);
     const byId = new Map(clientIds.map((id, i) => [id, clients[i] ?? null]));
     const inputs = estimates.map((estimate) => ({
@@ -35,7 +41,42 @@ export class PdfService {
       client: byId.get(estimate.clientId) ?? null,
       photos,
     }));
-    return lazy.proformasPdf(inputs, brand);
+    return lazy.proformasPdf(inputs, brand, layout);
+  }
+
+  /** An invoice, drawn like its estimate's proforma plus P.O., terms, due date and ship to. */
+  async invoice(invoice: Invoice, layout: PdfLayout = 'full'): Promise<Blob> {
+    const asEstimate: Estimate = {
+      id: invoice.estimateId,
+      number: invoice.number,
+      clientId: invoice.clientId,
+      clientName: invoice.clientName,
+      clientBranch: invoice.clientBranch,
+      date: invoice.date,
+      reference: invoice.reference,
+      status: 'accepted',
+      notes: invoice.notes,
+      lines: invoice.lines,
+      totalBoxes: invoice.totalBoxes,
+      total: invoice.total,
+    };
+    const [estimate] = await this.linked([asEstimate]);
+    const [lazy, brand, client, photos] = await Promise.all([
+      import('./pdf.lazy'),
+      this.brandImages(),
+      estimate.clientId ? this.clients.get(estimate.clientId).catch(() => null) : null,
+      layout === 'simple'
+        ? new Map<string, PdfImage>()
+        : this.photos(estimate.lines.map((l) => l.productId).filter(Boolean)),
+    ]);
+    const extras = {
+      poNumber: invoice.poNumber,
+      terms: invoice.terms,
+      dueDate: invoice.dueDate,
+      shipTo: invoice.shipTo,
+      estimateNumber: invoice.estimateNumber,
+    };
+    return lazy.proformasPdf([{ estimate, client, photos, invoice: extras }], brand, layout);
   }
 
   /** The catalog of the given products, in that order, with or without prices. */
@@ -101,12 +142,13 @@ export class PdfService {
     this.brand ??= Promise.all([
       this.asJpeg('brand/logo.webp'),
       this.asJpeg('brand/frutas.webp'),
-    ]).then(([logo, mascots]) => ({ logo, mascots }));
+      this.asJpeg('brand/logo.webp', true),
+    ]).then(([logo, mascots, logoGray]) => ({ logo, mascots, logoGray }));
     return this.brand;
   }
 
   /** jsPDF takes JPEG and PNG; the brand pictures are WebP, so they go through a canvas. */
-  private async asJpeg(path: string): Promise<PdfImage | null> {
+  private async asJpeg(path: string, gray = false): Promise<PdfImage | null> {
     try {
       const img = await loadImage(this.document, new URL(path, this.document.baseURI).href);
       const canvas = this.document.createElement('canvas');
@@ -117,6 +159,7 @@ export class PdfService {
       ctx.fillStyle = '#ffffff';
       ctx.fillRect(0, 0, canvas.width, canvas.height);
       ctx.drawImage(img, 0, 0);
+      if (gray) toGray(ctx, canvas.width, canvas.height);
       return {
         data: canvas.toDataURL('image/jpeg', 0.92),
         width: canvas.width,
@@ -126,6 +169,17 @@ export class PdfService {
       return null;
     }
   }
+}
+
+/** Shades of grey (luma), for the black and white layout. */
+function toGray(ctx: CanvasRenderingContext2D, width: number, height: number): void {
+  const image = ctx.getImageData(0, 0, width, height);
+  const px = image.data;
+  for (let i = 0; i < px.length; i += 4) {
+    const y = Math.round(0.299 * px[i] + 0.587 * px[i + 1] + 0.114 * px[i + 2]);
+    px[i] = px[i + 1] = px[i + 2] = y;
+  }
+  ctx.putImageData(image, 0, 0);
 }
 
 function loadImage(document: Document, src: string): Promise<HTMLImageElement> {

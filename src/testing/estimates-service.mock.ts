@@ -10,8 +10,11 @@ import {
 import { EstimatesService } from '../app/core/estimates/estimates.service';
 
 export function testEstimate(overrides: Partial<Estimate> = {}): Estimate {
-  const lines = overrides.lines ?? [
+  const lines: Estimate['lines'] = overrides.lines ?? [
     {
+      kind: 'product',
+      produceId: '',
+      listPrice: 0,
       productId: 'mango',
       ref: '12',
       description: 'Mango Pulp',

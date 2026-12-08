@@ -1,8 +1,12 @@
 import { testProduct } from '../../../testing/products-service.mock';
 import { testEstimate } from '../../../testing/estimates-service.mock';
+import { testProduce } from '../../../testing/produce-service.mock';
 import {
   addProduct,
   displayDate,
+  groupLines,
+  lineFromProduce,
+  toLine,
   isIsoDate,
   isValidNumber,
   numberKey,
@@ -45,7 +49,42 @@ describe('estimate helpers', () => {
     const twice = addProduct(once, mango, 2);
     expect(twice).toHaveLength(1);
     expect(twice[0]).toEqual(expect.objectContaining({ productId: 'mango', boxes: 5 }));
-    expect(totals(twice)).toEqual({ items: 1, boxes: 5, total: 120 });
+    expect(totals(twice)).toMatchObject({ items: 1, boxes: 5, total: 120 });
+  });
+
+  it('adds produce by its own unit and splits the totals by kind', () => {
+    const lettuce = testProduce({
+      id: 'l24',
+      code: 'L24',
+      name: 'Lettuce Iceberg',
+      unit: '24 ct',
+      price: 26,
+    });
+    const line = lineFromProduce(lettuce, 40);
+    expect(line).toEqual(
+      expect.objectContaining({
+        kind: 'produce',
+        produceId: 'l24',
+        productId: '',
+        ref: 'L24',
+        size: '24 ct',
+        boxes: 40,
+        pricePerBox: 26,
+        listPrice: 26,
+      }),
+    );
+    const lines = [...addProduct([], testProduct({ pricePerBox: 24 }), 2), line];
+    expect(totals(lines)).toMatchObject({
+      boxes: 42,
+      total: 1088,
+      nezka: { count: 1, quantity: 2, total: 48 },
+      produce: { count: 1, quantity: 40, total: 1040 },
+    });
+    // Produce lines never look for a Nezka product to link to.
+    expect(linkLines([line], [testProduct()])[0].productId).toBe('');
+    expect(groupLines([{ line }, { line: lines[0] }]).map((g) => g.index)).toEqual([1, 0]);
+    expect(toLine({ ...line }).kind).toBe('produce');
+    expect(toLine({ description: 'old' }).kind).toBe('product');
   });
 
   it('rounds totals to cents', () => {

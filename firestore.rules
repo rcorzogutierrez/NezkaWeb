@@ -172,9 +172,10 @@ service cloud.firestore {
     // change daily); only administrators delete. A price is a positive number, or null while
     // the item has none.
     function validProduce(data) {
-      return data.keys().hasOnly(['name', 'unit', 'category', 'price', 'active', 'priceUpdatedAt',
-          'createdAt', 'createdBy', 'updatedAt', 'updatedBy'])
+      return data.keys().hasOnly(['code', 'name', 'unit', 'category', 'price', 'active',
+          'priceUpdatedAt', 'createdAt', 'createdBy', 'updatedAt', 'updatedBy'])
         && data.keys().hasAll(['name', 'unit', 'category', 'price', 'active'])
+        && (!('code' in data) || shortText(data, 'code', 20))
         && data.name is string && data.name.size() > 0 && data.name.size() <= 120
         && shortText(data, 'unit', 40)
         && data.category in ['fruits', 'vegetables', 'greens', 'herbs', 'roots', 'other']
@@ -286,6 +287,50 @@ service cloud.firestore {
       allow delete: if isActive()
         && (!existsAfter(estimatePath(resource.data.estimateId))
           || getAfter(estimatePath(resource.data.estimateId)).data.number.lower() != key);
+    }
+
+    // Invoices: made from an accepted estimate, whose client and lines they copy. The document
+    // id is the invoice number (digits, the company's own series), so numbers never repeat.
+    // Every active user reads, creates and edits the header (date, P.O., terms, due date,
+    // ship to, status, notes); the client, lines and totals stay as created. Admins delete.
+    function validInvoice(id, data) {
+      return data.keys().hasOnly(['number', 'estimateId', 'estimateNumber', 'clientId',
+          'clientName', 'clientBranch', 'reference', 'lines', 'totalBoxes', 'total', 'date',
+          'poNumber', 'terms', 'dueDate', 'shipTo', 'status', 'notes',
+          'createdAt', 'createdBy', 'updatedAt', 'updatedBy'])
+        && data.number == id && id.matches('^[0-9]{1,12}$')
+        && data.estimateId is string && data.estimateId.size() > 0
+        && shortText(data, 'estimateNumber', 30)
+        && data.clientId is string && data.clientId.size() > 0
+        && shortText(data, 'clientName', 200)
+        && shortText(data, 'clientBranch', 200)
+        && shortText(data, 'reference', 200)
+        && data.lines is list && data.lines.size() > 0 && data.lines.size() <= 300
+        && data.totalBoxes is int && data.totalBoxes > 0
+        && data.total is number && data.total >= 0
+        && data.date is string && data.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && data.dueDate is string && data.dueDate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && shortText(data, 'poNumber', 40)
+        && shortText(data, 'terms', 40)
+        && shortText(data, 'shipTo', 300)
+        && data.status in ['open', 'paid']
+        && shortText(data, 'notes', 2000)
+        && data.updatedAt == request.time
+        && data.updatedBy == request.auth.uid;
+    }
+
+    match /invoices/{invoiceId} {
+      allow read: if isActive();
+      allow create: if isActive()
+        && validInvoice(invoiceId, request.resource.data)
+        && exists(/databases/$(database)/documents/estimates/$(request.resource.data.estimateId))
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.createdBy == request.auth.uid;
+      allow update: if isActive()
+        && validInvoice(invoiceId, request.resource.data)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['date', 'poNumber',
+            'terms', 'dueDate', 'shipTo', 'status', 'notes', 'updatedAt', 'updatedBy']);
+      allow delete: if isAdmin();
     }
 
     match /settings/setup {

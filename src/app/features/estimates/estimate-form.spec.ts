@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { vi } from 'vitest';
 import { Router, provideRouter, withComponentInputBinding } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import {
@@ -23,6 +24,17 @@ import {
   provideProductsServiceMock,
   testProduct,
 } from '../../../testing/products-service.mock';
+import {
+  createProduceServiceMock,
+  provideProduceServiceMock,
+  testProduce,
+} from '../../../testing/produce-service.mock';
+import {
+  type InvoicesServiceMock,
+  createInvoicesServiceMock,
+  provideInvoicesServiceMock,
+  testInvoice,
+} from '../../../testing/invoices-service.mock';
 import { useLanguage } from '../../../testing/setup';
 import { EstimateNumberTakenError } from '../../core/estimates/estimate';
 import { PdfService } from '../../core/pdf/pdf.service';
@@ -30,14 +42,41 @@ import { EstimateForm } from './estimate-form';
 
 const mango = testProduct({ pricePerBox: 24, upc: '612789567096' });
 const guava = testProduct({ id: 'guava', ref: '13', description: 'Guava Paste', pricePerBox: 10 });
+const lettuce = testProduce({
+  id: 'l24',
+  code: 'L24',
+  name: 'Lettuce Iceberg',
+  unit: '24 ct',
+  category: 'greens',
+  price: 26,
+});
+const romaine = testProduce({
+  id: 'rom',
+  name: 'Lettuce Romaine',
+  category: 'greens',
+  price: null,
+});
 
 describe('EstimateForm', () => {
   let estimates: EstimatesServiceMock;
   let harness: RouterTestingHarness;
   let page: HTMLElement;
+  const pdf = {
+    proforma: vi.fn(async () => new Blob()),
+    download: vi.fn(),
+    open: vi.fn(),
+  };
 
-  async function open(url: string, role: 'admin' | 'user' = 'user') {
-    estimates = createEstimatesServiceMock([testEstimate()]);
+  let invoices: InvoicesServiceMock;
+
+  async function open(
+    url: string,
+    role: 'admin' | 'user' = 'user',
+    list = [testEstimate()],
+    invoiceList = [] as ReturnType<typeof testInvoice>[],
+  ) {
+    estimates = createEstimatesServiceMock(list);
+    invoices = createInvoicesServiceMock(invoiceList);
     TestBed.configureTestingModule({
       providers: [
         provideRouter(
@@ -45,14 +84,17 @@ describe('EstimateForm', () => {
             { path: 'estimates/new', component: EstimateForm },
             { path: 'estimates/:id', component: EstimateForm },
             { path: 'estimates', children: [] },
+            { path: 'invoices/:id', children: [] },
           ],
           withComponentInputBinding(),
         ),
         provideEstimatesServiceMock(estimates),
         provideClientsServiceMock(createClientsServiceMock([testClient()])),
         provideProductsServiceMock(createProductsServiceMock([mango, guava])),
+        provideProduceServiceMock(createProduceServiceMock([lettuce, romaine])),
+        provideInvoicesServiceMock(invoices),
         provideAuthServiceMock(createAuthServiceMock(testUser({ role }))),
-        { provide: PdfService, useValue: {} },
+        { provide: PdfService, useValue: pdf },
       ],
     });
     useLanguage('en');
@@ -129,6 +171,87 @@ describe('EstimateForm', () => {
     await settle();
     expect(pick.value).toBe('mango');
     expect(page.querySelectorAll('tbody tr')).toHaveLength(1);
+  });
+
+  it('mixes Nezka boxes and produce units, with the produce price editable', async () => {
+    await open('/estimates/new');
+    const client = page.querySelector<HTMLSelectElement>('#estimate-client')!;
+    client.value = 'tree';
+    client.dispatchEvent(new Event('input'));
+    client.dispatchEvent(new Event('change'));
+    await addProduct('mango', '3');
+
+    page
+      .querySelector<HTMLInputElement>('input[name=pick-source][type=radio]:not(:checked)')!
+      .click();
+    await settle();
+    expect(page.querySelector('label[for=pick-input]')!.textContent).toContain('Produce item');
+    await addProduct('l24', '40');
+    await addProduct('romaine', '10');
+
+    // Headings for each group, and the unpriced item asks for a price.
+    expect(page.textContent).toContain('Nezka · by the box');
+    expect(page.textContent).toContain('Produce · by the unit');
+    expect(page.textContent).toContain('No list price');
+    const price = page.querySelector<HTMLInputElement>(
+      'input[aria-label="Price of Lettuce Romaine"]',
+    )!;
+    expect(price.value).toBe('');
+    price.value = '34';
+    price.dispatchEvent(new Event('input'));
+    const lettucePrice = page.querySelector<HTMLInputElement>(
+      'input[aria-label="Price of Lettuce Iceberg"]',
+    )!;
+    lettucePrice.value = '25';
+    lettucePrice.dispatchEvent(new Event('input'));
+    await settle();
+    expect(page.textContent).toContain('Changed · list $26.00');
+
+    submit(page);
+    await settle();
+    expect(page.querySelector('[role=alert]')?.textContent ?? '').toBe('');
+    const [, data] = estimates.save.mock.calls[0];
+    expect(data.lines.map((l) => [l.kind, l.ref, l.boxes, l.pricePerBox])).toEqual([
+      ['product', mango.ref, 3, 24],
+      ['produce', 'L24', 40, 25],
+      ['produce', '', 10, 34],
+    ]);
+    expect(data.lines[1]).toEqual(expect.objectContaining({ produceId: 'l24', listPrice: 26 }));
+  });
+
+  it('makes the PDF in the layout chosen and remembers it for the client', async () => {
+    localStorage.removeItem('nezka.pdfLayout.tree');
+    await open('/estimates/e1');
+    page.querySelector<HTMLInputElement>('input[name=pdf-layout]:not(:checked)')!.click();
+    await settle();
+    buttonByText(page, 'Download PDF').click();
+    await settle();
+    expect(pdf.proforma).toHaveBeenCalledWith(expect.objectContaining({ id: 'e1' }), 'simple');
+    expect(localStorage.getItem('nezka.pdfLayout.tree')).toBe('simple');
+    localStorage.removeItem('nezka.pdfLayout.tree');
+  });
+
+  it('converts an accepted estimate into an invoice, then links to it', async () => {
+    await open('/estimates/e1');
+    expect(buttonByText(page, 'Convert to invoice').disabled).toBe(true);
+    TestBed.resetTestingModule();
+
+    await open('/estimates/e1', 'user', [testEstimate({ status: 'accepted' })]);
+    await settle();
+    buttonByText(page, 'Convert to invoice').click();
+    await settle();
+    expect(invoices.createFromEstimate).toHaveBeenCalledWith(expect.objectContaining({ id: 'e1' }));
+    expect(TestBed.inject(Router).url).toBe('/invoices/121287');
+    TestBed.resetTestingModule();
+
+    await open(
+      '/estimates/e1',
+      'user',
+      [testEstimate({ status: 'accepted' })],
+      [testInvoice({ estimateId: 'e1' })],
+    );
+    await settle();
+    expect(page.textContent).toContain('Open invoice 121286');
   });
 
   it('asks for a client and at least one product', async () => {

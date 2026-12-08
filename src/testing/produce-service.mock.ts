@@ -6,6 +6,7 @@ import { type ProduceChange, ProduceService } from '../app/core/produce/produce.
 export function testProduce(overrides: Partial<Produce> = {}): Produce {
   return {
     id: 'leek',
+    code: '',
     name: 'Leek',
     unit: 'case',
     category: 'vegetables',
