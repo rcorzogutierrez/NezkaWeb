@@ -1,0 +1,42 @@
+import { testProduce } from '../../../testing/produce-service.mock';
+import { LINES_PER_MESSAGE, produceEmoji, whatsappLine, whatsappMessages } from './whatsapp';
+
+describe('WhatsApp price list text', () => {
+  it('picks a picture from the name, then from the group', () => {
+    expect(produceEmoji({ name: 'Avocado Hass #1', category: 'fruits' })).toBe('🥑');
+    expect(produceEmoji({ name: 'Apple Granny Smith', category: 'fruits' })).toBe('🍏');
+    expect(produceEmoji({ name: 'Grape Tomatoes', category: 'vegetables' })).toBe('🍅');
+    expect(produceEmoji({ name: 'Red Grape Seedless', category: 'fruits' })).toBe('🍇');
+    expect(produceEmoji({ name: 'Boniato Oriental Jumbo', category: 'roots' })).toBe('🍠');
+    expect(produceEmoji({ name: 'Yellow Onion Medium', category: 'roots' })).toBe('🧅');
+    expect(produceEmoji({ name: 'Pineapple', category: 'fruits' })).toBe('🍍');
+    expect(produceEmoji({ name: 'Watermelon #3', category: 'fruits' })).toBe('🍉');
+    expect(produceEmoji({ name: 'Mystery', category: 'herbs' })).toBe('🌿');
+  });
+
+  it('writes one line per item with the price in bold, or Call', () => {
+    expect(
+      whatsappLine(testProduce({ name: 'Avocado Hass #1', unit: '60 ct', price: 35.95 })),
+    ).toBe('🥑 Avocado Hass #1 60 ct *$35.95*');
+    expect(whatsappLine(testProduce({ name: 'Corn', unit: '', price: null }))).toBe(
+      '🌽 Corn *Call*',
+    );
+  });
+
+  it('sends a heading, then one message per group, splitting long groups', () => {
+    const fruits = Array.from({ length: LINES_PER_MESSAGE + 5 }, (_, i) =>
+      testProduce({ id: `f${i}`, name: `Apple ${i}`, category: 'fruits', price: 10 }),
+    );
+    const herbs = [
+      testProduce({ id: 'b', name: 'Basil', unit: '', category: 'herbs', price: 6.5 }),
+    ];
+    const messages = whatsappMessages([...fruits, ...herbs], '2026-12-09');
+    expect(messages).toHaveLength(4);
+    expect(messages[0]).toContain('ELPIDIO JR. PRODUCE CO.');
+    expect(messages[0]).toContain('December 9, 2026');
+    expect(messages[1].split('\n')[0]).toBe('🍎 *FRUITS* (1/2)');
+    expect(messages[1].split('\n')).toHaveLength(14);
+    expect(messages[2].split('\n')[0]).toBe('🍎 *FRUITS* (2/2)');
+    expect(messages[3]).toBe('🌿 *HERBS*\n🌿 Basil *$6.50*');
+  });
+});
