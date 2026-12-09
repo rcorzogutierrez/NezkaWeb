@@ -121,5 +121,17 @@ describe('PriceListPage', () => {
     expect(all).toContain('ELPIDIO JR. PRODUCE CO.');
     expect(all).toContain('\n\n🥦 *VEGETABLES*');
     expect(page.textContent).toContain('All copied');
+
+    const share = vi.fn(async () => undefined);
+    Object.defineProperty(navigator, 'share', { value: share, configurable: true });
+    page.querySelector<HTMLButtonElement>('[aria-label="Share message 2 of 2"]')!.click();
+    await settle();
+    expect(share).toHaveBeenCalledWith({ text: expect.stringContaining('🧅 Leek case *$33.00*') });
+    buttonByText(page, 'Share all').click();
+    await settle();
+    expect(share).toHaveBeenLastCalledWith({
+      text: expect.stringContaining('\n\n🥦 *VEGETABLES*'),
+    });
+    Reflect.deleteProperty(navigator, 'share');
   });
 });

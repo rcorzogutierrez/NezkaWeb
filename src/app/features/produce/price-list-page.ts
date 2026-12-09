@@ -198,6 +198,25 @@ export class PriceListPage {
     }
   }
 
+  /**
+   * Sends one message, or all of them, straight to the phone's share menu (WhatsApp included).
+   * Where the browser has no share menu (most computers), WhatsApp opens with the text typed in.
+   */
+  protected async shareText(index: number | 'all'): Promise<void> {
+    const text = index === 'all' ? this.messages().join('\n\n') : this.messages()[index];
+    const win = this.document.defaultView;
+    const nav = win?.navigator;
+    if (nav && typeof nav.share === 'function') {
+      try {
+        await nav.share({ text });
+      } catch {
+        // Closed without picking an app, or the app failed: nothing to undo.
+      }
+      return;
+    }
+    win?.open(whatsappLink(text), '_blank', 'noopener');
+  }
+
   /** Second tap, when the phone didn't let the share menu open after the PDF was made. */
   protected async shareNow(): Promise<void> {
     const file = this.readyFile;
