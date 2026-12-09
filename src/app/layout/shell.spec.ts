@@ -8,7 +8,16 @@ import {
   testUser,
 } from '../../testing/auth-service.mock';
 import { buttonByText } from '../../testing/dom';
+import {
+  createProductsServiceMock,
+  provideProductsServiceMock,
+  testProduct,
+} from '../../testing/products-service.mock';
 import { useLanguage } from '../../testing/setup';
+import {
+  createShowcaseServiceMock,
+  provideShowcaseServiceMock,
+} from '../../testing/showcase-service.mock';
 import type { UserProfile } from '../core/users/user-profile';
 import { Shell } from './shell';
 
@@ -26,6 +35,20 @@ describe('Shell', () => {
           { path: '', component: Shell, children: [{ path: '**', children: [] }] },
         ]),
         provideAuthServiceMock(auth),
+        provideProductsServiceMock(
+          createProductsServiceMock([
+            testProduct({ pricePerBox: 26 }),
+            testProduct({ id: 'n', ref: '20' }),
+          ]),
+        ),
+        provideShowcaseServiceMock(
+          createShowcaseServiceMock({
+            items: [
+              { ref: '12', description: 'Mango Pulp', size: '', pack: '', photoUrl: '', price: 24 },
+            ],
+            showPrices: true,
+          }),
+        ),
       ],
     });
     useLanguage('en');
@@ -54,6 +77,17 @@ describe('Shell', () => {
   it('adds Users for administrators only', async () => {
     await open(testUser({ role: 'admin' }));
     expect(navLabels()).toContain('Users');
+  });
+
+  it('counts the product changes not yet on the website next to Website', async () => {
+    await open(testUser({ role: 'admin' }));
+    await harness.fixture.whenStable();
+    const link = [...page.querySelectorAll('nav a')].find((a) =>
+      a.textContent?.includes('Website'),
+    );
+    expect(link?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+      'Website 2 2 changes not published',
+    );
   });
 
   it('shows who is signed in', async () => {

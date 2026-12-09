@@ -13,18 +13,18 @@
       <h2 id="website-now" class="text-xs font-bold tracking-wide text-ink-muted uppercase">
         {{ t().website.nowTitle }}
       </h2>
-      @if (current.isLoading()) {
-        <p class="mt-3 flex items-center gap-2.5 text-ink-muted" role="status">
-          <svg lucideLoaderCircle class="size-4 animate-spin" aria-hidden="true"></svg>
-          {{ t().website.loading }}
-        </p>
-      } @else if (current.value(); as now) {
+      @if (published(); as now) {
         <p class="mt-3 text-[0.9375rem] text-ink">{{ t().website.publishedOn(publishedOn()) }}</p>
         <p class="mt-1 text-sm text-ink-muted">
           {{ t().website.nowSummary(now.items.length, now.showPrices) }}
         </p>
-      } @else if (current.error()) {
+      } @else if (publishedFailed()) {
         <p class="mt-3 text-sm text-ink-muted">{{ t().website.nowUnknown }}</p>
+      } @else if (published() === undefined) {
+        <p class="mt-3 flex items-center gap-2.5 text-ink-muted" role="status">
+          <svg lucideLoaderCircle class="size-4 animate-spin" aria-hidden="true"></svg>
+          {{ t().website.loading }}
+        </p>
       } @else {
         <p class="mt-3 text-[0.9375rem] text-ink">{{ t().website.never }}</p>
       }
@@ -38,6 +38,104 @@
         <svg lucideExternalLink class="size-3.5" aria-hidden="true"></svg>
       </a>
     </section>
+
+    @if (pending(); as p) {
+      <section
+        class="rounded-2xl border bg-white p-5"
+        [class]="pendingCount() ? 'border-amber-300' : 'border-line'"
+        aria-labelledby="website-pending"
+      >
+        <h2 id="website-pending" class="text-xs font-bold tracking-wide text-ink-muted uppercase">
+          {{ t().website.pending.title }}
+        </h2>
+        <div aria-live="polite">
+          @if (pendingCount()) {
+            <div
+              class="mt-3 flex gap-2.5 rounded-lg bg-amber-50 px-3.5 py-3 text-sm text-amber-900"
+            >
+              <svg lucideTriangleAlert class="mt-px size-4 shrink-0" aria-hidden="true"></svg>
+              <p>
+                <strong class="font-semibold">{{
+                  t().website.pending.count(pendingCount())
+                }}</strong>
+                {{ t().website.pending.hint }}
+              </p>
+            </div>
+          } @else {
+            <p class="mt-3 flex items-center gap-2.5 text-[0.9375rem] text-ink">
+              <svg
+                lucideCircleCheck
+                class="size-4 shrink-0 text-success-700"
+                aria-hidden="true"
+              ></svg>
+              {{ t().website.pending.none }}
+            </p>
+          }
+        </div>
+        @if (pendingCount()) {
+          <ul class="mt-3 divide-y divide-line">
+            @if (p.prices) {
+              <li class="py-3 text-[0.9375rem] font-semibold text-ink">
+                {{
+                  p.prices === 'shown'
+                    ? t().website.pending.pricesShown
+                    : t().website.pending.pricesHidden
+                }}
+              </li>
+            }
+            @for (c of p.changes; track c.kind + c.ref) {
+              <li class="py-3">
+                <p class="text-[0.9375rem] text-ink">
+                  <span class="font-semibold tabular-nums">Ref. {{ c.ref }}</span>
+                  · {{ c.description }}
+                </p>
+                @switch (c.kind) {
+                  @case ('added') {
+                    <p class="mt-0.5 text-sm font-medium text-success-700">
+                      {{ t().website.pending.added }}
+                    </p>
+                  }
+                  @case ('removed') {
+                    @if (c.kind === 'removed') {
+                      <p class="mt-0.5 text-sm font-medium text-danger-700">
+                        {{ t().website.pending.removed[c.reason] }}
+                      </p>
+                    }
+                  }
+                  @case ('changed') {
+                    @if (c.kind === 'changed') {
+                      <ul class="mt-1 space-y-0.5 text-sm text-ink-muted">
+                        @for (f of c.fields; track f.field) {
+                          <li>
+                            <span class="font-medium text-ink">
+                              {{ t().website.pending.fields[f.field] }}:
+                            </span>
+                            @if (f.field === 'photo') {
+                              {{ photoText(f) }}
+                            } @else {
+                              <span class="line-through">{{ fieldText(f, 'before') }}</span>
+                              <svg
+                                lucideArrowRight
+                                class="mx-1 inline size-3.5 align-[-0.125em]"
+                                aria-hidden="true"
+                              ></svg>
+                              <span class="sr-only">{{ ' ' + t().website.pending.to + ' ' }}</span>
+                              <span class="font-semibold text-ink">{{
+                                fieldText(f, 'after')
+                              }}</span>
+                            }
+                          </li>
+                        }
+                      </ul>
+                    }
+                  }
+                }
+              </li>
+            }
+          </ul>
+        }
+      </section>
+    }
 
     <section class="rounded-2xl border border-line bg-white p-5" aria-labelledby="website-publish">
       <h2 id="website-publish" class="text-xs font-bold tracking-wide text-ink-muted uppercase">

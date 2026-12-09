@@ -121,6 +121,9 @@
                   aria-hidden="true"
                 ></svg>
                 {{ t().nav[item.label] }}
+                @if (item.path === '/website') {
+                  <app-website-pending-badge />
+                }
               </a>
             </li>
           }
