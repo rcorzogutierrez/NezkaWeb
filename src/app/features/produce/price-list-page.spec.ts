@@ -15,6 +15,7 @@ import { PriceListPage } from './price-list-page';
 describe('PriceListPage', () => {
   const pdf = {
     priceList: vi.fn(async () => new Blob(['%PDF'])),
+    priceListImage: vi.fn(async () => new Blob(['PNG'])),
     download: vi.fn(),
     open: vi.fn(),
   };
@@ -69,5 +70,31 @@ describe('PriceListPage', () => {
     await settle();
     expect(page.textContent).toContain('2 items on the list');
     expect(page.textContent).toContain('Call');
+  });
+
+  it('makes the WhatsApp picture and downloads it where files cannot be shared', async () => {
+    buttonByText(page, 'Share picture').click();
+    await settle();
+    await settle();
+    expect(pdf.priceListImage).toHaveBeenCalled();
+    expect(pdf.download).toHaveBeenCalledWith(
+      expect.any(File),
+      expect.stringMatching(/^Price_List_Elpidio_Jr_\d{4}-\d{2}-\d{2}\.png$/),
+    );
+  });
+
+  it('shows the WhatsApp text in short messages, each with its copy button', async () => {
+    const writeText = vi.fn(async () => undefined);
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    buttonByText(page, 'Text for WhatsApp').click();
+    await settle();
+    expect(page.textContent).toContain('Message 1 of 2');
+    expect(page.textContent).toContain('*VEGETABLES*');
+    const copy = page.querySelector<HTMLButtonElement>('[aria-label="Copy message 2 of 2"]')!;
+    copy.click();
+    await settle();
+    await settle();
+    expect(writeText).toHaveBeenCalledWith(expect.stringContaining('🧅 Leek case *$33.00*'));
+    expect(copy.textContent).toContain('Copied');
   });
 });

@@ -12,13 +12,17 @@ import {
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import {
+  LucideCheck,
+  LucideCopy,
   LucideExternalLink,
+  LucideImage,
   LucideFileDown,
   LucideLoaderCircle,
   LucideMail,
   LucideMessageCircle,
   LucidePencil,
   LucideShare2,
+  LucideType,
 } from '@lucide/angular';
 import { todayIso } from '../../core/estimates/estimate';
 import { I18nService } from '../../core/i18n/i18n.service';
@@ -31,21 +35,29 @@ import {
   priceListItems,
 } from '../../core/produce/produce';
 import { ProduceService } from '../../core/produce/produce.service';
+import { whatsappMessages } from '../../core/produce/whatsapp';
 import { formatMoney } from '../../core/products/product';
 import { FormAlert } from '../../shared/ui/form-alert';
 
-/** Download or share today's price list of fresh produce as a PDF. */
+/**
+ * Download or share today's price list of fresh produce: as a PDF, as one compact picture for
+ * WhatsApp, or as emoji text split in short WhatsApp messages.
+ */
 @Component({
   selector: 'app-price-list-page',
   imports: [
     RouterLink,
+    LucideCheck,
+    LucideCopy,
     LucideExternalLink,
+    LucideImage,
     LucideFileDown,
     LucideLoaderCircle,
     LucideMail,
     LucideMessageCircle,
     LucidePencil,
     LucideShare2,
+    LucideType,
     FormAlert,
   ],
   templateUrl: './price-list-page.html',
@@ -85,6 +97,8 @@ export class PriceListPage {
   protected readonly money = formatMoney;
 
   protected readonly busy = signal(false);
+  /** What is being made while `busy`, for the spinner on the right button. */
+  protected readonly making = signal<'pdf' | 'png'>('pdf');
   protected readonly failed = signal(false);
 
   /** Like the catalog: 'ready' when the phone wants a second tap, 'links' where files can't be shared. */
@@ -93,6 +107,7 @@ export class PriceListPage {
     computation: () => 'idle',
   });
   private readyFile: File | null = null;
+  private readyText = '';
   protected readonly fileName = signal('');
   private readonly shareNowButton = viewChild<ElementRef<HTMLButtonElement>>('shareNowBtn');
   private readonly shareLinks = viewChild<ElementRef<HTMLElement>>('shareLinks');
@@ -102,13 +117,29 @@ export class PriceListPage {
     emailLink(this.t().produce.list.shareSubject, this.t().produce.list.shareText),
   );
 
-  private async build(): Promise<File | null> {
+  /** The WhatsApp text: a heading, then one short message per group. */
+  protected readonly messages = computed(() => whatsappMessages(this.chosen(), todayIso()));
+  protected readonly showText = signal(false);
+  /** Which message was just copied, to say so on its button. */
+  protected readonly copied = linkedSignal<unknown[], number | null>({
+    source: () => [this.messages()],
+    computation: () => null,
+  });
+  protected readonly copyFailed = signal(false);
+  private readonly textHeading = viewChild<ElementRef<HTMLElement>>('textHeading');
+
+  private async build(kind: 'pdf' | 'png' = 'pdf'): Promise<File | null> {
     const items = this.chosen();
     if (!items.length || this.busy()) return null;
     const date = todayIso();
+    this.making.set(kind);
     this.busy.set(true);
     this.failed.set(false);
     try {
+      if (kind === 'png') {
+        const blob = await this.pdf.priceListImage(items, date);
+        return new File([blob], priceListFileName(date, 'png'), { type: 'image/png' });
+      }
       const blob = await this.pdf.priceList(items, date);
       return new File([blob], priceListFileName(date), { type: 'application/pdf' });
     } catch {
@@ -138,22 +169,41 @@ export class PriceListPage {
     if (file) await this.offer(file);
   }
 
+  /** Makes the compact picture and opens the share menu, where WhatsApp shows it as a photo. */
+  protected async shareImage(): Promise<void> {
+    const file = await this.build('png');
+    if (file) await this.offer(file, this.t().produce.list.imageShareText);
+  }
+
+  protected toggleText(): void {
+    this.showText.update((v) => !v);
+    if (this.showText()) this.focusLater(this.textHeading);
+  }
+
+  protected async copy(index: number): Promise<void> {
+    this.copyFailed.set(false);
+    try {
+      await this.document.defaultView?.navigator.clipboard.writeText(this.messages()[index]);
+      this.copied.set(index);
+    } catch {
+      this.copied.set(null);
+      this.copyFailed.set(true);
+    }
+  }
+
   /** Second tap, when the phone didn't let the share menu open after the PDF was made. */
   protected async shareNow(): Promise<void> {
     const file = this.readyFile;
-    if (file) await this.offer(file);
+    if (file) await this.offer(file, this.readyText);
   }
 
-  private async offer(file: File): Promise<void> {
+  private async offer(file: File, text = this.t().produce.list.shareText): Promise<void> {
     this.readyFile = null;
     this.fileName.set(file.name);
-    const outcome = await shareFile(
-      this.document.defaultView?.navigator,
-      file,
-      this.t().produce.list.shareText,
-    );
+    const outcome = await shareFile(this.document.defaultView?.navigator, file, text);
     if (outcome === 'needsTap') {
       this.readyFile = file;
+      this.readyText = text;
       this.shareState.set('ready');
       this.focusLater(this.shareNowButton);
     } else if (outcome === 'unsupported' || outcome === 'failed') {
