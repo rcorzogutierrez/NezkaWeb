@@ -302,6 +302,36 @@ describe('products', () => {
     );
   });
 
+  it('accepts a weight per case in lb, oz, kg or g, and nothing else', async () => {
+    await assertSucceeds(
+      setDoc(
+        doc(as('beto'), 'products/w1'),
+        product('beto', { boxWeight: 12.5, boxWeightUnit: 'lb' }),
+      ),
+    );
+    await assertSucceeds(
+      setDoc(doc(as('beto'), 'products/w2'), product('beto', { boxWeight: 0, boxWeightUnit: 'g' })),
+    );
+    await assertFails(
+      setDoc(
+        doc(as('beto'), 'products/x'),
+        product('beto', { boxWeight: -1, boxWeightUnit: 'lb' }),
+      ),
+    );
+    await assertFails(
+      setDoc(
+        doc(as('beto'), 'products/x'),
+        product('beto', { boxWeight: '12', boxWeightUnit: 'lb' }),
+      ),
+    );
+    await assertFails(
+      setDoc(
+        doc(as('beto'), 'products/x'),
+        product('beto', { boxWeight: 12, boxWeightUnit: 'ton' }),
+      ),
+    );
+  });
+
   it('people without access see nothing', async () => {
     await assertFails(getDoc(doc(as('carla'), 'products/p1')));
     await assertFails(getDoc(doc(anonymous(), 'products/p1')));

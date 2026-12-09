@@ -21,7 +21,16 @@ import {
 } from '@lucide/angular';
 import { type ErrorKey, errorKey } from '../../core/auth/auth-errors';
 import { AuthService } from '../../core/auth/auth.service';
-import { displayDate, isIsoDate, isProduceLine, lineTotal } from '../../core/estimates/estimate';
+import {
+  displayDate,
+  isIsoDate,
+  isProduceLine,
+  lineTotal,
+  linkLines,
+} from '../../core/estimates/estimate';
+import { withCatalogWeights } from '../../core/estimates/weight';
+import { ProductsService } from '../../core/products/products.service';
+import { WeightSummary } from '../../shared/ui/weight-summary';
 import { I18nService } from '../../core/i18n/i18n.service';
 import {
   INVOICE_MAX_LENGTH,
@@ -68,6 +77,7 @@ function toModel(i: Invoice | null | undefined): Model {
     LucideTrash2,
     FormAlert,
     TextField,
+    WeightSummary,
   ],
   templateUrl: './invoice-form.html',
 })
@@ -104,6 +114,14 @@ export class InvoiceForm {
       JSON.stringify(normalizeInvoice(this.model())) !==
       JSON.stringify(normalizeInvoice(this.saved())),
   );
+
+  /** Box weights come from the catalog for lines saved before the product had one. */
+  private readonly liveProducts = inject(ProductsService).watchAll();
+  protected readonly weightLines = computed(() => {
+    const products = this.liveProducts.products() ?? [];
+    const lines = linkLines(this.invoice()?.lines ?? [], products);
+    return withCatalogWeights(lines, new Map(products.map((p) => [p.id, p])));
+  });
 
   protected readonly money = formatMoney;
   protected readonly lineTotal = lineTotal;

@@ -34,8 +34,12 @@ import {
   type Product,
   type ProductData,
   type ProductTextField,
+  WEIGHT_UNITS,
+  type WeightUnit,
   normalizeUpc,
   formatMoney,
+  parseWeight,
+  weightText,
   parsePrice,
   priceText,
   replaceProduct,
@@ -43,6 +47,7 @@ import {
   unitPriceFromBox,
 } from '../../core/products/product';
 import { type PhotoChange, ProductsService } from '../../core/products/products.service';
+import { contentGrams, convertWeight, formatWeight } from '../../core/estimates/weight';
 import { FormAlert } from '../../shared/ui/form-alert';
 import { NoticeService } from '../../shared/ui/notice.service';
 import { TextField } from '../../shared/ui/text-field';
@@ -53,6 +58,9 @@ type ProductModel = Record<ProductTextField, string> & {
   unitPrice: string;
   /** True once the price per unit was typed by hand; else it follows price per box ÷ pack. */
   unitManual: boolean;
+  /** Box weight as typed, and the unit it was typed in. */
+  weight: string;
+  weightUnit: WeightUnit;
   active: boolean;
 };
 
@@ -66,14 +74,29 @@ function toModel(p?: Product | null): ProductModel {
     price: priceText(p?.pricePerBox ?? 0),
     unitPrice: priceText(p?.pricePerUnit ?? 0),
     unitManual: !!p?.pricePerUnit,
+    weight: weightText(p?.boxWeight ?? 0),
+    weightUnit: p?.boxWeightUnit ?? 'lb',
     active: p?.active ?? true,
   };
 }
 
 /** An automatic price per unit is stored as 0, so it keeps following the price and the pack. */
-function toData({ price, unitPrice, unitManual, ...rest }: ProductModel): ProductData {
+function toData({
+  price,
+  unitPrice,
+  unitManual,
+  weight,
+  weightUnit,
+  ...rest
+}: ProductModel): ProductData {
   const pricePerUnit = unitManual ? (parsePrice(unitPrice) ?? 0) : 0;
-  return { ...rest, pricePerBox: parsePrice(price) ?? 0, pricePerUnit };
+  return {
+    ...rest,
+    pricePerBox: parsePrice(price) ?? 0,
+    pricePerUnit,
+    boxWeight: parseWeight(weight) ?? 0,
+    boxWeightUnit: weightUnit,
+  };
 }
 
 interface DuplicateWarning {
@@ -221,6 +244,26 @@ export class ProductForm {
     this.model.update((m) => ({ ...m, unitManual: false }));
   }
 
+  // Box weight: typed in one unit, shown in the others with exact factors.
+  protected readonly weightUnits = WEIGHT_UNITS;
+  protected readonly weightConversions = computed(() => {
+    const { weight, weightUnit } = this.model();
+    const value = parseWeight(weight);
+    if (!value) return null;
+    const all = convertWeight(value, weightUnit);
+    return WEIGHT_UNITS.filter((u) => u !== weightUnit)
+      .map((u) => `${formatWeight(all[u])} ${u}`)
+      .join(' · ');
+  });
+  /** What the contents weigh by size × pack, to compare with the box weight. */
+  protected readonly contentWeight = computed(() => {
+    const { size, pack } = this.model();
+    const grams = contentGrams({ kind: 'product', size, pack });
+    if (grams === null) return null;
+    const all = convertWeight(grams, 'g');
+    return `${formatWeight(all.lb)} lb · ${formatWeight(all.kg)} kg`;
+  });
+
   protected readonly error = signal<ErrorKey | null>(null);
   private readonly checked = signal<DuplicateWarning | null>(null);
   /** Products that already use this ref or UPC, once the person has been warned. */
@@ -242,6 +285,9 @@ export class ProductForm {
       );
       validate(path.unitPrice, ({ value }) =>
         parsePrice(value()) === null ? { kind: 'price' } : null,
+      );
+      validate(path.weight, ({ value }) =>
+        parseWeight(value()) === null ? { kind: 'weight' } : null,
       );
     },
     {

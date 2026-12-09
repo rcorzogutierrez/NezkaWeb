@@ -88,6 +88,8 @@ export class TextField {
         return v.mismatch;
       case 'price':
         return this.t().products.form.priceInvalid;
+      case 'weight':
+        return this.t().weight.invalid;
       case 'estimateNumber':
         return this.t().estimates.form.numberInvalid;
       case 'maxLength':

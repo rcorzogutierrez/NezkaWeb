@@ -67,6 +67,8 @@ import {
   unitPrice,
 } from '../../core/products/product';
 import { ProductsService } from '../../core/products/products.service';
+import { withCatalogWeights } from '../../core/estimates/weight';
+import { WeightSummary } from '../../shared/ui/weight-summary';
 import { FormAlert } from '../../shared/ui/form-alert';
 import { NoticeService } from '../../shared/ui/notice.service';
 import { TextField } from '../../shared/ui/text-field';
@@ -135,6 +137,7 @@ const MAX_OPTIONS = 40;
 @Component({
   selector: 'app-estimate-form',
   imports: [
+    WeightSummary,
     FormField,
     FormRoot,
     NgOptimizedImage,
@@ -275,6 +278,17 @@ export class EstimateForm {
         const v = parsed(d);
         return { kind: d.line.kind, boxes: v.boxes ?? 0, pricePerBox: v.price ?? 0 };
       }),
+    ),
+  );
+  /** Lines as typed, with the box weight the catalog has now when the line has none. */
+  protected readonly weightLines = computed(() =>
+    withCatalogWeights(
+      this.lines().map((d) => ({
+        ...d.line,
+        productId: this.productIdOf(d.line),
+        boxes: parsed(d).boxes ?? 0,
+      })),
+      this.productsById(),
     ),
   );
   protected readonly money = formatMoney;

@@ -14,6 +14,20 @@ export const en: Messages = {
     es: 'Español',
     en: 'English',
   },
+  weight: {
+    title: 'Total weight',
+    hint: "Uses the product's weight per case; without one, size × pack × cases (contents only, no carton).",
+    missing: (n) =>
+      n === 1
+        ? '1 product has no weight and is not counted. Add its weight per case in Products.'
+        : `${n} products have no weight and are not counted. Add their weight per case in Products.`,
+    boxWeight: 'Weight per case',
+    boxWeightHint: 'Optional. Pick the unit and we work out the others.',
+    unit: 'Unit',
+    contentHint: (w) => `Contents by size × pack: ${w}`,
+    invalid: 'Type a number, for example 12.5',
+  },
+
   auth: {
     statement: 'Clients, products and estimates in one place.',
     pitch:

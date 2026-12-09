@@ -14,6 +14,12 @@ import {
   provideInvoicesServiceMock,
   testInvoice,
 } from '../../../testing/invoices-service.mock';
+import {
+  type ProductsServiceMock,
+  createProductsServiceMock,
+  provideProductsServiceMock,
+  testProduct,
+} from '../../../testing/products-service.mock';
 import { useLanguage } from '../../../testing/setup';
 import { PdfService } from '../../core/pdf/pdf.service';
 import { InvoiceForm } from './invoice-form';
@@ -21,6 +27,7 @@ import { InvoicesPage } from './invoices-page';
 
 describe('Invoices', () => {
   let invoices: InvoicesServiceMock;
+  let products: ProductsServiceMock;
   let harness: RouterTestingHarness;
   let page: HTMLElement;
   const pdf = {
@@ -29,8 +36,13 @@ describe('Invoices', () => {
     open: vi.fn(),
   };
 
-  async function open(url: string, list = [testInvoice({ estimateId: 'e1' })]) {
+  async function open(
+    url: string,
+    list = [testInvoice({ estimateId: 'e1' })],
+    catalog = [testProduct()],
+  ) {
     invoices = createInvoicesServiceMock(list);
+    products = createProductsServiceMock(catalog);
     TestBed.configureTestingModule({
       providers: [
         provideRouter(
@@ -42,6 +54,7 @@ describe('Invoices', () => {
           withComponentInputBinding(),
         ),
         provideInvoicesServiceMock(invoices),
+        provideProductsServiceMock(products),
         provideAuthServiceMock(createAuthServiceMock(testUser())),
         { provide: PdfService, useValue: pdf },
       ],
@@ -59,6 +72,21 @@ describe('Invoices', () => {
       await harness.fixture.whenStable();
     }
   }
+
+  it('shows the total weight in kilos and pounds', async () => {
+    // Mango Pulp: 14 OZ × 24 × 10 cases = 210 lb.
+    await open('/invoices/121286');
+    expect(page.textContent).toContain('95.3 kg');
+    expect(page.textContent).toContain('210.0 lb');
+  });
+
+  it('uses the weight per case typed on the product, even for older invoices', async () => {
+    await open('/invoices/121286', undefined, [
+      testProduct({ boxWeight: 25, boxWeightUnit: 'lb' }),
+    ]);
+    expect(page.textContent).toContain('250.0 lb');
+    expect(products.watchAll).toHaveBeenCalled();
+  });
 
   it('lists invoices with their client and total', async () => {
     await open('/invoices');
