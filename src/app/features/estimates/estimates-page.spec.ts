@@ -89,7 +89,7 @@ describe('EstimatesPage', () => {
     expect(pdf.proformas).toHaveBeenCalledWith([expect.objectContaining({ id: 'e2' })]);
     expect(pdf.download).toHaveBeenCalledWith(
       expect.any(Blob),
-      'Proforma_PF-2026-1029_Café Habana.pdf',
+      'Invoice_PF-2026-1029_Café Habana.pdf',
     );
 
     buttonByText(page, 'Clear marks').click();

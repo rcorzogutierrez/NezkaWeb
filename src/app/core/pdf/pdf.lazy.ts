@@ -25,7 +25,7 @@ export function proformasPdf(
   const doc = newDocument(
     inputs.length === 1 && first
       ? `${inputs[0].invoice ? 'Invoice ' : ''}${first.number} – ${first.clientName}`
-      : 'Proformas',
+      : 'Invoices',
   );
   inputs.forEach((input, i) => {
     if (i) doc.addPage();
