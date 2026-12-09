@@ -25,8 +25,10 @@ import type { ProformaInput } from './proforma';
  * The black and white proforma: no photos, no color fills, grey logo. Laid out like the
  * company's paper invoice (Bill To, Item, Qty, Description, Rate, Amount) to save ink.
  */
-const TEXT = 7.6;
-const HEAD_H = 18;
+const TEXT = 9.5;
+const LABEL = 9;
+const PACA = 8;
+const HEAD_H = 20;
 const BOTTOM = FOOTER_Y - 10;
 
 type Key = 'item' | 'qty' | 'unit' | 'desc' | 'rate' | 'amount';
@@ -74,7 +76,7 @@ export function drawSimpleProforma(doc: jsPDF, input: ProformaInput, brand: Bran
   const ordered = [...estimate.lines.filter((l) => !isProduceLine(l)), ...fresh];
   const rows: Row[] = ordered.map((line) => {
     const desc = p.lines(describe(line), inner(COLUMNS[3]).w, TEXT);
-    return { line, desc, height: Math.max(17, Painter.height(desc.length, TEXT) + 8) };
+    return { line, desc, height: Math.max(20, Painter.height(desc.length, TEXT) + 9) };
   });
 
   let page = 1;
@@ -98,14 +100,14 @@ export function drawSimpleProforma(doc: jsPDF, input: ProformaInput, brand: Bran
     y += row.height;
   }
 
-  // Leave the table open down to the totals, like the printed form, when there is room.
-  const paca = fresh.length ? p.lines(PACA_TEXT, CONTENT_W - 20, 6.8) : [];
+  // Leave the table open down to the totals at the foot of the page, like the printed form.
+  const paca = fresh.length ? p.lines(PACA_TEXT, CONTENT_W - 20, PACA) : [];
   const notes = estimate.notes.trim() ? p.lines(estimate.notes.trim(), CONTENT_W - 20, TEXT) : [];
   const endH =
-    24 +
-    (notes.length ? 18 + Painter.height(notes.length, TEXT) : 0) +
-    (paca.length ? 18 + Painter.height(paca.length, 6.8) + 10 : 0) +
-    46;
+    28 +
+    (notes.length ? 20 + Painter.height(notes.length, TEXT) : 0) +
+    (paca.length ? 12 + Painter.height(paca.length, PACA) + 12 : 0) +
+    44;
   if (y + endH > BOTTOM) {
     columnLines(p, tableTop, y);
     p.box(MARGIN, tableTop, CONTENT_W, y - tableTop);
@@ -114,7 +116,7 @@ export function drawSimpleProforma(doc: jsPDF, input: ProformaInput, brand: Bran
     tableTop = 30;
     y = header(p, tableTop);
   }
-  const fill = Math.max(y, Math.min(BOTTOM - endH, y + 160));
+  const fill = Math.max(y, BOTTOM - endH);
   columnLines(p, tableTop, fill);
   y = fill;
 
@@ -126,36 +128,36 @@ export function drawSimpleProforma(doc: jsPDF, input: ProformaInput, brand: Bran
     parts.push(`${sums.produce.quantity.toLocaleString('en-US')} units produce`);
   }
   p.hline(MARGIN, PAGE_W - MARGIN, y, BLACK);
-  p.text(parts.join(' · '), MARGIN + 6, y, 300, 24, TEXT);
+  p.text(parts.join(' · '), MARGIN + 6, y, 300, 28, TEXT);
   const rate = COLUMNS[4];
-  p.vline(rate.x, y, y + 24);
-  p.text('Total', rate.x + 5, y, rate.w - 10, 24, 10, { bold: true });
-  p.text(money(estimate.total), rate.x + 5, y, PAGE_W - MARGIN - rate.x - 10, 24, 10, {
+  p.vline(rate.x, y, y + 28);
+  p.text('Total', rate.x + 5, y, rate.w - 10, 28, 13, { bold: true });
+  p.text(money(estimate.total), rate.x + 5, y, PAGE_W - MARGIN - rate.x - 10, 28, 13, {
     bold: true,
     align: 'right',
   });
-  y += 24;
+  y += 28;
   p.box(MARGIN, tableTop, CONTENT_W, y - tableTop);
 
   if (notes.length) {
-    p.text('Notes', MARGIN, y + 8, 100, 10, TEXT, { bold: true });
-    p.paragraph(notes, MARGIN, y + 20, TEXT);
-    y += 18 + Painter.height(notes.length, TEXT);
+    p.text('Notes', MARGIN, y + 8, 100, 12, TEXT, { bold: true });
+    p.paragraph(notes, MARGIN, y + 22, TEXT);
+    y += 20 + Painter.height(notes.length, TEXT);
   }
   if (paca.length) {
-    const h = Painter.height(paca.length, 6.8) + 10;
+    const h = Painter.height(paca.length, PACA) + 12;
     const top = y + 12;
     doc.setDrawColor(BLACK);
     doc.setLineWidth(0.6);
     doc.roundedRect(MARGIN, top, CONTENT_W, h, 5, 5, 'S');
-    p.paragraph(paca, MARGIN + 10, top + 5, 6.8);
+    p.paragraph(paca, MARGIN + 10, top + 6, PACA);
     y = top + h;
   }
-  const signY = y + 38;
-  p.hline(MARGIN, MARGIN + 150, signY, BLACK);
-  p.text('Received by', MARGIN, signY + 2, 150, 11, TEXT);
-  p.hline(MARGIN + 200, MARGIN + 290, signY, BLACK);
-  p.text('Date', MARGIN + 200, signY + 2, 90, 11, TEXT);
+  const signY = y + 30;
+  p.hline(MARGIN, MARGIN + 180, signY, BLACK);
+  p.text('Received by', MARGIN, signY + 2, 180, 12, TEXT);
+  p.hline(MARGIN + 230, MARGIN + 340, signY, BLACK);
+  p.text('Date', MARGIN + 230, signY + 2, 110, 12, TEXT);
   return page;
 }
 
@@ -170,8 +172,8 @@ function plain(value: number): string {
 function footer(p: Painter, page: number, label: string): void {
   p.hline(MARGIN, PAGE_W - MARGIN, FOOTER_Y, BLACK, 0.4);
   const y = FOOTER_Y + 4;
-  p.text(`${COMPANY_NAME.toUpperCase()}  |  ${label}`, MARGIN, y, CONTENT_W - 60, 14, 6.5);
-  p.text(`Page ${page}`, MARGIN, y, CONTENT_W, 14, 6.5, { align: 'right' });
+  p.text(`${COMPANY_NAME.toUpperCase()}  |  ${label}`, MARGIN, y, CONTENT_W - 60, 14, 7.5);
+  p.text(`Page ${page}`, MARGIN, y, CONTENT_W, 14, 7.5, { align: 'right' });
 }
 
 /** Grey logo and address on the left; INVOICE with its date and number on the right. */
@@ -179,25 +181,25 @@ function heading(p: Painter, input: ProformaInput, brand: BrandImages): number {
   const { estimate } = input;
   p.image(brand.logoGray ?? null, MARGIN, 30, 120, 50.6);
   const x = MARGIN + 132;
-  p.text(COMPANY_NAME.toUpperCase(), x, 32, 220, 12, 9, { bold: true });
-  COMPANY_LINES.forEach((line, i) => p.text(line, x, 45 + i * 10.5, 220, 11, 7.5));
+  p.text(COMPANY_NAME.toUpperCase(), x, 30, 240, 14, 11, { bold: true });
+  COMPANY_LINES.forEach((line, i) => p.text(line, x, 45 + i * 12, 240, 12, LABEL));
 
   const right = PAGE_W - MARGIN;
-  p.text('INVOICE', right - 200, 28, 200, 18, 15, { bold: true, align: 'right' });
-  const w = 82;
+  p.text('INVOICE', right - 200, 26, 200, 22, 18, { bold: true, align: 'right' });
+  const w = 90;
   const bx = right - 2 * w;
-  const top = 52;
-  p.box(bx, top, 2 * w, 32);
-  p.hline(bx, right, top + 14, BLACK);
-  p.vline(bx + w, top, top + 32);
-  p.text('Date', bx, top, w, 14, 7.5, { bold: true, align: 'center' });
-  p.text('Invoice #', bx + w, top, w, 14, 7.5, {
+  const top = 54;
+  p.box(bx, top, 2 * w, 38);
+  p.hline(bx, right, top + 16, BLACK);
+  p.vline(bx + w, top, top + 38);
+  p.text('Date', bx, top, w, 16, LABEL, { bold: true, align: 'center' });
+  p.text('Invoice #', bx + w, top, w, 16, LABEL, {
     bold: true,
     align: 'center',
   });
-  p.text(displayDate(estimate.date, 'en'), bx, top + 14, w, 18, 8, { align: 'center' });
-  p.text(estimate.number, bx + w, top + 14, w, 18, 8, { align: 'center' });
-  return 92;
+  p.text(displayDate(estimate.date, 'en'), bx, top + 16, w, 22, TEXT, { align: 'center' });
+  p.text(estimate.number, bx + w, top + 16, w, 22, TEXT, { align: 'center' });
+  return 96;
 }
 
 /** P.O., Terms, Due Date and Estimate, on the right under the addresses, like the paper one. */
@@ -209,17 +211,17 @@ function invoiceTable(p: Painter, input: ProformaInput, y: number): number {
     ['Due Date', displayDate(invoice.dueDate, 'en')],
     ['Estimate', invoice.estimateNumber],
   ];
-  const w = 78;
+  const w = 90;
   const x0 = PAGE_W - MARGIN - cells.length * w;
-  p.box(x0, y, cells.length * w, 32);
-  p.hline(x0, PAGE_W - MARGIN, y + 14, BLACK);
+  p.box(x0, y, cells.length * w, 38);
+  p.hline(x0, PAGE_W - MARGIN, y + 16, BLACK);
   cells.forEach(([label, value], i) => {
     const x = x0 + i * w;
-    if (i) p.vline(x, y, y + 32);
-    p.text(label, x, y, w, 14, 7.5, { bold: true, align: 'center' });
-    p.text(value, x + 3, y + 14, w - 6, 18, 8, { align: 'center' });
+    if (i) p.vline(x, y, y + 38);
+    p.text(label, x, y, w, 16, LABEL, { bold: true, align: 'center' });
+    p.text(value, x + 3, y + 16, w - 6, 22, TEXT, { align: 'center' });
   });
-  return y + 32;
+  return y + 38;
 }
 
 /** Bill To and Reference (or Ship To, on an invoice) boxes. */
@@ -239,25 +241,25 @@ function addresses(p: Painter, input: ProformaInput, y: number): number {
     ? input.invoice.shipTo.trim() || 'Same as Bill To'
     : estimate.reference.trim() || '—';
   const ref = p.lines(second, w - 12, TEXT);
-  const bodyH = Math.max(40, lines.length * 10.5 + 10, Painter.height(ref.length, TEXT) + 10);
+  const bodyH = Math.max(52, lines.length * 12.5 + 12, Painter.height(ref.length, TEXT) + 12);
   const boxes: [number, string][] = [
     [MARGIN, 'Bill To'],
     [MARGIN + w + gap, input.invoice ? 'Ship To' : 'Reference'],
   ];
   for (const [x, title] of boxes) {
-    p.box(x, y, w, 14 + bodyH);
-    p.hline(x, x + w, y + 14, BLACK);
-    p.text(title, x + 6, y, w - 12, 14, 7.5, { bold: true });
+    p.box(x, y, w, 16 + bodyH);
+    p.hline(x, x + w, y + 16, BLACK);
+    p.text(title, x + 6, y, w - 12, 16, LABEL, { bold: true });
   }
-  lines.forEach((line, i) => p.text(line, MARGIN + 6, y + 19 + i * 10.5, w - 12, 10.5, TEXT));
-  p.paragraph(ref, MARGIN + w + gap + 6, y + 20, TEXT);
-  return y + 14 + bodyH;
+  lines.forEach((line, i) => p.text(line, MARGIN + 6, y + 21 + i * 12.5, w - 12, 12.5, TEXT));
+  p.paragraph(ref, MARGIN + w + gap + 6, y + 23, TEXT);
+  return y + 16 + bodyH;
 }
 
 function header(p: Painter, y: number): number {
   for (const c of COLUMNS) {
     const { x, w } = inner(c);
-    p.text(c.title, x, y, w, HEAD_H, 7.5, { bold: true, align: c.align });
+    p.text(c.title, x, y, w, HEAD_H, LABEL, { bold: true, align: c.align });
   }
   p.hline(MARGIN, PAGE_W - MARGIN, y + HEAD_H, BLACK);
   return y + HEAD_H;
@@ -272,13 +274,13 @@ function drawRow(p: Painter, row: Row, y: number): void {
   const at = (key: Key, value: string) => {
     const c = COLUMNS.find((col) => col.key === key)!;
     const { x, w } = inner(c);
-    p.text(value, x, y + 2, w, 13, TEXT, { align: c.align });
+    p.text(value, x, y + 2, w, 15, TEXT, { align: c.align });
   };
   at('item', line.ref);
   at('qty', line.boxes.toLocaleString('en-US'));
   at('unit', isProduceLine(line) ? line.size : 'box');
   const desc = inner(COLUMNS[3]);
-  p.paragraph(row.desc, desc.x, y + 4.5, TEXT);
+  p.paragraph(row.desc, desc.x, y + 5, TEXT);
   at('rate', plain(line.pricePerBox));
   at('amount', plain(lineTotal(line)));
 }
