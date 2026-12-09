@@ -1,7 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
-import { vi } from 'vitest';
 import { buttonByText } from '../../../testing/dom';
 import {
   createProductsServiceMock,
@@ -9,19 +8,24 @@ import {
   testProduct,
 } from '../../../testing/products-service.mock';
 import { useLanguage } from '../../../testing/setup';
-import type { Showcase, ShowcaseItem } from '../../core/website/showcase';
-import { ShowcaseService } from '../../core/website/showcase.service';
+import {
+  type ShowcaseServiceMock,
+  createShowcaseServiceMock,
+  provideShowcaseServiceMock,
+} from '../../../testing/showcase-service.mock';
+import type { Product } from '../../core/products/product';
+import { type Showcase, planShowcase } from '../../core/website/showcase';
 import { WebsitePage } from './website-page';
 
 describe('WebsitePage', () => {
   let harness: RouterTestingHarness;
   let page: HTMLElement;
-  let showcase: {
-    get: ReturnType<typeof vi.fn<() => Promise<Showcase | null>>>;
-    publish: ReturnType<
-      typeof vi.fn<(items: readonly ShowcaseItem[], prices: boolean) => Promise<void>>
-    >;
-  };
+  let showcase: ShowcaseServiceMock;
+  const catalog = [
+    testProduct({ pricePerBox: 24, notes: 'internal' }),
+    testProduct({ id: 'guava', ref: '13', description: 'Guava Paste' }),
+    testProduct({ id: 'old', ref: '14', description: 'Old Jam', active: false }),
+  ];
 
   async function settle() {
     harness.detectChanges();
@@ -29,22 +33,13 @@ describe('WebsitePage', () => {
     harness.detectChanges();
   }
 
-  async function open(published: Showcase | null) {
-    showcase = {
-      get: vi.fn(async () => published),
-      publish: vi.fn(async () => undefined),
-    };
+  async function open(published: Showcase | null, products: readonly Product[] = catalog) {
+    showcase = createShowcaseServiceMock(published);
     TestBed.configureTestingModule({
       providers: [
         provideRouter([{ path: 'website', component: WebsitePage }]),
-        provideProductsServiceMock(
-          createProductsServiceMock([
-            testProduct({ pricePerBox: 24, notes: 'internal' }),
-            testProduct({ id: 'guava', ref: '13', description: 'Guava Paste' }),
-            testProduct({ id: 'old', ref: '14', description: 'Old Jam', active: false }),
-          ]),
-        ),
-        { provide: ShowcaseService, useValue: showcase },
+        provideProductsServiceMock(createProductsServiceMock(products)),
+        provideShowcaseServiceMock(showcase),
       ],
     });
     useLanguage('en');
@@ -82,5 +77,29 @@ describe('WebsitePage', () => {
     const [items, prices] = showcase.publish.mock.calls[0];
     expect(prices).toBe(false);
     expect(items.some((i) => 'price' in i)).toBe(false);
+  });
+
+  it('says the website is up to date when nothing changed since publishing', async () => {
+    await open({ items: planShowcase(catalog, true).items, showPrices: true });
+    expect(page.textContent).toContain('The website is up to date');
+  });
+
+  it('lists what changed since the last publication and clears it after publishing', async () => {
+    await open({ items: planShowcase(catalog, true).items, showPrices: true }, [
+      { ...catalog[0], pricePerBox: 26, size: '14 oz' },
+      { ...catalog[1], active: false },
+      catalog[2],
+    ]);
+    const text = page.textContent?.replace(/\s+/g, ' ');
+    expect(text).toContain('2 changes are not on the website yet.');
+    expect(text).toContain('Price per box: $24.00 changes to $26.00');
+    expect(text).toContain('Size / weight: empty changes to 14 oz');
+    expect(text).toContain('Ref. 13 · Guava Paste');
+    expect(text).toContain('Leaves the website: it is inactive');
+    expect(text).not.toContain('internal');
+
+    buttonByText(page, 'Publish to the website').click();
+    await settle();
+    expect(page.textContent).toContain('The website is up to date');
   });
 });

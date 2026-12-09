@@ -25,6 +25,7 @@ import { I18nService } from '../core/i18n/i18n.service';
 import { LanguageSwitch } from '../shared/ui/language-switch';
 import { IdleLogout } from './idle-logout';
 import { ADMIN_NAV_ITEMS, NAV_GROUPS } from './nav-items';
+import { WebsitePendingBadge } from './website-pending-badge';
 
 /** Signed-in frame: brand rule, sidebar navigation and the current page. */
 @Component({
@@ -41,6 +42,7 @@ import { ADMIN_NAV_ITEMS, NAV_GROUPS } from './nav-items';
     LucideX,
     LanguageSwitch,
     IdleLogout,
+    WebsitePendingBadge,
   ],
   templateUrl: './shell.html',
   host: { '(document:keydown.escape)': 'closeMenu()' },

@@ -917,6 +917,36 @@ export const es = {
     done: 'Publicado. La página ya muestra los cambios a quien la abra; Google los ve tras la actualización diaria.',
     failed: 'No se pudo publicar. Revisa tu conexión e inténtalo de nuevo.',
     loadFailed: 'No se pudieron cargar los productos. Revisa tu conexión y recarga la página.',
+    pending: {
+      title: 'Cambios sin publicar',
+      count: (n: number) =>
+        n === 1
+          ? 'Hay 1 cambio que aún no está en la página.'
+          : `Hay ${n} cambios que aún no están en la página.`,
+      hint: 'Pulsa “Publicar en la web” para subirlos.',
+      none: 'La página está al día: no hay cambios sin publicar.',
+      nav: (n: number) => (n === 1 ? '1 cambio sin publicar' : `${n} cambios sin publicar`),
+      added: 'Nuevo en la página',
+      removed: {
+        inactive: 'Sale de la página: está desactivado',
+        incomplete: 'Sale de la página: le falta Ref. o descripción, o la Ref. está repetida',
+        gone: 'Sale de la página: se borró o cambió de Ref.',
+      },
+      fields: {
+        ref: 'Ref.',
+        description: 'Descripción',
+        size: 'Tamaño / peso',
+        pack: 'Pack',
+        price: 'Precio por caja',
+        photo: 'Foto',
+      },
+      noPrice: 'sin precio',
+      empty: 'vacío',
+      to: 'cambia a',
+      photo: { added: 'foto nueva', removed: 'foto quitada', replaced: 'foto cambiada' },
+      pricesShown: 'Los precios por caja se mostrarán en la página.',
+      pricesHidden: 'Los precios por caja se quitarán de la página.',
+    },
   },
   users: {
     title: 'Usuarios',

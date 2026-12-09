@@ -905,6 +905,36 @@ export const en: Messages = {
     done: 'Published. Anyone who opens the website sees the changes now; Google sees them after the daily update.',
     failed: 'Could not publish. Check your connection and try again.',
     loadFailed: 'Could not load the products. Check your connection and reload the page.',
+    pending: {
+      title: 'Changes not published',
+      count: (n) =>
+        n === 1
+          ? '1 change is not on the website yet.'
+          : `${n} changes are not on the website yet.`,
+      hint: 'Press “Publish to the website” to send them.',
+      none: 'The website is up to date: there are no changes to publish.',
+      nav: (n) => (n === 1 ? '1 change not published' : `${n} changes not published`),
+      added: 'New on the website',
+      removed: {
+        inactive: 'Leaves the website: it is inactive',
+        incomplete: 'Leaves the website: it lacks a Ref. or description, or its Ref. is repeated',
+        gone: 'Leaves the website: deleted or its Ref. changed',
+      },
+      fields: {
+        ref: 'Ref.',
+        description: 'Description',
+        size: 'Size / weight',
+        pack: 'Pack',
+        price: 'Price per box',
+        photo: 'Photo',
+      },
+      noPrice: 'no price',
+      empty: 'empty',
+      to: 'changes to',
+      photo: { added: 'new photo', removed: 'photo removed', replaced: 'photo replaced' },
+      pricesShown: 'Prices per box will be shown on the website.',
+      pricesHidden: 'Prices per box will be taken off the website.',
+    },
   },
   users: {
     title: 'Users',

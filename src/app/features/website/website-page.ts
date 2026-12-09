@@ -1,8 +1,17 @@
-import { Component, computed, inject, linkedSignal, resource, signal } from '@angular/core';
+import { Component, computed, inject, linkedSignal, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { LucideExternalLink, LucideGlobe, LucideLoaderCircle } from '@lucide/angular';
+import {
+  LucideArrowRight,
+  LucideCircleCheck,
+  LucideExternalLink,
+  LucideGlobe,
+  LucideLoaderCircle,
+  LucideTriangleAlert,
+} from '@lucide/angular';
 import { I18nService } from '../../core/i18n/i18n.service';
+import { formatMoney } from '../../core/products/product';
 import { ProductsService } from '../../core/products/products.service';
+import { type FieldChange, pendingChanges } from '../../core/website/pending-changes';
 import { type ShowcaseSkip, planShowcase } from '../../core/website/showcase';
 import { ShowcaseService } from '../../core/website/showcase.service';
 import { FormAlert } from '../../shared/ui/form-alert';
@@ -18,7 +27,16 @@ const SKIP_ORDER: readonly ShowcaseSkip[] = ['inactive', 'noRef', 'duplicateRef'
  */
 @Component({
   selector: 'app-website-page',
-  imports: [RouterLink, LucideExternalLink, LucideGlobe, LucideLoaderCircle, FormAlert],
+  imports: [
+    RouterLink,
+    LucideArrowRight,
+    LucideCircleCheck,
+    LucideExternalLink,
+    LucideGlobe,
+    LucideLoaderCircle,
+    LucideTriangleAlert,
+    FormAlert,
+  ],
   templateUrl: './website-page.html',
 })
 export class WebsitePage {
@@ -31,11 +49,24 @@ export class WebsitePage {
   protected readonly products = this.live.products;
   protected readonly loadFailed = this.live.error;
 
-  /** What the website shows now. */
-  protected readonly current = resource({ loader: () => this.showcase.get() });
+  /** What the website shows now, live: it updates by itself after publishing. */
+  private readonly now = this.showcase.watch();
+  protected readonly published = this.now.showcase;
+  protected readonly publishedFailed = this.now.error;
 
   /** Starts as published last time; prices are shown when nothing was ever published. */
-  protected readonly showPrices = linkedSignal(() => this.current.value()?.showPrices ?? true);
+  protected readonly showPrices = linkedSignal(() => this.published()?.showPrices ?? true);
+
+  /** What pressing Publish would change on the website, against the last publication. */
+  protected readonly pending = computed(() => {
+    const published = this.published();
+    const products = this.products();
+    return published && products ? pendingChanges(published, products, this.showPrices()) : null;
+  });
+  protected readonly pendingCount = computed(() => {
+    const p = this.pending();
+    return p ? p.changes.length + (p.prices ? 1 : 0) : 0;
+  });
 
   protected readonly plan = computed(() => planShowcase(this.products() ?? [], this.showPrices()));
   protected readonly skips = computed(() =>
@@ -46,13 +77,35 @@ export class WebsitePage {
   );
 
   protected readonly publishedOn = computed(() => {
-    const at = this.current.value()?.publishedAt;
+    const at = this.published()?.publishedAt;
     if (!at) return '';
     return new Intl.DateTimeFormat(this.i18n.language() === 'es' ? 'es-US' : 'en-US', {
       dateStyle: 'long',
       timeStyle: 'short',
     }).format(at.toDate());
   });
+
+  /** One side of a field change, as text. */
+  protected fieldText(change: FieldChange, side: 'before' | 'after'): string {
+    const pending = this.t().website.pending;
+    switch (change.field) {
+      case 'price': {
+        const value = change[side];
+        return value === null ? pending.noPrice : formatMoney(value);
+      }
+      case 'photo':
+        return '';
+      default:
+        return change[side] || pending.empty;
+    }
+  }
+
+  protected photoText(change: FieldChange): string {
+    const photo = this.t().website.pending.photo;
+    if (change.field !== 'photo') return '';
+    if (!change.before) return photo.added;
+    return change.after ? photo.replaced : photo.removed;
+  }
 
   protected readonly busy = signal(false);
   protected readonly result = signal<'done' | 'failed' | null>(null);
@@ -65,7 +118,6 @@ export class WebsitePage {
     try {
       await this.showcase.publish(plan.items, this.showPrices());
       this.result.set('done');
-      this.current.reload();
     } catch {
       this.result.set('failed');
     } finally {
