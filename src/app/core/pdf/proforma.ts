@@ -253,7 +253,7 @@ function letterhead(p: Painter, input: ProformaInput): number {
   p.paragraph(refLines, x, top + 25, TEXT);
 
   x = MARGIN + widths[0] + widths[1] + 11;
-  p.text(input.invoice ? 'INVOICE' : 'PROFORMA', x, top + 10, 200, 10, 6.3, {
+  p.text('INVOICE', x, top + 10, 200, 10, 6.3, {
     bold: true,
     color: BLUE,
   });

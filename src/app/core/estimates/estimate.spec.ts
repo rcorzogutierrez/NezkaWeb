@@ -113,7 +113,7 @@ describe('estimate helpers', () => {
 
   it('names the PDF like the desktop app', () => {
     expect(proformaFileName({ number: 'PF-2026-1028', clientName: 'Tree / Logistics' })).toBe(
-      'Proforma_PF-2026-1028_Tree  Logistics.pdf',
+      'Invoice_PF-2026-1028_Tree  Logistics.pdf',
     );
   });
 });

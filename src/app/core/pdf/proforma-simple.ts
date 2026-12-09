@@ -174,17 +174,16 @@ function footer(p: Painter, page: number, label: string): void {
   p.text(`Page ${page}`, MARGIN, y, CONTENT_W, 14, 6.5, { align: 'right' });
 }
 
-/** Grey logo and address on the left; PROFORMA with its date and number on the right. */
+/** Grey logo and address on the left; INVOICE with its date and number on the right. */
 function heading(p: Painter, input: ProformaInput, brand: BrandImages): number {
   const { estimate } = input;
-  const title = input.invoice ? 'INVOICE' : 'PROFORMA';
   p.image(brand.logoGray ?? null, MARGIN, 30, 120, 50.6);
   const x = MARGIN + 132;
   p.text(COMPANY_NAME.toUpperCase(), x, 32, 220, 12, 9, { bold: true });
   COMPANY_LINES.forEach((line, i) => p.text(line, x, 45 + i * 10.5, 220, 11, 7.5));
 
   const right = PAGE_W - MARGIN;
-  p.text(title, right - 200, 28, 200, 18, 15, { bold: true, align: 'right' });
+  p.text('INVOICE', right - 200, 28, 200, 18, 15, { bold: true, align: 'right' });
   const w = 82;
   const bx = right - 2 * w;
   const top = 52;
@@ -192,7 +191,7 @@ function heading(p: Painter, input: ProformaInput, brand: BrandImages): number {
   p.hline(bx, right, top + 14, BLACK);
   p.vline(bx + w, top, top + 32);
   p.text('Date', bx, top, w, 14, 7.5, { bold: true, align: 'center' });
-  p.text(`${input.invoice ? 'Invoice' : 'Proforma'} #`, bx + w, top, w, 14, 7.5, {
+  p.text('Invoice #', bx + w, top, w, 14, 7.5, {
     bold: true,
     align: 'center',
   });

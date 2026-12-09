@@ -361,13 +361,13 @@ export function compareEstimates(a: Estimate, b: Estimate): number {
   return b.date.localeCompare(a.date) || b.number.localeCompare(a.number);
 }
 
-/** `Proforma_PF-2026-1028_Tree Logistics.pdf`, like the desktop app. */
+/** `Invoice_PF-2026-1028_Tree Logistics.pdf`: the document is printed as an invoice. */
 export function proformaFileName(e: Pick<Estimate, 'number' | 'clientName'>): string {
   const safe = (s: string) => s.replace(/[\\/:*?"<>|]+/g, '').trim();
-  return `Proforma_${safe(e.number)}_${safe(e.clientName) || 'client'}.pdf`;
+  return `Invoice_${safe(e.number)}_${safe(e.clientName) || 'client'}.pdf`;
 }
 
-/** Several proformas in one file: `Proformas_2026-11-24.pdf`. */
+/** Several in one file: `Invoices_2026-11-24.pdf`. */
 export function proformasFileName(date: string): string {
-  return `Proformas_${date}.pdf`;
+  return `Invoices_${date}.pdf`;
 }
