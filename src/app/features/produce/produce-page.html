@@ -86,7 +86,7 @@
               class="block h-11 w-full rounded-lg border border-line-strong bg-white pr-3.5 pl-10 text-[0.9375rem] text-ink outline-hidden placeholder:text-ink-muted focus:border-brand-600 focus:ring-3 focus:ring-brand-600/20"
               [placeholder]="t().produce.searchPlaceholder"
               [value]="search()"
-              (input)="search.set($any($event.target).value)"
+              (input)="setSearch($any($event.target).value)"
             />
           </div>
           <label
@@ -96,7 +96,7 @@
               type="checkbox"
               class="size-[1.125rem] accent-brand-600"
               [checked]="onlyUnpriced()"
-              (change)="onlyUnpriced.set($any($event.target).checked)"
+              (change)="setOnlyUnpriced($any($event.target).checked)"
             />
             {{ t().produce.onlyUnpriced }}
           </label>
@@ -112,7 +112,7 @@
                 name="produce-group"
                 class="sr-only"
                 [checked]="category() === c"
-                (change)="category.set(c)"
+                (change)="setCategory(c)"
               />
               {{ groupName(c) }}
             </label>
@@ -129,7 +129,7 @@
           </button>
         </div>
       } @else {
-        <div class="overflow-x-auto">
+        <div #list tabindex="-1" class="scroll-mt-4 overflow-x-auto outline-hidden">
           <table class="w-full text-left text-[0.9375rem]">
             <caption class="sr-only">
               {{
@@ -231,6 +231,14 @@
             </tbody>
           </table>
         </div>
+        <app-paginator
+          [total]="shown().length"
+          [page]="pageNumber()"
+          (pageChange)="setPage($event)"
+          [size]="pageSize()"
+          (sizeChange)="setPageSize($event)"
+          [focusTarget]="list"
+        />
       }
     </section>
 

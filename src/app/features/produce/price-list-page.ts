@@ -38,6 +38,7 @@ import { ProduceService } from '../../core/produce/produce.service';
 import { whatsappMessages } from '../../core/produce/whatsapp';
 import { formatMoney } from '../../core/products/product';
 import { FormAlert } from '../../shared/ui/form-alert';
+import { DEFAULT_PAGE_SIZE, Paginator, pageSlice } from '../../shared/ui/paginator';
 
 /**
  * Download or share today's price list of fresh produce: as a PDF, as one compact picture for
@@ -59,6 +60,7 @@ import { FormAlert } from '../../shared/ui/form-alert';
     LucideShare2,
     LucideType,
     FormAlert,
+    Paginator,
   ],
   templateUrl: './price-list-page.html',
 })
@@ -83,10 +85,13 @@ export class PriceListPage {
       ? 0
       : priceListItems(this.items() ?? [], true).length - this.chosen().length,
   );
-  /** The chosen items by group, for the preview. */
+  /** The page of the preview shown; the PDF, picture and text always hold every item. */
+  protected readonly previewPage = signal(1);
+  protected readonly previewSize = signal<number>(DEFAULT_PAGE_SIZE);
+  /** The chosen items of the preview page, by group. */
   protected readonly groups = computed(() => {
     const groups: { category: ProduceCategory; items: Produce[] }[] = [];
-    for (const item of this.chosen()) {
+    for (const item of pageSlice(this.chosen(), this.previewPage(), this.previewSize())) {
       const last = groups.at(-1);
       if (last?.category === item.category) last.items.push(item);
       else groups.push({ category: item.category, items: [item] });

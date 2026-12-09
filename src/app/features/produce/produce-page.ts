@@ -1,5 +1,5 @@
-import { Component, computed, inject, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Component, computed, inject, input, linkedSignal, signal } from '@angular/core';
+import { Router, RouterLink } from '@angular/router';
 import {
   LucideCarrot,
   LucideLoaderCircle,
@@ -21,6 +21,13 @@ import { parsePrice, priceText } from '../../core/products/product';
 import { UnsavedChanges } from '../../core/session/unsaved-changes.service';
 import { FormAlert } from '../../shared/ui/form-alert';
 import { type Notice, NoticeService } from '../../shared/ui/notice.service';
+import {
+  DEFAULT_PAGE_SIZE,
+  Paginator,
+  pageOf,
+  pageSizeOf,
+  pageSlice,
+} from '../../shared/ui/paginator';
 
 /** What the person typed in a row and has not saved yet. */
 interface Draft {
@@ -45,13 +52,19 @@ type Row =
     LucideSearch,
     LucideX,
     FormAlert,
+    Paginator,
   ],
   templateUrl: './produce-page.html',
 })
 export class ProducePage {
   private readonly produce = inject(ProduceService);
   private readonly i18n = inject(I18nService);
+  private readonly router = inject(Router);
   protected readonly t = this.i18n.t;
+
+  /** `?page=` and `?size=` from the URL. */
+  readonly page = input<string>();
+  readonly size = input<string>();
 
   private readonly live = this.produce.watchAll();
   protected readonly items = this.live.items;
@@ -73,7 +86,7 @@ export class ProducePage {
     () => (this.items() ?? []).filter((p) => p.price !== null).length,
   );
 
-  private readonly shown = computed(() => {
+  protected readonly shown = computed(() => {
     const cat = this.category();
     return (this.items() ?? []).filter(
       (p) =>
@@ -83,11 +96,18 @@ export class ProducePage {
     );
   });
 
-  /** Items with a group title before each group. */
+  protected readonly pageNumber = linkedSignal(() => pageOf(this.page()));
+  protected readonly pageSize = linkedSignal(() => pageSizeOf(this.size()));
+
+  /**
+   * The items of the current page, with a group title before each group (repeated at the top
+   * of a page that starts in the middle of a group). Drafts are kept by id, so typed prices
+   * survive a page change and are all saved together.
+   */
   protected readonly rows = computed(() => {
     const rows: Row[] = [];
     let last: ProduceCategory | null = null;
-    for (const item of this.shown()) {
+    for (const item of pageSlice(this.shown(), this.pageNumber(), this.pageSize())) {
       if (item.category !== last) rows.push({ kind: 'group', category: item.category });
       rows.push({ kind: 'item', item });
       last = item.category;
@@ -224,9 +244,45 @@ export class ProducePage {
     }
   }
 
+  protected setSearch(value: string): void {
+    this.search.set(value);
+    this.setPage(1);
+  }
+
+  protected setCategory(value: ProduceCategory | 'all'): void {
+    this.category.set(value);
+    this.setPage(1);
+  }
+
+  protected setOnlyUnpriced(value: boolean): void {
+    this.onlyUnpriced.set(value);
+    this.setPage(1);
+  }
+
   protected clearFilters(): void {
     this.search.set('');
     this.category.set('all');
     this.onlyUnpriced.set(false);
+    this.setPage(1);
+  }
+
+  protected setPage(page: number): void {
+    this.pageNumber.set(page);
+    this.syncUrl();
+  }
+
+  protected setPageSize(size: number): void {
+    this.pageSize.set(size);
+    this.syncUrl();
+  }
+
+  private syncUrl(): void {
+    void this.router.navigate([], {
+      queryParams: {
+        page: this.pageNumber() > 1 ? this.pageNumber() : null,
+        size: this.pageSize() === DEFAULT_PAGE_SIZE ? null : this.pageSize(),
+      },
+      replaceUrl: true,
+    });
   }
 }

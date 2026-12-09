@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { provideRouter, withComponentInputBinding } from '@angular/router';
+import { Router, provideRouter, withComponentInputBinding } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { vi } from 'vitest';
 import {
@@ -29,8 +29,8 @@ describe('Invoices', () => {
     open: vi.fn(),
   };
 
-  async function open(url: string) {
-    invoices = createInvoicesServiceMock([testInvoice({ estimateId: 'e1' })]);
+  async function open(url: string, list = [testInvoice({ estimateId: 'e1' })]) {
+    invoices = createInvoicesServiceMock(list);
     TestBed.configureTestingModule({
       providers: [
         provideRouter(
@@ -65,6 +65,19 @@ describe('Invoices', () => {
     expect(page.textContent).toContain('Invoice 121286');
     expect(page.textContent).toContain('Tree Logistics');
     expect(page.textContent).toContain('Open');
+  });
+
+  it('draws one page of invoices at a time and keeps it in the URL', async () => {
+    const many = Array.from({ length: 30 }, (_, i) =>
+      testInvoice({ id: `${121300 + i}`, number: `${121300 + i}` }),
+    );
+    await open('/invoices?page=2', many);
+    expect(page.querySelectorAll('ul.divide-y > li')).toHaveLength(5);
+    expect(page.textContent).toContain('26–30 of 30');
+    (page.querySelector('[aria-label="Page 1"]') as HTMLButtonElement).click();
+    await settle();
+    expect(page.querySelectorAll('ul.divide-y > li')).toHaveLength(25);
+    expect(TestBed.inject(Router).url).toBe('/invoices');
   });
 
   it('saves the P.O. and moves the due date with Net terms', async () => {
