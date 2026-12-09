@@ -56,7 +56,7 @@ const HEADER_H = 29;
 const TOTALS_W = 216;
 const TOTALS_ROW_H = 18;
 const TOTAL_BAND_H = 27;
-const TEXT = 7.2;
+const TEXT = 8;
 
 type ColumnKey = 'photo' | 'desc' | 'upc' | 'size' | 'pack' | 'box' | 'unit' | 'price' | 'total';
 
@@ -210,7 +210,7 @@ function invoiceStrip(p: Painter, invoice: InvoiceExtras, top: number): number {
   for (const [label, value, share] of cells) {
     const w = CONTENT_W * share;
     p.fill(x, top, w - 1.5, h, ROW_ALT);
-    p.text(label, x + 11, top + 4, w - 22, 10, 6.3, { bold: true, color: BLUE });
+    p.text(label, x + 11, top + 4, w - 22, 10, 7, { bold: true, color: BLUE });
     p.text(value, x + 11, top + 15, w - 22, 12, TEXT, { bold: label !== 'SHIP TO' });
     x += w;
   }
@@ -242,22 +242,22 @@ function letterhead(p: Painter, input: ProformaInput): number {
   }
 
   x = MARGIN + 11;
-  p.text('CUSTOMER', x, top + 10, 200, 10, 6.3, { bold: true, color: BLUE });
-  p.text(name, x, top + 24, widths[0] - 22, 12, 7.5, { bold: true });
+  p.text('CUSTOMER', x, top + 10, 200, 10, 7, { bold: true, color: BLUE });
+  p.text(name, x, top + 24, widths[0] - 22, 12, 8.5, { bold: true });
   customerLines.forEach((line, i) =>
     p.text(line, x, top + 36 + i * 11, widths[0] - 22, 11, TEXT, { color: MUTED }),
   );
 
   x = MARGIN + widths[0] + 11;
-  p.text('REFERENCE', x, top + 10, 200, 10, 6.3, { bold: true, color: BLUE });
+  p.text('REFERENCE', x, top + 10, 200, 10, 7, { bold: true, color: BLUE });
   p.paragraph(refLines, x, top + 25, TEXT);
 
   x = MARGIN + widths[0] + widths[1] + 11;
-  p.text('INVOICE', x, top + 10, 200, 10, 6.3, {
+  p.text('INVOICE', x, top + 10, 200, 10, 7, {
     bold: true,
     color: BLUE,
   });
-  p.text(estimate.number, x, top + 24, widths[2] - 22, 12, 7.5, { bold: true });
+  p.text(estimate.number, x, top + 24, widths[2] - 22, 12, 8.5, { bold: true });
   p.text(longDate(estimate.date), x, top + 36, widths[2] - 22, 11, TEXT, { color: MUTED });
   return top + height;
 }
@@ -269,7 +269,7 @@ function tableHeader(p: Painter, cols: readonly Column[], y: number): number {
     const lineH = 7.6;
     const start = y + (HEADER_H - c.title.length * lineH) / 2;
     c.title.forEach((t, j) =>
-      p.text(t, x, start + j * lineH, w, lineH, 6.3, { bold: true, color: WHITE, align }),
+      p.text(t, x, start + j * lineH, w, lineH, 7, { bold: true, color: WHITE, align }),
     );
   });
   return y + HEADER_H;
@@ -279,7 +279,7 @@ function produceHeader(p: Painter, y: number): number {
   p.fill(MARGIN, y, CONTENT_W, HEADER_H, GREEN);
   for (const c of PRODUCE_COLUMNS) {
     const { x, w, align } = produceCell(c.key);
-    p.text(c.title, x, y, w, HEADER_H, 6.3, { bold: true, color: WHITE, align });
+    p.text(c.title, x, y, w, HEADER_H, 7, { bold: true, color: WHITE, align });
   }
   return y + HEADER_H;
 }
@@ -331,8 +331,8 @@ function tableRow(p: Painter, cols: readonly Column[], row: Row, y: number, shad
     const c = cell(cols, key);
     p.text(value, c.x, y, c.w, h, size, { ...opts, align: c.align });
   };
-  at('upc', line.upc, 6.8, {});
-  at('size', line.size, 6.8, { color: MUTED });
+  at('upc', line.upc, 7.4, {});
+  at('size', line.size, 7.4, { color: MUTED });
   at('pack', line.pack, TEXT, {});
   at('box', line.boxes.toLocaleString('en-US'), TEXT, { bold: true });
   const unit = unitPrice(line);
@@ -367,7 +367,7 @@ function totalsRows(estimate: Estimate): [string, string][] {
 }
 
 function pacaLines(p: Painter, estimate: Estimate): string[] {
-  return estimate.lines.some(isProduceLine) ? p.lines(PACA_TEXT, CONTENT_W - 20, 6.6) : [];
+  return estimate.lines.some(isProduceLine) ? p.lines(PACA_TEXT, CONTENT_W - 20, 7.4) : [];
 }
 
 function closingHeight(p: Painter, estimate: Estimate): number {
@@ -375,7 +375,7 @@ function closingHeight(p: Painter, estimate: Estimate): number {
   const lines = notesLines(p, estimate);
   const notesH = lines.length ? 14 + Painter.height(lines.length, TEXT) : 0;
   const paca = pacaLines(p, estimate);
-  const pacaH = paca.length ? 22 + Painter.height(paca.length, 6.6) : 0;
+  const pacaH = paca.length ? 22 + Painter.height(paca.length, 7.4) : 0;
   return 18 + Math.max(totalsH, notesH) + pacaH + 70;
 }
 
@@ -400,16 +400,16 @@ function closing(p: Painter, estimate: Estimate, y: number): void {
 
   const lines = notesLines(p, estimate);
   if (lines.length) {
-    p.text('NOTES', MARGIN, y, 200, 10, 6.3, { bold: true, color: BLUE });
+    p.text('NOTES', MARGIN, y, 200, 10, 7, { bold: true, color: BLUE });
     p.paragraph(lines, MARGIN, y + 14, TEXT);
     bottom = Math.max(bottom, y + 14 + Painter.height(lines.length, TEXT));
   }
 
   const paca = pacaLines(p, estimate);
   if (paca.length) {
-    const h = Painter.height(paca.length, 6.6) + 12;
+    const h = Painter.height(paca.length, 7.4) + 12;
     p.fill(MARGIN, bottom + 14, CONTENT_W, h, '#e5f4eb');
-    p.paragraph(paca, MARGIN + 10, bottom + 20, 6.6);
+    p.paragraph(paca, MARGIN + 10, bottom + 20, 7.4);
     bottom += 14 + h;
   }
 
