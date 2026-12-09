@@ -363,9 +363,11 @@ export const es = {
       hideText: 'Ocultar texto',
       textTitle: 'Texto para WhatsApp',
       textHelp:
-        'Copia y pega cada mensaje en el chat, en orden. Son cortos para que WhatsApp los muestre completos, sin «Leer más».',
+        'Copia y pega cada mensaje en el chat, en orden: son cortos y WhatsApp los muestra completos, sin «Leer más». «Copiar todo» lo pega en un solo mensaje largo.',
       copy: 'Copiar',
       copied: 'Copiado',
+      copyAll: 'Copiar todo',
+      copiedAll: 'Todo copiado',
       copyLabel: (n: number, total: number) => `Copiar mensaje ${n} de ${total}`,
       copyFailed: 'No se pudo copiar. Selecciona el texto y cópialo a mano.',
       message: (n: number, total: number) => `Mensaje ${n} de ${total}`,

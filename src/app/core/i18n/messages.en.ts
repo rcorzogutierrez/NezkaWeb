@@ -357,9 +357,11 @@ export const en: Messages = {
       hideText: 'Hide text',
       textTitle: 'Text for WhatsApp',
       textHelp:
-        'Copy and paste each message into the chat, in order. They are short so WhatsApp shows them whole, without “Read more”.',
+        'Copy and paste each message into the chat, in order: they are short, so WhatsApp shows them whole, without “Read more”. “Copy all” pastes it as one long message.',
       copy: 'Copy',
       copied: 'Copied',
+      copyAll: 'Copy all',
+      copiedAll: 'All copied',
       copyLabel: (n: number, total: number) => `Copy message ${n} of ${total}`,
       copyFailed: 'Could not copy. Select the text and copy it by hand.',
       message: (n: number, total: number) => `Message ${n} of ${total}`,

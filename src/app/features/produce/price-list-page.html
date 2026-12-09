@@ -221,6 +221,15 @@
               {{ t().produce.list.textTitle }}
             </h2>
             <p class="mt-1 text-sm text-ink-muted">{{ t().produce.list.textHelp }}</p>
+            <button type="button" class="btn-primary mt-3" (click)="copy('all')">
+              @if (copied() === 'all') {
+                <svg lucideCheck class="size-4" aria-hidden="true"></svg>
+                <span aria-live="polite">{{ t().produce.list.copiedAll }}</span>
+              } @else {
+                <svg lucideCopy class="size-4" aria-hidden="true"></svg>
+                {{ t().produce.list.copyAll }}
+              }
+            </button>
           </div>
           <div aria-live="polite" class="empty:hidden">
             @if (copyFailed()) {

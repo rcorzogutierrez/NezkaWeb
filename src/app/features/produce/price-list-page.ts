@@ -120,8 +120,8 @@ export class PriceListPage {
   /** The WhatsApp text: a heading, then one short message per group. */
   protected readonly messages = computed(() => whatsappMessages(this.chosen(), todayIso()));
   protected readonly showText = signal(false);
-  /** Which message was just copied, to say so on its button. */
-  protected readonly copied = linkedSignal<unknown[], number | null>({
+  /** Which message (or 'all') was just copied, to say so on its button. */
+  protected readonly copied = linkedSignal<unknown[], number | 'all' | null>({
     source: () => [this.messages()],
     computation: () => null,
   });
@@ -180,10 +180,12 @@ export class PriceListPage {
     if (this.showText()) this.focusLater(this.textHeading);
   }
 
-  protected async copy(index: number): Promise<void> {
+  /** Copies one message, or all of them in one text (a blank line between messages). */
+  protected async copy(index: number | 'all'): Promise<void> {
     this.copyFailed.set(false);
+    const text = index === 'all' ? this.messages().join('\n\n') : this.messages()[index];
     try {
-      await this.document.defaultView?.navigator.clipboard.writeText(this.messages()[index]);
+      await this.document.defaultView?.navigator.clipboard.writeText(text);
       this.copied.set(index);
     } catch {
       this.copied.set(null);
