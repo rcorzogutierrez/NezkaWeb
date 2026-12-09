@@ -96,5 +96,13 @@ describe('PriceListPage', () => {
     await settle();
     expect(writeText).toHaveBeenCalledWith(expect.stringContaining('🧅 Leek case *$33.00*'));
     expect(copy.textContent).toContain('Copied');
+
+    buttonByText(page, 'Copy all').click();
+    await settle();
+    await settle();
+    const all = String((writeText.mock.lastCall as unknown[] | undefined)?.[0]);
+    expect(all).toContain('ELPIDIO JR. PRODUCE CO.');
+    expect(all).toContain('\n\n🥦 *VEGETABLES*');
+    expect(page.textContent).toContain('All copied');
   });
 });
