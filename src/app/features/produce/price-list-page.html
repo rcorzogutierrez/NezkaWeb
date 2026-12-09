@@ -164,7 +164,11 @@
       </h2>
       @if (items()) {
         @if (groups().length) {
-          <div class="gap-6 space-y-4 p-4 sm:p-5 md:columns-2">
+          <div
+            #preview
+            tabindex="-1"
+            class="scroll-mt-4 gap-6 space-y-4 p-4 outline-hidden sm:p-5 md:columns-2"
+          >
             @for (g of groups(); track g.category) {
               <section class="break-inside-avoid" [attr.aria-labelledby]="'group-' + g.category">
                 <h3
@@ -192,6 +196,12 @@
               </section>
             }
           </div>
+          <app-paginator
+            [total]="chosen().length"
+            [(page)]="previewPage"
+            [(size)]="previewSize"
+            [focusTarget]="preview"
+          />
         } @else {
           <p class="px-6 py-12 text-center text-ink-muted">
             {{ t().produce.list.empty }}

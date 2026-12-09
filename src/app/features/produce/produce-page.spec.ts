@@ -109,6 +109,31 @@ describe('ProducePage', () => {
     expect(page.querySelectorAll('tbody input[inputmode=decimal]')).toHaveLength(1);
   });
 
+  it('shows 25 items per page and keeps typed prices when the page changes', async () => {
+    const many = Array.from({ length: 30 }, (_, i) =>
+      testProduce({ id: `p${i + 1}`, name: `Item ${String(i + 1).padStart(2, '0')}` }),
+    );
+    await open(many);
+    const priceInputs = () => page.querySelectorAll('tbody input[inputmode=decimal]');
+    expect(priceInputs()).toHaveLength(25);
+    expect(page.textContent).toContain('1–25 of 30');
+    await typePrice('Item 01 case', '40');
+    (page.querySelector('[aria-label="Next page"]') as HTMLButtonElement).click();
+    await settle();
+    expect(priceInputs()).toHaveLength(5);
+    // The group title is repeated at the top of the new page.
+    expect(page.querySelector('th[scope=colgroup]')?.textContent?.trim()).toBe('Vegetables');
+    await typePrice('Item 30 case', '41');
+    buttonByText(page, 'Save prices').click();
+    await vi.waitFor(() => expect(produce.saveChanges).toHaveBeenCalledTimes(1));
+    expect(produce.saveChanges.mock.calls[0][0]).toEqual(
+      expect.arrayContaining([
+        { id: 'p1', price: 40, active: true },
+        { id: 'p30', price: 41, active: true },
+      ]),
+    );
+  });
+
   it('offers the starting list while there is nothing yet', async () => {
     await open([]);
     buttonByText(page, 'Load the 95 items').click();

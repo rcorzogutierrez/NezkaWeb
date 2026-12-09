@@ -4,12 +4,14 @@ import { RouterTestingHarness } from '@angular/router/testing';
 import { vi } from 'vitest';
 import { buttonByText } from '../../../testing/dom';
 import {
+  type ProduceServiceMock,
   createProduceServiceMock,
   provideProduceServiceMock,
   testProduce,
 } from '../../../testing/produce-service.mock';
 import { useLanguage } from '../../../testing/setup';
 import { PdfService } from '../../core/pdf/pdf.service';
+import { ProduceService } from '../../core/produce/produce.service';
 import { PriceListPage } from './price-list-page';
 
 describe('PriceListPage', () => {
@@ -70,6 +72,21 @@ describe('PriceListPage', () => {
     await settle();
     expect(page.textContent).toContain('2 items on the list');
     expect(page.textContent).toContain('Call');
+  });
+
+  it('pages the preview but puts every item in the PDF', async () => {
+    (TestBed.inject(ProduceService) as unknown as ProduceServiceMock).items.set(
+      Array.from({ length: 30 }, (_, i) =>
+        testProduce({ id: `p${i + 1}`, name: `Item ${String(i + 1).padStart(2, '0')}` }),
+      ),
+    );
+    await settle();
+    expect(page.querySelectorAll('[aria-labelledby=list-preview] ul.divide-y li')).toHaveLength(25);
+    expect(page.textContent).toContain('1–25 of 30');
+    buttonByText(page, 'Download PDF').click();
+    await settle();
+    const [items] = pdf.priceList.mock.calls[0] as unknown as [{ id: string }[]];
+    expect(items).toHaveLength(30);
   });
 
   it('makes the WhatsApp picture and downloads it where files cannot be shared', async () => {
