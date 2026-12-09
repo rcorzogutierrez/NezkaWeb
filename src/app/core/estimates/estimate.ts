@@ -1,7 +1,7 @@
 import type { Timestamp } from 'firebase/firestore';
 import { fold } from '../clients/client';
 import type { Produce } from '../produce/produce';
-import { type Product, productKey } from '../products/product';
+import { type Product, type WeightUnit, isWeightUnit, productKey } from '../products/product';
 
 /** Life of a proforma, as in the desktop app (Borrador, Enviado, Aceptado, Rechazado). */
 export const ESTIMATE_STATUSES = ['draft', 'sent', 'accepted', 'rejected'] as const;
@@ -35,6 +35,9 @@ export interface EstimateLine {
   readonly pricePerUnit: number;
   /** Produce lines: the price on the Prices page when added (0 if it had none). */
   readonly listPrice: number;
+  /** The product's box weight when the line was added (0 when it had none). */
+  readonly boxWeight?: number;
+  readonly boxWeightUnit?: WeightUnit;
 }
 
 export function isProduceLine(line: Pick<EstimateLine, 'kind'>): boolean {
@@ -186,6 +189,8 @@ export function lineFromProduct(p: Product, boxes = 1): EstimateLine {
     boxes,
     pricePerBox: p.pricePerBox,
     pricePerUnit: p.pricePerUnit,
+    boxWeight: p.boxWeight,
+    boxWeightUnit: p.boxWeightUnit,
   };
 }
 
@@ -287,6 +292,8 @@ export function toLine(data: Record<string, unknown>): EstimateLine {
     pricePerBox: num(data, 'pricePerBox'),
     pricePerUnit: num(data, 'pricePerUnit'),
     listPrice: num(data, 'listPrice'),
+    boxWeight: Math.max(0, num(data, 'boxWeight')),
+    boxWeightUnit: isWeightUnit(data['boxWeightUnit']) ? data['boxWeightUnit'] : 'lb',
   };
 }
 
@@ -336,6 +343,8 @@ export function normalizeEstimate(data: EstimateData): EstimateData {
       pricePerBox: Math.round(l.pricePerBox * 100) / 100,
       pricePerUnit: Math.round((l.pricePerUnit || 0) * 100) / 100,
       listPrice: Math.round((l.listPrice || 0) * 100) / 100,
+      boxWeight: l.boxWeight || 0,
+      boxWeightUnit: l.boxWeightUnit ?? 'lb',
     })),
   };
 }

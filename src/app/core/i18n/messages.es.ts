@@ -12,6 +12,20 @@ export const es = {
     es: 'Español',
     en: 'English',
   },
+  weight: {
+    title: 'Peso total',
+    hint: 'Usa el peso por caja del producto; si no lo tiene, tamaño × pack × cajas (solo contenido, sin el cartón).',
+    missing: (n: number) =>
+      n === 1
+        ? '1 producto sin peso: no está sumado. Ponle el peso por caja en Productos.'
+        : `${n} productos sin peso: no están sumados. Ponles el peso por caja en Productos.`,
+    boxWeight: 'Peso por caja',
+    boxWeightHint: 'Opcional. Escoge la unidad y calculamos las demás.',
+    unit: 'Unidad',
+    contentHint: (w: string) => `Contenido según tamaño × pack: ${w}`,
+    invalid: 'Escribe un número, por ejemplo 12.5',
+  },
+
   auth: {
     statement: 'Clientes, productos y proformas en un solo lugar.',
     pitch:

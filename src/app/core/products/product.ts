@@ -21,8 +21,20 @@ export type ProductData = Record<ProductTextField, string> & {
    * (see `unitPrice`).
    */
   pricePerUnit: number;
+  /** What one box weighs, in `boxWeightUnit`, as typed (exact). 0 when nobody typed it. */
+  boxWeight: number;
+  boxWeightUnit: WeightUnit;
   active: boolean;
 };
+
+/** Units a weight can be typed in. */
+export const WEIGHT_UNITS = ['lb', 'oz', 'kg', 'g'] as const;
+export type WeightUnit = (typeof WEIGHT_UNITS)[number];
+export const MAX_BOX_WEIGHT = 100_000;
+
+export function isWeightUnit(value: unknown): value is WeightUnit {
+  return (WEIGHT_UNITS as readonly unknown[]).includes(value);
+}
 
 /** Where the photo lives in Storage and the URL to show it. Empty strings when there is none. */
 export interface ProductPhoto {
@@ -59,7 +71,14 @@ export function emptyProduct(): ProductData {
     ProductTextField,
     string
   >;
-  return { ...text, pricePerBox: 0, pricePerUnit: 0, active: true };
+  return {
+    ...text,
+    pricePerBox: 0,
+    pricePerUnit: 0,
+    boxWeight: 0,
+    boxWeightUnit: 'lb',
+    active: true,
+  };
 }
 
 export function toProduct(id: string, data: Record<string, unknown>): Product {
@@ -68,11 +87,14 @@ export function toProduct(id: string, data: Record<string, unknown>): Product {
   ) as Record<ProductTextField, string>;
   const price = Number(data['pricePerBox']);
   const unit = Number(data['pricePerUnit'] ?? 0);
+  const weight = Number(data['boxWeight'] ?? 0);
   return {
     id,
     ...text,
     pricePerBox: Number.isFinite(price) ? price : 0,
     pricePerUnit: Number.isFinite(unit) ? unit : 0,
+    boxWeight: Number.isFinite(weight) && weight > 0 ? weight : 0,
+    boxWeightUnit: isWeightUnit(data['boxWeightUnit']) ? data['boxWeightUnit'] : 'lb',
     active: data['active'] !== false,
     photoPath: typeof data['photoPath'] === 'string' ? data['photoPath'] : '',
     photoUrl: typeof data['photoUrl'] === 'string' ? data['photoUrl'] : '',
@@ -92,6 +114,9 @@ export function normalizeProduct(data: ProductData): ProductData {
     ...text,
     pricePerBox: Math.round(data.pricePerBox * 100) / 100,
     pricePerUnit: Math.round(data.pricePerUnit * 100) / 100,
+    // Kept as typed (up to 4 decimals), never converted, so the value stays exact.
+    boxWeight: data.boxWeight > 0 ? Math.round(data.boxWeight * 10_000) / 10_000 : 0,
+    boxWeightUnit: data.boxWeightUnit,
     active: data.active,
   };
 }
@@ -122,6 +147,9 @@ export function replaceProduct(current: ProductData, incoming: ProductData): Pro
     // A new price per box brings its own price per unit, automatic (0) or typed.
     pricePerUnit:
       newPrice || incoming.pricePerUnit > 0 ? incoming.pricePerUnit : current.pricePerUnit,
+    ...(incoming.boxWeight > 0
+      ? { boxWeight: incoming.boxWeight, boxWeightUnit: incoming.boxWeightUnit }
+      : { boxWeight: current.boxWeight, boxWeightUnit: current.boxWeightUnit }),
     active: incoming.active,
   };
 }
@@ -194,6 +222,20 @@ export function formatMoney(value: number): string {
  * Price typed in the form: "24", "24.5", "$1,234.50". Empty means 0. Returns null when it is
  * not a price.
  */
+/** A box weight as typed: "12.5" or "1,250.75" (up to 4 decimals). Empty is 0 (none). */
+export function parseWeight(text: string): number | null {
+  const clean = text.trim().replace(/,(?=\d{3}(\D|$))/g, '');
+  if (!clean) return 0;
+  if (!/^\d+(\.\d{1,4})?$/.test(clean)) return null;
+  const value = Number(clean);
+  return value < MAX_BOX_WEIGHT ? value : null;
+}
+
+/** A stored weight back as text for the form, without trailing zeros: 12.5, not 12.5000. */
+export function weightText(value: number): string {
+  return value > 0 ? String(value) : '';
+}
+
 export function parsePrice(text: string): number | null {
   const clean = text
     .trim()

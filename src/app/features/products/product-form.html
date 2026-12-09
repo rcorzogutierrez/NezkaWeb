@@ -193,6 +193,38 @@
             [label]="t().products.form.pallet"
             autocomplete="off"
           />
+          <div class="col-span-2 sm:col-span-6">
+            <div class="flex items-start gap-2">
+              <app-text-field
+                class="min-w-0 flex-1 sm:max-w-56"
+                [field]="productForm.weight"
+                [label]="t().weight.boxWeight"
+                [hint]="weightConversions() ? '= ' + weightConversions() : t().weight.boxWeightHint"
+                inputMode="decimal"
+                autocomplete="off"
+              />
+              <div class="w-24 shrink-0">
+                <label
+                  for="product-weight-unit"
+                  class="mb-1.5 block text-sm font-semibold text-ink"
+                >
+                  {{ t().weight.unit }}
+                </label>
+                <select
+                  id="product-weight-unit"
+                  class="field-select"
+                  [formField]="productForm.weightUnit"
+                >
+                  @for (u of weightUnits; track u) {
+                    <option [value]="u">{{ u }}</option>
+                  }
+                </select>
+              </div>
+            </div>
+            @if (contentWeight(); as content) {
+              <p class="mt-1 text-sm text-ink-muted">{{ t().weight.contentHint(content) }}</p>
+            }
+          </div>
         </div>
       </section>
 

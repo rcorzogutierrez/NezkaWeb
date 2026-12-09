@@ -167,6 +167,9 @@
               </dd>
             </div>
           </dl>
+          @if (lines().length) {
+            <app-weight-summary class="border-t border-line pt-3" [lines]="weightLines()" />
+          }
         </section>
 
         <!-- Notes -->
