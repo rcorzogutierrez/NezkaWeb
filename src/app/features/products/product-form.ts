@@ -61,6 +61,9 @@ type ProductModel = Record<ProductTextField, string> & {
   /** Box weight as typed, and the unit it was typed in. */
   weight: string;
   weightUnit: WeightUnit;
+  /** Net box weight (contents) as typed; empty means size × pack. */
+  netWeight: string;
+  netWeightUnit: WeightUnit;
   active: boolean;
 };
 
@@ -76,6 +79,8 @@ function toModel(p?: Product | null): ProductModel {
     unitManual: !!p?.pricePerUnit,
     weight: weightText(p?.boxWeight ?? 0),
     weightUnit: p?.boxWeightUnit ?? 'lb',
+    netWeight: weightText(p?.netWeight ?? 0),
+    netWeightUnit: p?.netWeightUnit ?? 'lb',
     active: p?.active ?? true,
   };
 }
@@ -87,6 +92,8 @@ function toData({
   unitManual,
   weight,
   weightUnit,
+  netWeight,
+  netWeightUnit,
   ...rest
 }: ProductModel): ProductData {
   const pricePerUnit = unitManual ? (parsePrice(unitPrice) ?? 0) : 0;
@@ -96,7 +103,19 @@ function toData({
     pricePerUnit,
     boxWeight: parseWeight(weight) ?? 0,
     boxWeightUnit: weightUnit,
+    netWeight: parseWeight(netWeight) ?? 0,
+    netWeightUnit,
   };
+}
+
+/** A weight typed in one unit, written in the other units with exact factors. */
+function conversions(typed: string, unit: WeightUnit): string | null {
+  const value = parseWeight(typed);
+  if (!value) return null;
+  const all = convertWeight(value, unit);
+  return WEIGHT_UNITS.filter((u) => u !== unit)
+    .map((u) => `${formatWeight(all[u])} ${u}`)
+    .join(' · ');
 }
 
 interface DuplicateWarning {
@@ -248,14 +267,17 @@ export class ProductForm {
   protected readonly weightUnits = WEIGHT_UNITS;
   protected readonly weightConversions = computed(() => {
     const { weight, weightUnit } = this.model();
-    const value = parseWeight(weight);
-    if (!value) return null;
-    const all = convertWeight(value, weightUnit);
-    return WEIGHT_UNITS.filter((u) => u !== weightUnit)
-      .map((u) => `${formatWeight(all[u])} ${u}`)
-      .join(' · ');
+    return conversions(weight, weightUnit);
   });
-  /** What the contents weigh by size × pack, to compare with the box weight. */
+  /** Under the net weight: its conversions, or what size × pack gives when it is empty. */
+  protected readonly netHint = computed(() => {
+    const { netWeight, netWeightUnit } = this.model();
+    const typed = conversions(netWeight, netWeightUnit);
+    if (typed) return '= ' + typed;
+    const content = this.contentWeight();
+    return content ? this.t().weight.netWeightAuto(content) : this.t().weight.netWeightHint;
+  });
+  /** What the contents weigh by size × pack: the net weight when none is typed. */
   protected readonly contentWeight = computed(() => {
     const { size, pack } = this.model();
     const grams = contentGrams({ kind: 'product', size, pack });
@@ -285,6 +307,9 @@ export class ProductForm {
       );
       validate(path.unitPrice, ({ value }) =>
         parsePrice(value()) === null ? { kind: 'price' } : null,
+      );
+      validate(path.netWeight, ({ value }) =>
+        parseWeight(value()) === null ? { kind: 'weight' } : null,
       );
       validate(path.weight, ({ value }) =>
         parseWeight(value()) === null ? { kind: 'weight' } : null,

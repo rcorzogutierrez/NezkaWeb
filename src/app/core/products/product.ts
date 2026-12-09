@@ -21,9 +21,15 @@ export type ProductData = Record<ProductTextField, string> & {
    * (see `unitPrice`).
    */
   pricePerUnit: number;
-  /** What one box weighs, in `boxWeightUnit`, as typed (exact). 0 when nobody typed it. */
+  /**
+   * Gross weight of one box, with its carton, in `boxWeightUnit`, as typed (exact) from the
+   * supplier's list. 0 when nobody typed it.
+   */
   boxWeight: number;
   boxWeightUnit: WeightUnit;
+  /** Net weight of one box (contents only), typed by hand. 0 means size × pack. */
+  netWeight: number;
+  netWeightUnit: WeightUnit;
   active: boolean;
 };
 
@@ -77,6 +83,8 @@ export function emptyProduct(): ProductData {
     pricePerUnit: 0,
     boxWeight: 0,
     boxWeightUnit: 'lb',
+    netWeight: 0,
+    netWeightUnit: 'lb',
     active: true,
   };
 }
@@ -88,6 +96,7 @@ export function toProduct(id: string, data: Record<string, unknown>): Product {
   const price = Number(data['pricePerBox']);
   const unit = Number(data['pricePerUnit'] ?? 0);
   const weight = Number(data['boxWeight'] ?? 0);
+  const net = Number(data['netWeight'] ?? 0);
   return {
     id,
     ...text,
@@ -95,6 +104,8 @@ export function toProduct(id: string, data: Record<string, unknown>): Product {
     pricePerUnit: Number.isFinite(unit) ? unit : 0,
     boxWeight: Number.isFinite(weight) && weight > 0 ? weight : 0,
     boxWeightUnit: isWeightUnit(data['boxWeightUnit']) ? data['boxWeightUnit'] : 'lb',
+    netWeight: Number.isFinite(net) && net > 0 ? net : 0,
+    netWeightUnit: isWeightUnit(data['netWeightUnit']) ? data['netWeightUnit'] : 'lb',
     active: data['active'] !== false,
     photoPath: typeof data['photoPath'] === 'string' ? data['photoPath'] : '',
     photoUrl: typeof data['photoUrl'] === 'string' ? data['photoUrl'] : '',
@@ -117,6 +128,8 @@ export function normalizeProduct(data: ProductData): ProductData {
     // Kept as typed (up to 4 decimals), never converted, so the value stays exact.
     boxWeight: data.boxWeight > 0 ? Math.round(data.boxWeight * 10_000) / 10_000 : 0,
     boxWeightUnit: data.boxWeightUnit,
+    netWeight: data.netWeight > 0 ? Math.round(data.netWeight * 10_000) / 10_000 : 0,
+    netWeightUnit: data.netWeightUnit,
     active: data.active,
   };
 }
@@ -150,6 +163,9 @@ export function replaceProduct(current: ProductData, incoming: ProductData): Pro
     ...(incoming.boxWeight > 0
       ? { boxWeight: incoming.boxWeight, boxWeightUnit: incoming.boxWeightUnit }
       : { boxWeight: current.boxWeight, boxWeightUnit: current.boxWeightUnit }),
+    ...(incoming.netWeight > 0
+      ? { netWeight: incoming.netWeight, netWeightUnit: incoming.netWeightUnit }
+      : { netWeight: current.netWeight, netWeightUnit: current.netWeightUnit }),
     active: incoming.active,
   };
 }

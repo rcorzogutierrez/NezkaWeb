@@ -131,8 +131,8 @@ service cloud.firestore {
     // Products: every active user reads, creates and edits them; only administrators delete.
     function validProduct(data) {
       return data.keys().hasOnly(['ref', 'description', 'upc', 'size', 'pack', 'qtyPerPallet',
-          'pricePerBox', 'pricePerUnit', 'boxWeight', 'boxWeightUnit', 'notes', 'active',
-          'photoPath', 'photoUrl', 'photoThumb', 'createdAt', 'createdBy', 'updatedAt', 'updatedBy'])
+          'pricePerBox', 'pricePerUnit', 'boxWeight', 'boxWeightUnit', 'netWeight',
+          'netWeightUnit', 'notes', 'active', 'photoPath', 'photoUrl', 'photoThumb', 'createdAt', 'createdBy', 'updatedAt', 'updatedBy'])
         && data.description is string && data.description.size() > 0
         && data.description.size() <= 200
         && shortText(data, 'ref', 20)
@@ -147,6 +147,9 @@ service cloud.firestore {
         && (!('boxWeight' in data) || (data.boxWeight is number
           && data.boxWeight >= 0 && data.boxWeight < 100000))
         && (!('boxWeightUnit' in data) || data.boxWeightUnit in ['lb', 'oz', 'kg', 'g'])
+        && (!('netWeight' in data) || (data.netWeight is number
+          && data.netWeight >= 0 && data.netWeight < 100000))
+        && (!('netWeightUnit' in data) || data.netWeightUnit in ['lb', 'oz', 'kg', 'g'])
         && data.active is bool
         && shortText(data, 'photoPath', 300)
         && shortText(data, 'photoUrl', 1000)

@@ -14,15 +14,24 @@ export const es = {
   },
   weight: {
     title: 'Peso total',
-    hint: 'Usa el peso por caja del producto; si no lo tiene, tamaño × pack × cajas (solo contenido, sin el cartón).',
-    missing: (n: number) =>
+    gross: 'Peso bruto (con cartón)',
+    grossHint: 'El peso por caja de la lista del proveedor. Es el que pide aduana.',
+    net: 'Peso neto (contenido)',
+    netHint: 'Peso neto del producto o, si no lo tiene, tamaño × pack.',
+    missingGross: (n: number) =>
       n === 1
-        ? '1 producto sin peso: no está sumado. Ponle el peso por caja en Productos.'
-        : `${n} productos sin peso: no están sumados. Ponles el peso por caja en Productos.`,
-    boxWeight: 'Peso por caja',
-    boxWeightHint: 'Opcional. Escoge la unidad y calculamos las demás.',
+        ? '1 producto sin peso bruto: no está sumado. Ponle el peso bruto por caja en Productos.'
+        : `${n} productos sin peso bruto: no están sumados. Ponles el peso bruto por caja en Productos.`,
+    missingNet: (n: number) =>
+      n === 1
+        ? '1 producto sin peso neto: no está sumado en el neto.'
+        : `${n} productos sin peso neto: no están sumados en el neto.`,
+    boxWeight: 'Peso bruto por caja',
+    boxWeightHint: 'Con el cartón, como en la lista del proveedor.',
+    netWeight: 'Peso neto por caja',
+    netWeightHint: 'Solo el contenido. Opcional.',
+    netWeightAuto: (w: string) => `Vacío = tamaño × pack: ${w}`,
     unit: 'Unidad',
-    contentHint: (w: string) => `Contenido según tamaño × pack: ${w}`,
     invalid: 'Escribe un número, por ejemplo 12.5',
   },
 
@@ -558,6 +567,19 @@ export const es = {
       'Guarda en Excel los productos listados a los que les falta información, para pedírsela al proveedor.',
     exportNothing: 'A ninguno de los productos listados le falta información.',
     exportFailed: 'No se pudo crear el Excel. Inténtalo de nuevo.',
+    supplierWeights: {
+      title: 'Pesos brutos de la lista del proveedor',
+      intro: (n: number) =>
+        n === 1
+          ? '1 producto no tiene el peso bruto por caja de la lista. Revisa el cambio antes de cargarlo; los que ya coinciden no se tocan.'
+          : `${n} productos no tienen el peso bruto por caja de la lista. Revisa los cambios antes de cargarlos; los que ya coinciden no se tocan.`,
+      show: 'Ver los cambios',
+      none: 'sin peso',
+      load: (n: number) => (n === 1 ? 'Cargar 1 peso' : `Cargar ${n} pesos`),
+      loaded: (n: number) =>
+        n === 1 ? 'Se cargó 1 peso bruto por caja.' : `Se cargaron ${n} pesos brutos por caja.`,
+      failed: 'No se pudieron cargar los pesos. Inténtalo de nuevo.',
+    },
     exportSheet: {
       sheetName: 'Datos faltantes',
       title: 'Productos con datos faltantes',

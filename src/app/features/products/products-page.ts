@@ -8,6 +8,7 @@ import {
   LucidePencil,
   LucidePlus,
   LucideSearch,
+  LucideWeight,
   LucideX,
 } from '@lucide/angular';
 import { displayDate, todayIso } from '../../core/estimates/estimate';
@@ -22,6 +23,8 @@ import {
   unitPrice,
 } from '../../core/products/product';
 import { ProductsService } from '../../core/products/products.service';
+import { convertWeight, formatWeight } from '../../core/estimates/weight';
+import { pendingSupplierWeights } from '../../core/products/supplier-weights';
 import { FormAlert } from '../../shared/ui/form-alert';
 import { type Notice, NoticeService } from '../../shared/ui/notice.service';
 import {
@@ -50,6 +53,7 @@ type MissingFilter = '' | 'any' | MissingInfo;
     LucidePencil,
     LucidePlus,
     LucideSearch,
+    LucideWeight,
     LucideX,
     FormAlert,
     Paginator,
@@ -120,6 +124,35 @@ export class ProductsPage {
   protected missingText(lacks: readonly MissingInfo[]): string {
     const short = this.t().products.missingShort;
     return lacks.map((m) => short[m]).join(', ');
+  }
+
+  // Gross weights from the supplier's list, for the products that have none yet.
+  private readonly productsService = inject(ProductsService);
+  protected readonly supplierWeights = computed(() =>
+    pendingSupplierWeights(this.products() ?? []),
+  );
+  protected readonly loadingWeights = signal(false);
+  protected readonly weight = formatWeight;
+  protected conversions(lb: number): string {
+    const all = convertWeight(lb, 'lb');
+    return `${formatWeight(all.oz)} oz · ${formatWeight(all.kg)} kg · ${formatWeight(all.g)} g`;
+  }
+
+  protected async loadSupplierWeights(): Promise<void> {
+    const pending = this.supplierWeights();
+    if (this.loadingWeights() || !pending.length) return;
+    this.loadingWeights.set(true);
+    try {
+      await this.productsService.setBoxWeights(
+        pending.map(({ product, lb }) => ({ id: product.id, lb })),
+      );
+      const n = pending.length;
+      this.notice.set({ tone: 'success', text: () => this.t().products.supplierWeights.loaded(n) });
+    } catch {
+      this.notice.set({ tone: 'error', text: () => this.t().products.supplierWeights.failed });
+    } finally {
+      this.loadingWeights.set(false);
+    }
   }
 
   // "Exportar faltantes": the listed products that lack something, as an Excel file.

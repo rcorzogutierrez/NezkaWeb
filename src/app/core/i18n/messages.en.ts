@@ -16,15 +16,24 @@ export const en: Messages = {
   },
   weight: {
     title: 'Total weight',
-    hint: "Uses the product's weight per case; without one, size × pack × cases (contents only, no carton).",
-    missing: (n) =>
+    gross: 'Gross weight (with carton)',
+    grossHint: "The weight per case from the supplier's list. Customs asks for this one.",
+    net: 'Net weight (contents)',
+    netHint: "The product's net weight or, without one, size × pack.",
+    missingGross: (n) =>
       n === 1
-        ? '1 product has no weight and is not counted. Add its weight per case in Products.'
-        : `${n} products have no weight and are not counted. Add their weight per case in Products.`,
-    boxWeight: 'Weight per case',
-    boxWeightHint: 'Optional. Pick the unit and we work out the others.',
+        ? '1 product has no gross weight and is not counted. Add its gross weight per case in Products.'
+        : `${n} products have no gross weight and are not counted. Add their gross weight per case in Products.`,
+    missingNet: (n) =>
+      n === 1
+        ? '1 product has no net weight and is not counted in the net.'
+        : `${n} products have no net weight and are not counted in the net.`,
+    boxWeight: 'Gross weight per case',
+    boxWeightHint: "With the carton, as on the supplier's list.",
+    netWeight: 'Net weight per case',
+    netWeightHint: 'Contents only. Optional.',
+    netWeightAuto: (w) => `Empty = size × pack: ${w}`,
     unit: 'Unit',
-    contentHint: (w) => `Contents by size × pack: ${w}`,
     invalid: 'Type a number, for example 12.5',
   },
 
@@ -549,6 +558,21 @@ export const en: Messages = {
       'Saves the listed products that lack information to Excel, to ask the supplier for it.',
     exportNothing: 'None of the listed products lacks information.',
     exportFailed: 'The Excel file could not be created. Try again.',
+    supplierWeights: {
+      title: "Gross weights from the supplier's list",
+      intro: (n) =>
+        n === 1
+          ? "1 product does not have the list's gross weight per case. Check the change before loading it; products that already match are left as they are."
+          : `${n} products do not have the list's gross weight per case. Check the changes before loading them; products that already match are left as they are.`,
+      show: 'See the changes',
+      none: 'no weight',
+      load: (n) => (n === 1 ? 'Load 1 weight' : `Load ${n} weights`),
+      loaded: (n) =>
+        n === 1
+          ? '1 gross weight per case was loaded.'
+          : `${n} gross weights per case were loaded.`,
+      failed: 'The weights could not be loaded. Try again.',
+    },
     exportSheet: {
       sheetName: 'Missing data',
       title: 'Products with missing data',

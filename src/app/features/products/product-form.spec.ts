@@ -273,16 +273,16 @@ describe('ProductForm', () => {
     );
   });
 
-  it('takes the weight per case in the unit picked and shows the others', async () => {
+  it('takes the gross and net weight per case apart, each in its unit', async () => {
     await open('/products/new');
     type(page, 'Ref.', '52');
     type(page, 'Description', 'Plantain Chips');
     type(page, 'Size / unit', '28 OZ');
     type(page, 'Pack', '6');
     await harness.fixture.whenStable();
-    expect(page.textContent).toContain('Contents by size × pack: 10.5 lb · 4.76 kg');
+    expect(page.textContent).toContain('Empty = size × pack: 10.5 lb · 4.76 kg');
 
-    type(page, 'Weight per case', '12');
+    type(page, 'Gross weight per case', '12');
     const unit = page.querySelector<HTMLSelectElement>('#product-weight-unit')!;
     unit.value = 'kg';
     unit.dispatchEvent(new Event('input'));
@@ -290,11 +290,21 @@ describe('ProductForm', () => {
     harness.detectChanges();
     await harness.fixture.whenStable();
     expect(page.textContent).toContain('= 26.46 lb · 423.29 oz · 12,000 g');
+    expect(page.textContent).toContain('Empty = size × pack');
+
+    type(page, 'Net weight per case', '10');
+    await harness.fixture.whenStable();
+    expect(page.textContent).toContain('= 160 oz · 4.54 kg · 4,535.92 g');
 
     await send();
     expect(products.save).toHaveBeenCalledWith(
       undefined,
-      expect.objectContaining({ boxWeight: 12, boxWeightUnit: 'kg' }),
+      expect.objectContaining({
+        boxWeight: 12,
+        boxWeightUnit: 'kg',
+        netWeight: 10,
+        netWeightUnit: 'lb',
+      }),
       { kind: 'keep' },
       undefined,
     );
