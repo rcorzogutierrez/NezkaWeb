@@ -46,9 +46,7 @@
             {{ t().products.sizes.title }}
           </h2>
           @if (s.changes.length) {
-            <p class="mt-1 text-sm text-ink-muted">
-              {{ t().products.sizes.intro(s.changes.length) }}
-            </p>
+            <p class="mt-1 text-sm text-ink-muted">{{ t().products.sizes.intro }}</p>
           }
         </div>
         @if (s.changes.length) {
@@ -80,32 +78,37 @@
           </ul>
         </div>
       }
-      @if (s.changes.length) {
-        <details class="mt-2">
-          <summary class="cursor-pointer text-sm font-semibold text-brand-700">
-            {{ t().products.sizes.show }}
-          </summary>
-          <ul class="mt-2 divide-y divide-brand-100 text-sm text-ink">
-            @for (c of s.changes; track c.product.id) {
-              <li class="flex flex-wrap justify-between gap-x-3 py-1.5">
-                <span class="min-w-0">{{ c.product.ref }} · {{ c.product.description }}</span>
-                <span class="text-right tabular-nums">
-                  <span class="text-ink-muted">{{ c.product.size }}</span>
-                  →
-                  <span class="font-semibold">{{ c.size }}</span>
-                  @if (c.sizeUnit === 'text') {
-                    <span class="ml-1 text-ink-muted">({{ t().products.sizes.measure }})</span>
-                  }
-                  @if (c.check; as check) {
-                    <span class="ml-1 block text-ink-muted">
-                      {{ check.worked }} / {{ check.written }} · {{ t().products.sizes.matches }}
+      @for (g of sizeGroups(); track g.kind) {
+        @if (g.items.length) {
+          <details class="mt-2">
+            <summary class="cursor-pointer text-sm font-semibold text-brand-700">
+              {{ t().products.sizes.groups[g.kind](g.items.length) }}
+            </summary>
+            <ul class="mt-2 divide-y divide-brand-100 text-sm text-ink">
+              @for (c of g.items; track c.product.id) {
+                <li class="flex flex-wrap justify-between gap-x-3 py-1.5">
+                  <span class="min-w-0">{{ c.product.ref }} · {{ c.product.description }}</span>
+                  <span class="text-right tabular-nums">
+                    <span class="block">
+                      <span class="text-ink-muted">{{ c.product.size }}</span>
+                      →
+                      <span class="font-semibold">{{ c.size }}</span>
+                      @if (c.others) {
+                        <span class="ml-1 text-ink-muted">= {{ c.others }}</span>
+                      }
                     </span>
-                  }
-                </span>
-              </li>
-            }
-          </ul>
-        </details>
+                    @if (c.check; as check) {
+                      <span class="block text-ink-muted">
+                        {{ t().products.sizes.written }}: {{ check.written }} ·
+                        {{ t().products.sizes.worked }}: {{ check.worked }} ✓
+                      </span>
+                    }
+                  </span>
+                </li>
+              }
+            </ul>
+          </details>
+        }
       }
     </section>
   }

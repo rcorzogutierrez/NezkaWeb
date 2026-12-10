@@ -39,6 +39,8 @@ describe('sizes', () => {
     ]);
     expect(changes).toHaveLength(1);
     expect(changes[0]).toMatchObject({
+      kind: 'two',
+      others: '189.09 g · 0.417 lb',
       size: '6.67 oz',
       sizeValue: 6.67,
       sizeUnit: 'oz',

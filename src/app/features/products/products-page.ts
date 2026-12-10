@@ -144,6 +144,13 @@ export class ProductsPage {
   // Sizes saved as free text become number + unit, after the person checks the changes.
   protected readonly sizes = computed(() => sortOutSizes(this.products() ?? []));
   protected readonly savingSizes = signal(false);
+  protected readonly sizeGroups = computed(() => {
+    const changes = this.sizes().changes;
+    return (['one', 'two', 'measure'] as const).map((kind) => ({
+      kind,
+      items: changes.filter((c) => c.kind === kind),
+    }));
+  });
 
   protected async saveSizes(): Promise<void> {
     const changes = this.sizes().changes;

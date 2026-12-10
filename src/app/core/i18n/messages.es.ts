@@ -562,13 +562,18 @@ export const es = {
     exportFailed: 'No se pudo crear el Excel. Inténtalo de nuevo.',
     sizes: {
       title: 'Ordenar los tamaños',
-      intro: (n: number) =>
-        n === 1
-          ? '1 producto pasa a tener el tamaño como número + unidad (o como medida). Revisa el cambio antes de guardarlo.'
-          : `${n} productos pasan a tener el tamaño como número + unidad (o como medida). Revisa los cambios antes de guardarlos.`,
-      show: 'Ver los cambios',
-      measure: 'medida',
-      matches: 'coincide',
+      intro:
+        'Cada tamaño queda como un número con su unidad y la app calcula las otras unidades. No se guarda nada hasta que aprietes el botón.',
+      groups: {
+        one: (n: number) =>
+          `${n} ${n === 1 ? 'solo cambia' : 'solo cambian'} cómo se escribe (por ejemplo 6 OZ → 6 oz)`,
+        two: (n: number) =>
+          `${n} ${n === 1 ? 'tenía' : 'tenían'} dos unidades: se queda la primera y la otra se calcula (revisamos que coincida)`,
+        measure: (n: number) =>
+          `${n} ${n === 1 ? 'es una medida' : 'son medidas'} (bolsas, film, paños): ${n === 1 ? 'queda' : 'quedan'} igual, sin calcular peso`,
+      },
+      written: 'escrito',
+      worked: 'calculado',
       save: (n: number) => (n === 1 ? 'Guardar 1 tamaño' : `Guardar ${n} tamaños`),
       saved: (n: number) =>
         n === 1
