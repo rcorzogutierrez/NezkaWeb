@@ -219,13 +219,18 @@
                 <th scope="col" class="px-3 py-3 max-md:hidden">{{ t().products.colSize }}</th>
                 <th scope="col" class="px-3 py-3 max-md:hidden">{{ t().products.colPack }}</th>
                 <th scope="col" class="px-3 py-3 text-right">{{ t().products.colPrice }}</th>
+                <th scope="col" class="w-px py-3 pr-4 pl-0">
+                  <span class="sr-only">{{ t().catalog.openDetail }}</span>
+                </th>
               </tr>
             </thead>
             <tbody class="divide-y divide-line">
               @for (p of pageRows(); track p.id) {
+                <!-- The whole row opens the detail for mouse and touch; keyboards use the name button. -->
                 <tr
-                  class="align-middle transition-colors hover:bg-brand-50/40"
+                  class="group cursor-pointer align-middle transition-colors hover:bg-brand-50/60"
                   [class.opacity-60]="!isIncluded(p)"
+                  (click)="onRowClick($event, p)"
                 >
                   <td class="py-2 pr-1 pl-4">
                     <label
@@ -261,11 +266,16 @@
                     </div>
                   </td>
                   <td class="px-3 py-2">
-                    <p class="font-semibold text-ink">
+                    <button
+                      type="button"
+                      class="text-left font-semibold text-ink group-hover:text-brand-700"
+                      [id]="'detail-' + p.id"
+                      (click)="openDetail(p)"
+                    >
                       <span class="text-ink-muted">{{ p.ref ? p.ref + '. ' : '' }}</span>{{
                         p.description
-                      }}
-                    </p>
+                      }}<span class="sr-only">, {{ t().catalog.openDetail }}</span>
+                    </button>
                     <p class="text-sm text-ink-muted tabular-nums">
                       {{ p.upc ? t().products.upc(p.upc) : t().products.noUpc }}
                       @if (!p.active) {
@@ -291,6 +301,9 @@
                       </span>
                     }
                   </td>
+                  <td class="py-2 pr-4 pl-0 text-ink-subtle group-hover:text-brand-600">
+                    <svg lucideChevronRight class="size-5" aria-hidden="true"></svg>
+                  </td>
                 </tr>
               }
             </tbody>
@@ -310,4 +323,17 @@
       }
     </section>
   </div>
+}
+
+@if (detail(); as d) {
+  <app-catalog-product-detail
+    [product]="d"
+    [position]="detailIndex() + 1"
+    [total]="shown().length"
+    [included]="isIncluded(d)"
+    [gap]="gapText(d)"
+    (move)="moveDetail($event)"
+    (toggled)="toggle(d, $event)"
+    (closed)="closeDetail()"
+  />
 }

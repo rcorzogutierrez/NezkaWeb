@@ -13,6 +13,7 @@ import {
 import { NgOptimizedImage } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import {
+  LucideChevronRight,
   LucideExternalLink,
   LucideFileDown,
   LucideImageOff,
@@ -37,6 +38,7 @@ import {
 } from '../../core/products/product';
 import { ProductsService } from '../../core/products/products.service';
 import { FormAlert } from '../../shared/ui/form-alert';
+import { CatalogProductDetail } from './product-detail';
 import { DEFAULT_PAGE_SIZE, Paginator, pageSlice } from '../../shared/ui/paginator';
 
 /** Pick the products and download or share the catalog PDF, with or without prices. */
@@ -45,6 +47,7 @@ import { DEFAULT_PAGE_SIZE, Paginator, pageSlice } from '../../shared/ui/paginat
   imports: [
     NgOptimizedImage,
     RouterLink,
+    LucideChevronRight,
     LucideExternalLink,
     LucideFileDown,
     LucideImageOff,
@@ -53,6 +56,7 @@ import { DEFAULT_PAGE_SIZE, Paginator, pageSlice } from '../../shared/ui/paginat
     LucideMessageCircle,
     LucideSearch,
     LucideShare2,
+    CatalogProductDetail,
     FormAlert,
     Paginator,
   ],
@@ -153,6 +157,41 @@ export class CatalogPage {
   protected readonly pageRows = computed(() =>
     pageSlice(this.shown(), this.page(), this.pageSize()),
   );
+
+  // The product shown in the detail dialog, if any. It walks `shown()`, the list on screen.
+  private readonly detailId = signal<string | null>(null);
+  protected readonly detailIndex = computed(() => {
+    const id = this.detailId();
+    return id ? this.shown().findIndex((p) => p.id === id) : -1;
+  });
+  protected readonly detail = computed(() => this.shown()[this.detailIndex()] ?? null);
+
+  protected openDetail(p: Product): void {
+    this.detailId.set(p.id);
+  }
+
+  /** A click anywhere on a row opens its detail, except on the checkbox. */
+  protected onRowClick(event: MouseEvent, p: Product): void {
+    if ((event.target as Element | null)?.closest('label, input, button, a')) return;
+    this.openDetail(p);
+  }
+
+  protected moveDetail(direction: -1 | 1): void {
+    const next = this.shown()[this.detailIndex() + direction];
+    if (next) this.detailId.set(next.id);
+  }
+
+  /** Back on the list, on the page of the last product seen, with focus on its row. */
+  protected closeDetail(): void {
+    const index = this.detailIndex();
+    const id = this.detailId();
+    this.detailId.set(null);
+    if (index < 0 || !id) return;
+    this.page.set(Math.floor(index / this.pageSize()) + 1);
+    afterNextRender(() => this.document.getElementById(`detail-${id}`)?.focus(), {
+      injector: this.injector,
+    });
+  }
 
   protected readonly busy = signal(false);
   protected readonly failed = signal(false);

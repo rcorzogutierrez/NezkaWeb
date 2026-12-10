@@ -1,0 +1,240 @@
+@let p = product();
+<!-- A click on the backdrop closes it; keyboard users have Esc and the close button. -->
+<!-- eslint-disable-next-line @angular-eslint/template/interactive-supports-focus -->
+<dialog
+  #dialog
+  aria-labelledby="product-detail-title"
+  class="m-0 h-dvh max-h-none w-dvw max-w-none flex-col overflow-hidden bg-white p-0 text-ink backdrop:bg-brand-900/55 open:flex md:m-auto md:h-fit md:max-h-[calc(100dvh-3rem)] md:w-[min(64rem,calc(100vw-3rem))] md:rounded-[1.25rem] md:shadow-panel"
+  (close)="closed.emit()"
+  (keydown)="onKey($event)"
+  (click)="onDialogClick($event)"
+>
+  <header
+    class="flex shrink-0 items-center gap-2 border-b border-line py-2 pr-2 pl-1 md:py-3 md:pr-3 md:pl-6"
+  >
+    <button
+      type="button"
+      class="btn-icon text-ink md:hidden"
+      [attr.aria-label]="t().catalog.detail.back"
+      (click)="close()"
+    >
+      <svg lucideArrowLeft class="size-6" aria-hidden="true"></svg>
+    </button>
+    <p class="flex-1 font-semibold text-ink md:hidden" aria-hidden="true">
+      {{ t().catalog.title }}
+    </p>
+    <p class="text-sm text-ink-muted tabular-nums max-md:pr-2 md:flex-1" aria-live="polite">
+      <span class="md:hidden">{{ t().catalog.detail.positionShort(position(), total()) }}</span>
+      <span class="max-md:hidden">{{ t().catalog.detail.position(position(), total()) }}</span>
+    </p>
+    <div class="flex gap-2 max-md:hidden">
+      <button
+        type="button"
+        class="btn-secondary w-11 px-0"
+        [attr.aria-label]="t().catalog.detail.previousProduct"
+        [disabled]="!hasPrevious()"
+        (click)="step(-1)"
+      >
+        <svg lucideChevronLeft class="size-5" aria-hidden="true"></svg>
+      </button>
+      <button
+        type="button"
+        class="btn-secondary w-11 px-0"
+        [attr.aria-label]="t().catalog.detail.nextProduct"
+        [disabled]="!hasNext()"
+        (click)="step(1)"
+      >
+        <svg lucideChevronRight class="size-5" aria-hidden="true"></svg>
+      </button>
+    </div>
+    <button
+      type="button"
+      class="btn-icon ml-2 text-ink max-md:hidden"
+      [attr.aria-label]="t().catalog.detail.close"
+      (click)="close()"
+    >
+      <svg lucideX class="size-6" aria-hidden="true"></svg>
+    </button>
+  </header>
+
+  <div class="min-h-0 flex-1 overflow-y-auto md:grid md:grid-cols-[minmax(0,27rem)_minmax(0,1fr)]">
+    <div class="px-4 pt-3 md:border-r md:border-line md:p-6">
+      <div
+        class="relative grid aspect-square max-h-[min(26rem,45dvh)] w-full place-items-center rounded-2xl border border-line bg-white md:max-h-none"
+      >
+        @if (p.photoUrl) {
+          <!-- A click on the photo zooms it too; the Ampliar button is the way for keyboards. -->
+          <!-- eslint-disable-next-line @angular-eslint/template/click-events-have-key-events, @angular-eslint/template/interactive-supports-focus -->
+          <div class="relative size-[calc(100%-1.5rem)] cursor-zoom-in" (click)="openZoom()">
+            <img
+              [ngSrc]="p.photoUrl"
+              [alt]="t().products.photoOf(p.description)"
+              fill
+              class="object-contain"
+              sizes="(min-width: 768px) 26rem, 100vw"
+            />
+          </div>
+          <button
+            type="button"
+            class="btn-secondary absolute right-3 bottom-3 bg-white px-3 shadow-sm max-md:w-11 max-md:px-0"
+            [attr.aria-label]="t().catalog.detail.zoomLabel(p.description)"
+            (click)="openZoom()"
+          >
+            <svg lucideZoomIn class="size-5" aria-hidden="true"></svg>
+            <span class="max-md:hidden" aria-hidden="true">{{ t().catalog.detail.zoom }}</span>
+          </button>
+        } @else {
+          <p class="flex flex-col items-center gap-2 text-ink-muted">
+            <svg lucideImageOff class="size-8 text-ink-subtle" aria-hidden="true"></svg>
+            {{ t().products.noPhoto }}
+          </p>
+        }
+      </div>
+    </div>
+
+    <div class="px-4 pt-4 pb-6 md:px-7 md:py-6">
+      @if (p.ref) {
+        <p class="font-bold text-ink-muted">{{ t().catalog.detail.ref(p.ref) }}</p>
+      }
+      <h2
+        id="product-detail-title"
+        tabindex="-1"
+        autofocus
+        class="text-[1.3125rem] leading-tight font-bold tracking-tight text-ink outline-hidden md:text-2xl"
+      >
+        {{ p.description }}
+      </h2>
+      <p class="mt-2 mb-4 flex flex-wrap items-baseline gap-x-2.5 md:mt-3 md:mb-5">
+        @if (p.pricePerBox) {
+          <span class="text-[1.625rem] font-bold text-brand-700 tabular-nums md:text-3xl">
+            {{ money(p.pricePerBox) }}
+          </span>
+          <span class="text-ink-muted tabular-nums">
+            {{ t().catalog.detail.perBox }}
+            @if (unit(); as u) {
+              · {{ t().catalog.detail.unitPrice(money(u)) }}
+            }
+          </span>
+        } @else {
+          <span class="text-lg font-semibold text-ink-muted">{{ t().catalog.detail.noPrice }}</span>
+        }
+      </p>
+
+      <dl
+        class="grid grid-cols-2 overflow-hidden rounded-xl border border-line [&>div]:border-line [&>div]:px-3.5 [&>div]:py-2.5 [&>div:nth-child(n+3)]:border-t [&>div:nth-child(odd)]:border-r"
+      >
+        <div>
+          <dt class="text-xs font-bold tracking-wide text-ink-muted uppercase">
+            {{ t().catalog.detail.upc }}
+          </dt>
+          <dd class="mt-0.5 font-semibold break-all tabular-nums">{{ p.upc || '—' }}</dd>
+        </div>
+        <div>
+          <dt class="text-xs font-bold tracking-wide text-ink-muted uppercase">
+            {{ t().catalog.detail.size }}
+          </dt>
+          <dd class="mt-0.5 font-semibold">
+            {{ p.size || '—' }}
+            @if (sizeOther()) {
+              <span class="block text-sm font-medium text-ink-muted tabular-nums">
+                {{ sizeOther() }}
+              </span>
+            }
+          </dd>
+        </div>
+        <div>
+          <dt class="text-xs font-bold tracking-wide text-ink-muted uppercase">
+            {{ t().catalog.detail.pack }}
+          </dt>
+          <dd class="mt-0.5 font-semibold tabular-nums">{{ p.pack || '—' }}</dd>
+        </div>
+        <div>
+          <dt class="text-xs font-bold tracking-wide text-ink-muted uppercase">
+            {{ t().catalog.detail.pallet }}
+          </dt>
+          <dd class="mt-0.5 font-semibold tabular-nums">{{ p.qtyPerPallet || '—' }}</dd>
+        </div>
+        <div>
+          <dt class="text-xs font-bold tracking-wide text-ink-muted uppercase">
+            {{ t().catalog.detail.boxWeight }}
+          </dt>
+          <dd class="mt-0.5 font-semibold tabular-nums">
+            @if (weight(); as w) {
+              {{ w.main }}
+              <span class="block text-sm font-medium text-ink-muted">{{ w.other }}</span>
+            } @else {
+              —
+            }
+          </dd>
+        </div>
+        <div>
+          <dt class="text-xs font-bold tracking-wide text-ink-muted uppercase">
+            {{ t().catalog.detail.status }}
+          </dt>
+          <dd class="mt-1">
+            <app-status-badge [active]="p.active">
+              {{ p.active ? t().products.active : t().products.inactive }}
+            </app-status-badge>
+          </dd>
+        </div>
+      </dl>
+
+      @if (p.notes) {
+        <h3 class="mt-4 text-xs font-bold tracking-wide text-ink-muted uppercase">
+          {{ t().catalog.detail.notes }}
+        </h3>
+        <p class="mt-1 whitespace-pre-line text-ink">{{ p.notes }}</p>
+      }
+
+      <div class="mt-5 flex flex-wrap items-center gap-3">
+        <label
+          class="flex flex-1 items-center gap-3 font-semibold text-ink"
+          [class.cursor-pointer]="!gap()"
+        >
+          <input
+            type="checkbox"
+            class="size-[1.125rem] accent-brand-600 enabled:cursor-pointer pointer-coarse:size-6"
+            [checked]="included()"
+            [disabled]="!!gap()"
+            (change)="toggled.emit($any($event.target).checked)"
+          />
+          {{ t().catalog.detail.include }}
+        </label>
+        <a class="btn-secondary px-4" [routerLink]="['/products', p.id]">
+          <svg lucidePencil class="size-4" aria-hidden="true"></svg>
+          {{ t().catalog.detail.edit }}
+        </a>
+      </div>
+      @if (gap()) {
+        <p class="mt-1.5 text-sm font-medium text-danger-700">
+          {{ t().catalog.skippedRow(gap()) }}
+        </p>
+      }
+    </div>
+  </div>
+
+  <footer class="flex shrink-0 gap-2 border-t border-line p-3 md:hidden">
+    <button
+      type="button"
+      class="btn-secondary flex-1 px-3"
+      [disabled]="!hasPrevious()"
+      (click)="step(-1)"
+    >
+      <svg lucideChevronLeft class="size-5" aria-hidden="true"></svg>
+      {{ t().catalog.detail.previous }}
+    </button>
+    <button
+      type="button"
+      class="btn-secondary flex-1 px-3"
+      [disabled]="!hasNext()"
+      (click)="step(1)"
+    >
+      {{ t().catalog.detail.next }}
+      <svg lucideChevronRight class="size-5" aria-hidden="true"></svg>
+    </button>
+  </footer>
+</dialog>
+
+@if (p.photoUrl) {
+  <app-photo-zoom [src]="p.photoUrl" [alt]="t().products.photoOf(p.description)" />
+}
