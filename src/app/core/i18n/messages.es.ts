@@ -146,6 +146,7 @@ export const es = {
     newEstimate: 'Nuevo estimado',
     newClient: 'Nuevo cliente',
     newProduct: 'Nuevo producto',
+    priceList: 'Lista de precios',
     summary: 'Resumen',
     clients: 'Clientes activos',
     clientsOf: (total: number) => `de ${total} en total`,

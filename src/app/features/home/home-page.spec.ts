@@ -70,7 +70,7 @@ describe('HomePage', () => {
     await open(testUser());
     expect(page.querySelector('h1')?.textContent).toMatch(/Good (morning|afternoon|evening), Ana/);
     const actions = [...page.querySelectorAll('nav a')].map((a) => a.getAttribute('href'));
-    expect(actions).toEqual(['/estimates/new', '/clients/new', '/products/new']);
+    expect(actions).toEqual(['/estimates/new', '/clients/new', '/products/new', '/price-list']);
   });
 
   it('shows the figures, recent estimates and what needs attention', async () => {
