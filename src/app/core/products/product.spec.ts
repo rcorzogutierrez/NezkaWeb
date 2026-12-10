@@ -3,6 +3,7 @@ import {
   formatMoney,
   matchesProductSearch,
   missingInfo,
+  withoutUpcPending,
   normalizeProduct,
   normalizeUpc,
   replaceProduct,
@@ -72,6 +73,17 @@ describe('product helpers', () => {
       boxWeight: 12,
     });
     expect(missingInfo(done)).toEqual(['upcToConfirm']);
+    expect(missingInfo({ ...done, notes: withoutUpcPending(done.notes) })).toEqual([]);
+  });
+
+  it('drops only the "UPC por confirmar" lines from the notes', () => {
+    const notes =
+      'REFRESCO DE LECHE, SABOR MANGO\nQTY PER CONTAINER: 1700\nUPC POR CONFIRMAR: 5 CÓDIGOS PARA 6 SABORES';
+    expect(withoutUpcPending(notes)).toBe(
+      'REFRESCO DE LECHE, SABOR MANGO\nQTY PER CONTAINER: 1700',
+    );
+    expect(withoutUpcPending('Upc por confirmar')).toBe('');
+    expect(withoutUpcPending('Sin cambios')).toBe('Sin cambios');
   });
 
   it('searches by description, ref and UPC without accents', () => {

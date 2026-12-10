@@ -758,6 +758,7 @@ export const en: Messages = {
       price: 'Price per case',
       priceHint: 'In dollars, for example 24.00',
       refHint: "The supplier's own (Nezka). Required.",
+      upcConfirmHint: 'It was "to be confirmed". Saving with the UPC filled in confirms it.',
       keptExisting: (name) => `${name} was kept as it was. The new one was not saved.`,
       replaced: (name) => `The product was replaced with the new details: ${name}.`,
       refTaken: 'Each reference belongs to one product only. Type another.',

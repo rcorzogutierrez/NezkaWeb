@@ -199,14 +199,32 @@ export const MISSING_INFO: readonly MissingInfo[] = [
   'boxWeight',
 ];
 
+const UPC_PENDING = /UPC POR CONFIRMAR/i;
+
+/** Whether the notes still say the UPC has to be confirmed. */
+export function upcPendingInNotes(notes: string): boolean {
+  return UPC_PENDING.test(notes);
+}
+
+/**
+ * The notes without the "UPC por confirmar" lines. Saving a product with its UPC filled in is
+ * the confirmation, so the reminder goes away with it.
+ */
+export function withoutUpcPending(notes: string): string {
+  return notes
+    .split('\n')
+    .filter((line) => !UPC_PENDING.test(line))
+    .join('\n')
+    .trim();
+}
+
 export function missingInfo(p: Product): MissingInfo[] {
   const missing: MissingInfo[] = [];
   if (!p.upc.trim()) missing.push('upc');
   if (!p.size.trim()) missing.push('size');
   if (!p.pack.trim()) missing.push('pack');
   if (!p.qtyPerPallet.trim()) missing.push('pallet');
-  if (p.upc.trim() && p.notes.toUpperCase().includes('UPC POR CONFIRMAR'))
-    missing.push('upcToConfirm');
+  if (p.upc.trim() && upcPendingInNotes(p.notes)) missing.push('upcToConfirm');
   if (!p.pricePerBox) missing.push('price');
   if (!p.photoUrl) missing.push('photo');
   if (!p.boxWeight) missing.push('boxWeight');
