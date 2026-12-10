@@ -2,6 +2,7 @@ import { Component, computed, inject, input, linkedSignal, signal } from '@angul
 import { NgOptimizedImage } from '@angular/common';
 import { Router, RouterLink } from '@angular/router';
 import {
+  LucideBarcode,
   LucideFileSpreadsheet,
   LucideImageOff,
   LucidePackage,
@@ -39,6 +40,7 @@ import {
   pendingSupplierWeights,
   unmatchedSupplierRows,
 } from '../../core/products/supplier-weights';
+import { pendingUpcConfirmations } from '../../core/products/upc-confirm';
 import { fold } from '../../core/clients/client';
 import { FormAlert } from '../../shared/ui/form-alert';
 import { type Notice, NoticeService } from '../../shared/ui/notice.service';
@@ -62,6 +64,7 @@ type MissingFilter = '' | 'any' | MissingInfo;
   imports: [
     NgOptimizedImage,
     RouterLink,
+    LucideBarcode,
     LucideFileSpreadsheet,
     LucideImageOff,
     LucidePackage,
@@ -187,6 +190,33 @@ export class ProductsPage {
   );
   protected readonly unmatchedRows = computed(() => unmatchedSupplierRows(this.products() ?? []));
   protected readonly loadingWeights = signal(false);
+
+  // Products with a UPC whose notes still say "UPC por confirmar": confirmed together once checked.
+  protected readonly pendingUpcs = computed(() => pendingUpcConfirmations(this.products() ?? []));
+  protected readonly upcsToConfirm = computed(() =>
+    this.pendingUpcs().filter((u) => !u.suspicious),
+  );
+  protected readonly suspiciousUpcs = computed(() =>
+    this.pendingUpcs().filter((u) => u.suspicious),
+  );
+  protected readonly confirmingUpcs = signal(false);
+
+  protected async confirmUpcs(): Promise<void> {
+    const ready = this.upcsToConfirm();
+    if (this.confirmingUpcs() || !ready.length) return;
+    this.confirmingUpcs.set(true);
+    try {
+      await this.productsService.setNotes(
+        ready.map(({ product, notes }) => ({ id: product.id, notes })),
+      );
+      const n = ready.length;
+      this.notice.set({ tone: 'success', text: () => this.t().products.upcConfirm.confirmed(n) });
+    } catch {
+      this.notice.set({ tone: 'error', text: () => this.t().products.upcConfirm.failed });
+    } finally {
+      this.confirmingUpcs.set(false);
+    }
+  }
 
   // Suggested categories for Refs 01 to 103, loaded once the person checks them.
   protected readonly suggestedCategories = computed(() => pendingCategories(this.products() ?? []));

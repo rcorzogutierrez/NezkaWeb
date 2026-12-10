@@ -221,6 +221,24 @@ export class ProductsService {
     }
   }
 
+  /** Replaces the notes of several products in one write (the "UPC por confirmar" reminder). */
+  async setNotes(items: readonly { readonly id: string; readonly notes: string }[]) {
+    if (!items.length) return;
+    const { db, doc, writeBatch, serverTimestamp } = await this.firestore.load();
+    const uid = this.auth.currentUser?.uid ?? null;
+    for (let i = 0; i < items.length; i += 400) {
+      const batch = writeBatch(db);
+      for (const { id, notes } of items.slice(i, i + 400)) {
+        batch.update(doc(db, PRODUCTS_COLLECTION, id), {
+          notes,
+          updatedAt: serverTimestamp(),
+          updatedBy: uid,
+        });
+      }
+      await batch.commit();
+    }
+  }
+
   /** Gives several products their size as number + unit (or a measure kept as text), in one write. */
   async setSizes(
     items: readonly {
