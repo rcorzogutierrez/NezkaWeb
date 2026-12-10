@@ -7,7 +7,7 @@ import { I18nService } from '../../core/i18n/i18n.service';
 type SummaryLine = WeightLine & Pick<EstimateLine, 'boxes' | 'ref' | 'description'>;
 
 /**
- * Volume (cube) of the boxes, and gross weight (boxes with their cartons, what customs asks for) and net weight (contents) of an
+ * Gross weight (boxes with their cartons, what customs asks for) and net weight (contents) of an
  * estimate's or invoice's goods, in kilograms and pounds. Each total is kept apart: a product
  * without a gross weight is listed in red, never filled in with its contents.
  */
@@ -19,7 +19,7 @@ type SummaryLine = WeightLine & Pick<EstimateLine, 'boxes' | 'ref' | 'descriptio
       <svg lucideWeight class="size-4" aria-hidden="true"></svg>
       {{ t().weight.title }}
     </p>
-    <dl class="mt-2 grid gap-x-6 gap-y-2 sm:grid-cols-3">
+    <dl class="mt-2 grid gap-x-6 gap-y-2 sm:grid-cols-2">
       <div>
         <dt class="text-sm font-semibold text-ink">{{ t().weight.gross }}</dt>
         <dd class="text-xl font-bold text-brand-700 tabular-nums">
@@ -37,15 +37,6 @@ type SummaryLine = WeightLine & Pick<EstimateLine, 'boxes' | 'ref' | 'descriptio
           {{ format(totals().net.lb) }} lb
         </dd>
         <dd class="text-sm text-ink-muted">{{ t().weight.netHint }}</dd>
-      </div>
-      <div>
-        <dt class="text-sm font-semibold text-ink">{{ t().boxSize.total }}</dt>
-        <dd class="text-xl font-bold text-ink tabular-nums">
-          {{ format(totals().volume.m3, 2) }} m³
-          <span class="text-ink-muted" aria-hidden="true">·</span>
-          {{ format(totals().volume.ft3) }} ft³
-        </dd>
-        <dd class="text-sm text-ink-muted">{{ t().boxSize.totalHint }}</dd>
       </div>
     </dl>
     @if (totals().gross.missing; as missing) {
@@ -78,21 +69,6 @@ type SummaryLine = WeightLine & Pick<EstimateLine, 'boxes' | 'ref' | 'descriptio
         </div>
       }
     }
-    @if (totals().volume.missing; as missing) {
-      @if (missing.length) {
-        <div class="mt-2 flex gap-2 rounded-lg bg-canvas px-3 py-2.5 text-sm text-ink">
-          <svg lucideInfo class="mt-0.5 size-4 shrink-0" aria-hidden="true"></svg>
-          <div>
-            <p class="font-semibold">{{ t().boxSize.missing(missing.length) }}</p>
-            <ul class="mt-1 list-disc pl-4">
-              @for (m of missing; track $index) {
-                <li>{{ m.ref ? m.ref + ' · ' : '' }}{{ m.description }}</li>
-              }
-            </ul>
-          </div>
-        </div>
-      }
-    }
   `,
   host: { class: 'block' },
 })
@@ -100,10 +76,7 @@ export class WeightSummary {
   readonly lines = input.required<readonly SummaryLine[]>();
   protected readonly t = inject(I18nService).t;
   protected readonly totals = computed(() => weightTotals(this.lines()));
-  protected format(n: number, digits = 1): string {
-    return n.toLocaleString('en-US', {
-      minimumFractionDigits: digits,
-      maximumFractionDigits: digits,
-    });
+  protected format(n: number): string {
+    return n.toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
   }
 }

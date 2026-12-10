@@ -133,9 +133,6 @@ export class ProductsPage {
   );
   protected readonly loadingWeights = signal(false);
   protected readonly weight = formatWeight;
-  protected toCm(inches: readonly number[]): string {
-    return inches.map((i) => formatWeight(i * 2.54)).join(' × ') + ' cm';
-  }
   protected conversions(lb: number): string {
     const all = convertWeight(lb, 'lb');
     return `${formatWeight(all.oz)} oz · ${formatWeight(all.kg)} kg · ${formatWeight(all.g)} g`;
@@ -147,11 +144,7 @@ export class ProductsPage {
     this.loadingWeights.set(true);
     try {
       await this.productsService.setBoxWeights(
-        pending.map(({ product, lb, weightChanges, inches }) => ({
-          id: product.id,
-          lb: weightChanges ? lb : null,
-          inches,
-        })),
+        pending.map(({ product, lb }) => ({ id: product.id, lb })),
       );
       const n = pending.length;
       this.notice.set({ tone: 'success', text: () => this.t().products.supplierWeights.loaded(n) });

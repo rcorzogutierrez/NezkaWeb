@@ -35,22 +35,6 @@ export const es = {
     invalid: 'Escribe un número, por ejemplo 12.5',
   },
 
-  boxSize: {
-    title: 'Medidas de la caja',
-    length: 'Largo',
-    width: 'Ancho',
-    height: 'Alto',
-    hint: 'Opcional. Por fuera de la caja; acepta 13 1/2. Sirve para el cubicaje.',
-    volume: (other: string, volume: string) => `= ${other} · Volumen: ${volume}`,
-    invalid: 'Escribe una medida, por ejemplo 13.5 o 13 1/2',
-    total: 'Volumen (cubicaje)',
-    totalHint: 'Largo × ancho × alto de cada caja × cajas.',
-    missing: (n: number) =>
-      n === 1
-        ? '1 producto sin medidas de caja: no está sumado en el volumen.'
-        : `${n} productos sin medidas de caja: no están sumados en el volumen.`,
-  },
-
   auth: {
     statement: 'Clientes, productos y proformas en un solo lugar.',
     pitch:
@@ -584,19 +568,16 @@ export const es = {
     exportNothing: 'A ninguno de los productos listados le falta información.',
     exportFailed: 'No se pudo crear el Excel. Inténtalo de nuevo.',
     supplierWeights: {
-      title: 'Pesos y medidas de la lista del proveedor',
+      title: 'Pesos brutos de la lista del proveedor',
       intro: (n: number) =>
         n === 1
-          ? '1 producto no tiene el peso bruto o las medidas de caja de la lista. Revisa el cambio antes de cargarlo; lo que ya coincide no se toca.'
-          : `${n} productos no tienen el peso bruto o las medidas de caja de la lista. Revisa los cambios antes de cargarlos; lo que ya coincide no se toca.`,
+          ? '1 producto no tiene el peso bruto por caja de la lista. Revisa el cambio antes de cargarlo; los que ya coinciden no se tocan.'
+          : `${n} productos no tienen el peso bruto por caja de la lista. Revisa los cambios antes de cargarlos; los que ya coinciden no se tocan.`,
       show: 'Ver los cambios',
       none: 'sin peso',
-      noSize: 'sin medidas',
-      load: (n: number) => (n === 1 ? 'Cargar 1 producto' : `Cargar ${n} productos`),
+      load: (n: number) => (n === 1 ? 'Cargar 1 peso' : `Cargar ${n} pesos`),
       loaded: (n: number) =>
-        n === 1
-          ? 'Se cargaron el peso y las medidas de 1 producto.'
-          : `Se cargaron el peso y las medidas de ${n} productos.`,
+        n === 1 ? 'Se cargó 1 peso bruto por caja.' : `Se cargaron ${n} pesos brutos por caja.`,
       failed: 'No se pudieron cargar los pesos. Inténtalo de nuevo.',
     },
     exportSheet: {

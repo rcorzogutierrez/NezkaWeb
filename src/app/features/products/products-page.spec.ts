@@ -200,25 +200,13 @@ describe('ProductsPage', () => {
   });
 
   it("loads the gross weights from the supplier's list after showing the changes", async () => {
-    await open('/products', [
-      mango,
-      testProduct({
-        ...guava,
-        boxWeight: 31.5,
-        boxLength: 15.5,
-        boxWidth: 11.5,
-        boxHeight: 10,
-      }),
-    ]);
+    await open('/products', [mango, testProduct({ ...guava, boxWeight: 31.5 })]);
     expect(page.textContent).toContain('1 product does not have the list');
     const change = page.querySelector('details li')!.textContent!.replace(/\s+/g, ' ');
     expect(change).toContain('no weight → 13 lb');
     expect(change).toContain('(208 oz · 5.9 kg · 5,896.7 g)');
     buttonByText(page, 'Load 1 weight').click();
     await harness.fixture.whenStable();
-    expect(change).toContain('no size → 19.5 × 13 × 8.5 in');
-    expect(products.setBoxWeights).toHaveBeenCalledWith([
-      { id: 'mango', lb: 13, inches: [19.5, 13, 8.5] },
-    ]);
+    expect(products.setBoxWeights).toHaveBeenCalledWith([{ id: 'mango', lb: 13 }]);
   });
 });

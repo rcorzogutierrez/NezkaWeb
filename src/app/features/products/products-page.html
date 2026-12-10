@@ -67,27 +67,15 @@
           @for (w of pending; track w.product.id) {
             <li class="flex flex-wrap justify-between gap-x-3 py-1.5">
               <span class="min-w-0">{{ w.product.ref }} · {{ w.product.description }}</span>
-              <span class="text-right tabular-nums">
-                <span class="block">
-                  <span class="text-ink-muted">{{
-                    w.currentLb === null
-                      ? t().products.supplierWeights.none
-                      : weight(w.currentLb) + ' lb'
-                  }}</span>
-                  →
-                  <span class="font-semibold">{{ weight(w.lb) }} lb</span>
-                  <span class="ml-1 text-ink-muted">({{ conversions(w.lb) }})</span>
-                </span>
-                @if (w.inches; as inches) {
-                  <span class="block">
-                    <span class="text-ink-muted">{{
-                      w.currentSize ?? t().products.supplierWeights.noSize
-                    }}</span>
-                    →
-                    <span class="font-semibold">{{ inches.join(' × ') }} in</span>
-                    <span class="ml-1 text-ink-muted">({{ toCm(inches) }})</span>
-                  </span>
-                }
+              <span class="tabular-nums">
+                <span class="text-ink-muted">{{
+                  w.currentLb === null
+                    ? t().products.supplierWeights.none
+                    : weight(w.currentLb) + ' lb'
+                }}</span>
+                →
+                <span class="font-semibold">{{ weight(w.lb) }} lb</span>
+                <span class="ml-1 text-ink-muted">({{ conversions(w.lb) }})</span>
               </span>
             </li>
           }

@@ -296,12 +296,6 @@ describe('ProductForm', () => {
     await harness.fixture.whenStable();
     expect(page.textContent).toContain('= 160 oz · 4.54 kg · 4,535.92 g');
 
-    type(page, 'Length', '19 1/2');
-    type(page, 'Width', '13');
-    type(page, 'Height', '8.5');
-    await harness.fixture.whenStable();
-    expect(page.textContent).toContain('= 49.53 × 33.02 × 21.59 cm · Volume: 1.25 ft³ · 0.0353 m³');
-
     await send();
     expect(products.save).toHaveBeenCalledWith(
       undefined,
@@ -310,10 +304,6 @@ describe('ProductForm', () => {
         boxWeightUnit: 'kg',
         netWeight: 10,
         netWeightUnit: 'lb',
-        boxLength: 19.5,
-        boxWidth: 13,
-        boxHeight: 8.5,
-        boxDimUnit: 'in',
       }),
       { kind: 'keep' },
       undefined,

@@ -332,24 +332,6 @@ describe('products', () => {
     );
   });
 
-  it('accepts the size of the box in inches or centimetres', async () => {
-    await assertSucceeds(
-      setDoc(
-        doc(as('beto'), 'products/d1'),
-        product('beto', { boxLength: 13.5, boxWidth: 9.5, boxHeight: 12.5, boxDimUnit: 'in' }),
-      ),
-    );
-    await assertFails(
-      setDoc(doc(as('beto'), 'products/x'), product('beto', { boxLength: -1, boxDimUnit: 'in' })),
-    );
-    await assertFails(
-      setDoc(doc(as('beto'), 'products/x'), product('beto', { boxHeight: '7', boxDimUnit: 'in' })),
-    );
-    await assertFails(
-      setDoc(doc(as('beto'), 'products/x'), product('beto', { boxWidth: 7, boxDimUnit: 'ft' })),
-    );
-  });
-
   it('accepts a net weight per case apart from the gross one', async () => {
     await assertSucceeds(
       setDoc(

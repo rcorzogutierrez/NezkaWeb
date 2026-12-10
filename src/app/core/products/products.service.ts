@@ -185,28 +185,16 @@ export class ProductsService {
     return ref.id;
   }
 
-  /**
-   * Gives several products their gross weight per case in pounds and, when given, their case
-   * size in inches, in one write.
-   */
-  async setBoxWeights(
-    items: readonly {
-      readonly id: string;
-      /** Null keeps the weight the product has. */
-      readonly lb: number | null;
-      readonly inches?: readonly [number, number, number] | null;
-    }[],
-  ) {
+  /** Gives several products their gross weight per case in pounds, in one write. */
+  async setBoxWeights(items: readonly { readonly id: string; readonly lb: number }[]) {
     if (!items.length) return;
     const { db, doc, writeBatch, serverTimestamp } = await this.firestore.load();
     const batch = writeBatch(db);
     const uid = this.auth.currentUser?.uid ?? null;
-    for (const { id, lb, inches } of items) {
+    for (const { id, lb } of items) {
       batch.update(doc(db, PRODUCTS_COLLECTION, id), {
-        ...(lb !== null ? { boxWeight: lb, boxWeightUnit: 'lb' } : {}),
-        ...(inches
-          ? { boxLength: inches[0], boxWidth: inches[1], boxHeight: inches[2], boxDimUnit: 'in' }
-          : {}),
+        boxWeight: lb,
+        boxWeightUnit: 'lb',
         updatedAt: serverTimestamp(),
         updatedBy: uid,
       });
