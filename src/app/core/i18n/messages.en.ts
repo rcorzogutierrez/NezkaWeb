@@ -37,6 +37,22 @@ export const en: Messages = {
     invalid: 'Type a number, for example 12.5',
   },
 
+  boxSize: {
+    title: 'Case size',
+    length: 'Length',
+    width: 'Width',
+    height: 'Height',
+    hint: 'Optional. Outside of the case; 13 1/2 works too. Used for the cubic volume.',
+    volume: (other, volume) => `= ${other} · Volume: ${volume}`,
+    invalid: 'Type a size, for example 13.5 or 13 1/2',
+    total: 'Volume (cube)',
+    totalHint: 'Length × width × height of each case × cases.',
+    missing: (n) =>
+      n === 1
+        ? '1 product has no case size and is not counted in the volume.'
+        : `${n} products have no case size and are not counted in the volume.`,
+  },
+
   auth: {
     statement: 'Clients, products and estimates in one place.',
     pitch:
@@ -559,13 +575,14 @@ export const en: Messages = {
     exportNothing: 'None of the listed products lacks information.',
     exportFailed: 'The Excel file could not be created. Try again.',
     supplierWeights: {
-      title: "Gross weights from the supplier's list",
+      title: "Weights and sizes from the supplier's list",
       intro: (n) =>
         n === 1
-          ? "1 product does not have the list's gross weight per case. Check the change before loading it; products that already match are left as they are."
-          : `${n} products do not have the list's gross weight per case. Check the changes before loading them; products that already match are left as they are.`,
+          ? "1 product does not have the list's gross weight or case size. Check the change before loading it; what already matches is left as it is."
+          : `${n} products do not have the list's gross weight or case size. Check the changes before loading them; what already matches is left as it is.`,
       show: 'See the changes',
       none: 'no weight',
+      noSize: 'no size',
       load: (n) => (n === 1 ? 'Load 1 weight' : `Load ${n} weights`),
       loaded: (n) =>
         n === 1

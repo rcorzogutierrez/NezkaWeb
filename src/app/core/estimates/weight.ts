@@ -1,4 +1,4 @@
-import type { Product, WeightUnit } from '../products/product';
+import type { LengthUnit, Product, WeightUnit } from '../products/product';
 import type { EstimateLine } from './estimate';
 
 /** Exact definitions: 1 lb = 453.59237 g and 1 oz = 1/16 lb = 28.349523125 g. */
@@ -88,7 +88,28 @@ export function netBoxGrams(line: WeightLine): number | null {
 }
 
 export type WeightLine = Pick<EstimateLine, 'kind' | 'size' | 'pack'> &
-  Partial<Pick<EstimateLine, 'boxWeight' | 'boxWeightUnit' | 'netWeight' | 'netWeightUnit'>>;
+  Partial<Pick<EstimateLine, 'boxWeight' | 'boxWeightUnit' | 'netWeight' | 'netWeightUnit'>> &
+  Partial<BoxSize>;
+
+/** Outside size of a box, as on the product. */
+export interface BoxSize {
+  readonly boxLength: number;
+  readonly boxWidth: number;
+  readonly boxHeight: number;
+  readonly boxDimUnit: LengthUnit;
+}
+
+export const CM_PER_UNIT: Record<LengthUnit, number> = { in: 2.54, cm: 1 };
+/** Exact: 1 ft = 30.48 cm. */
+export const CUBIC_CM_PER_CUBIC_FOOT = 30.48 ** 3;
+
+/** Cubic centimetres of one box, or null when a side is missing. */
+export function boxCubicCm(box: Partial<BoxSize>): number | null {
+  const { boxLength: l, boxWidth: w, boxHeight: h } = box;
+  if (!l || !w || !h || l <= 0 || w <= 0 || h <= 0) return null;
+  const cm = CM_PER_UNIT[box.boxDimUnit ?? 'in'];
+  return l * cm * (w * cm) * (h * cm);
+}
 
 /** Contents of one box from size × pack, ignoring a typed box weight. */
 export function contentGrams(line: Pick<EstimateLine, 'kind' | 'size' | 'pack'>): number | null {
@@ -104,11 +125,20 @@ export interface WeightTotal {
   readonly missing: readonly Pick<EstimateLine, 'ref' | 'description'>[];
 }
 
+export interface VolumeTotal {
+  readonly m3: number;
+  readonly ft3: number;
+  /** Lines with boxes whose product has no box size, so the total leaves them out. */
+  readonly missing: readonly Pick<EstimateLine, 'ref' | 'description'>[];
+}
+
 export interface WeightTotals {
   /** With the cartons: what customs asks for. */
   readonly gross: WeightTotal;
   /** Contents only. */
   readonly net: WeightTotal;
+  /** Space the boxes take (cubicaje). */
+  readonly volume: VolumeTotal;
 }
 
 type TotalLine = WeightLine & Pick<EstimateLine, 'boxes' | 'ref' | 'description'>;
@@ -131,19 +161,35 @@ function total(lines: readonly TotalLine[], perBox: (l: TotalLine) => number | n
 
 /** Gross and net weight of the goods on an estimate or invoice, each on its own. */
 export function weightTotals(lines: readonly TotalLine[]): WeightTotals {
-  return { gross: total(lines, grossBoxGrams), net: total(lines, netBoxGrams) };
+  let cc = 0;
+  const missing: Pick<EstimateLine, 'ref' | 'description'>[] = [];
+  for (const line of lines) {
+    if (line.boxes <= 0) continue;
+    const v = boxCubicCm(line);
+    if (v === null) missing.push({ ref: line.ref, description: line.description });
+    else cc += v * line.boxes;
+  }
+  return {
+    gross: total(lines, grossBoxGrams),
+    net: total(lines, netBoxGrams),
+    volume: {
+      m3: Math.round(cc / 10_000) / 100,
+      ft3: Math.round((cc / CUBIC_CM_PER_CUBIC_FOOT) * 10) / 10,
+      missing,
+    },
+  };
 }
 
 /**
  * Lines added before their product had a weight get the one the catalog has now, so a weight
  * typed today also counts on estimates and invoices made earlier. Gross and net are filled
- * separately.
+ * separately; the box size (for the volume) is always today's.
  */
 export function withCatalogWeights<L extends WeightLine & Pick<EstimateLine, 'productId'>>(
   lines: readonly L[],
   catalog: ReadonlyMap<
     string,
-    Pick<Product, 'boxWeight' | 'boxWeightUnit' | 'netWeight' | 'netWeightUnit'>
+    Pick<Product, 'boxWeight' | 'boxWeightUnit' | 'netWeight' | 'netWeightUnit'> & Partial<BoxSize>
   >,
 ): L[] {
   return lines.map((l) => {
@@ -155,6 +201,16 @@ export function withCatalogWeights<L extends WeightLine & Pick<EstimateLine, 'pr
     }
     if (!l.netWeight && p.netWeight) {
       out = { ...out, netWeight: p.netWeight, netWeightUnit: p.netWeightUnit };
+    }
+    // The box size always comes from the catalog: lines do not keep it.
+    if (boxCubicCm(p) !== null) {
+      out = {
+        ...out,
+        boxLength: p.boxLength,
+        boxWidth: p.boxWidth,
+        boxHeight: p.boxHeight,
+        boxDimUnit: p.boxDimUnit,
+      };
     }
     return out;
   });

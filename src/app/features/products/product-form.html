@@ -251,6 +251,49 @@
               </div>
             </div>
           </div>
+          <fieldset class="col-span-2 sm:col-span-6">
+            <legend class="mb-1.5 text-sm font-semibold text-ink">
+              {{ t().boxSize.title }}
+            </legend>
+            <div class="flex flex-wrap items-start gap-2">
+              <app-text-field
+                class="w-24"
+                [field]="productForm.length"
+                [label]="t().boxSize.length"
+                inputMode="decimal"
+                autocomplete="off"
+              />
+              <app-text-field
+                class="w-24"
+                [field]="productForm.width"
+                [label]="t().boxSize.width"
+                inputMode="decimal"
+                autocomplete="off"
+              />
+              <app-text-field
+                class="w-24"
+                [field]="productForm.height"
+                [label]="t().boxSize.height"
+                inputMode="decimal"
+                autocomplete="off"
+              />
+              <div class="w-24 shrink-0">
+                <label for="product-dim-unit" class="mb-1.5 block text-sm font-semibold text-ink">
+                  {{ t().weight.unit }}
+                </label>
+                <select
+                  id="product-dim-unit"
+                  class="field-select"
+                  [formField]="productForm.dimUnit"
+                >
+                  @for (u of lengthUnits; track u) {
+                    <option [value]="u">{{ u }}</option>
+                  }
+                </select>
+              </div>
+            </div>
+            <p class="mt-1 text-sm text-ink-muted">{{ boxSizeHint() }}</p>
+          </fieldset>
         </div>
       </section>
 

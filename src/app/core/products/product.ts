@@ -30,6 +30,11 @@ export type ProductData = Record<ProductTextField, string> & {
   /** Net weight of one box (contents only), typed by hand. 0 means size × pack. */
   netWeight: number;
   netWeightUnit: WeightUnit;
+  /** Outside size of one box in `boxDimUnit`, as typed. 0 when unknown. */
+  boxLength: number;
+  boxWidth: number;
+  boxHeight: number;
+  boxDimUnit: LengthUnit;
   active: boolean;
 };
 
@@ -37,6 +42,16 @@ export type ProductData = Record<ProductTextField, string> & {
 export const WEIGHT_UNITS = ['lb', 'oz', 'kg', 'g'] as const;
 export type WeightUnit = (typeof WEIGHT_UNITS)[number];
 export const MAX_BOX_WEIGHT = 100_000;
+
+/** Units the box size can be typed in. */
+export const LENGTH_UNITS = ['in', 'cm'] as const;
+export type LengthUnit = (typeof LENGTH_UNITS)[number];
+export const MAX_BOX_SIDE = 10_000;
+export const BOX_SIDES = ['boxLength', 'boxWidth', 'boxHeight'] as const;
+
+export function isLengthUnit(value: unknown): value is LengthUnit {
+  return (LENGTH_UNITS as readonly unknown[]).includes(value);
+}
 
 export function isWeightUnit(value: unknown): value is WeightUnit {
   return (WEIGHT_UNITS as readonly unknown[]).includes(value);
@@ -85,6 +100,10 @@ export function emptyProduct(): ProductData {
     boxWeightUnit: 'lb',
     netWeight: 0,
     netWeightUnit: 'lb',
+    boxLength: 0,
+    boxWidth: 0,
+    boxHeight: 0,
+    boxDimUnit: 'in',
     active: true,
   };
 }
@@ -106,6 +125,10 @@ export function toProduct(id: string, data: Record<string, unknown>): Product {
     boxWeightUnit: isWeightUnit(data['boxWeightUnit']) ? data['boxWeightUnit'] : 'lb',
     netWeight: Number.isFinite(net) && net > 0 ? net : 0,
     netWeightUnit: isWeightUnit(data['netWeightUnit']) ? data['netWeightUnit'] : 'lb',
+    boxLength: positive(data['boxLength']),
+    boxWidth: positive(data['boxWidth']),
+    boxHeight: positive(data['boxHeight']),
+    boxDimUnit: isLengthUnit(data['boxDimUnit']) ? data['boxDimUnit'] : 'in',
     active: data['active'] !== false,
     photoPath: typeof data['photoPath'] === 'string' ? data['photoPath'] : '',
     photoUrl: typeof data['photoUrl'] === 'string' ? data['photoUrl'] : '',
@@ -130,6 +153,10 @@ export function normalizeProduct(data: ProductData): ProductData {
     boxWeightUnit: data.boxWeightUnit,
     netWeight: data.netWeight > 0 ? Math.round(data.netWeight * 10_000) / 10_000 : 0,
     netWeightUnit: data.netWeightUnit,
+    boxLength: round4(data.boxLength),
+    boxWidth: round4(data.boxWidth),
+    boxHeight: round4(data.boxHeight),
+    boxDimUnit: data.boxDimUnit,
     active: data.active,
   };
 }
@@ -166,6 +193,19 @@ export function replaceProduct(current: ProductData, incoming: ProductData): Pro
     ...(incoming.netWeight > 0
       ? { netWeight: incoming.netWeight, netWeightUnit: incoming.netWeightUnit }
       : { netWeight: current.netWeight, netWeightUnit: current.netWeightUnit }),
+    ...(incoming.boxLength > 0 && incoming.boxWidth > 0 && incoming.boxHeight > 0
+      ? {
+          boxLength: incoming.boxLength,
+          boxWidth: incoming.boxWidth,
+          boxHeight: incoming.boxHeight,
+          boxDimUnit: incoming.boxDimUnit,
+        }
+      : {
+          boxLength: current.boxLength,
+          boxWidth: current.boxWidth,
+          boxHeight: current.boxHeight,
+          boxDimUnit: current.boxDimUnit,
+        }),
     active: incoming.active,
   };
 }
@@ -245,6 +285,39 @@ export function parseWeight(text: string): number | null {
   if (!/^\d+(\.\d{1,4})?$/.test(clean)) return null;
   const value = Number(clean);
   return value < MAX_BOX_WEIGHT ? value : null;
+}
+
+/**
+ * A side of the box as typed: "13.5", "13 1/2", "7 7/8" or "1/2". 0 when empty, null when it is
+ * not a length.
+ */
+export function parseLength(text: string): number | null {
+  const clean = text
+    .trim()
+    .replace(/["”″']+$/, '')
+    .trim();
+  if (!clean) return 0;
+  let value: number;
+  const mixed = /^(?:(\d+)\s+)?(\d+)\s*\/\s*(\d+)$/.exec(clean);
+  if (mixed) {
+    const den = Number(mixed[3]);
+    if (!den) return null;
+    value = Number(mixed[1] ?? 0) + Number(mixed[2]) / den;
+  } else if (/^\d+(\.\d{1,4})?$/.test(clean)) {
+    value = Number(clean);
+  } else {
+    return null;
+  }
+  return value < MAX_BOX_SIDE ? Math.round(value * 10_000) / 10_000 : null;
+}
+
+function positive(value: unknown): number {
+  const n = Number(value ?? 0);
+  return Number.isFinite(n) && n > 0 ? n : 0;
+}
+
+function round4(n: number): number {
+  return n > 0 ? Math.round(n * 10_000) / 10_000 : 0;
 }
 
 /** A stored weight back as text for the form, without trailing zeros: 12.5, not 12.5000. */

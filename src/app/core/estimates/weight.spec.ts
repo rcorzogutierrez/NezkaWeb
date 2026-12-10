@@ -72,6 +72,18 @@ describe('weight', () => {
     expect(t.gross.missing).toEqual([{ ref: 'R', description: 'D' }]);
   });
 
+  it('adds up the volume of the boxes and lists those without a size', () => {
+    const t = weightTotals([
+      line('250GR', '24', 10, { boxLength: 12, boxWidth: 12, boxHeight: 12, boxDimUnit: 'in' }),
+      line('250GR', '24', 2, { boxLength: 50, boxWidth: 40, boxHeight: 25, boxDimUnit: 'cm' }),
+      line('946ML', '12', 3, { ref: '68', description: 'VINEGAR' }),
+    ]);
+    // 10 ft³ (0.283 m³) + 2 × 0.05 m³.
+    expect(t.volume.ft3).toBe(13.5);
+    expect(t.volume.m3).toBe(0.38);
+    expect(t.volume.missing).toEqual([{ ref: '68', description: 'VINEGAR' }]);
+  });
+
   it('converts with exact factors', () => {
     const w = convertWeight(1, 'lb');
     expect(w.oz).toBe(16);

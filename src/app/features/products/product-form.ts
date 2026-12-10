@@ -34,10 +34,13 @@ import {
   type Product,
   type ProductData,
   type ProductTextField,
+  LENGTH_UNITS,
+  type LengthUnit,
   WEIGHT_UNITS,
   type WeightUnit,
   normalizeUpc,
   formatMoney,
+  parseLength,
   parseWeight,
   weightText,
   parsePrice,
@@ -47,7 +50,14 @@ import {
   unitPriceFromBox,
 } from '../../core/products/product';
 import { type PhotoChange, ProductsService } from '../../core/products/products.service';
-import { contentGrams, convertWeight, formatWeight } from '../../core/estimates/weight';
+import {
+  CM_PER_UNIT,
+  CUBIC_CM_PER_CUBIC_FOOT,
+  boxCubicCm,
+  contentGrams,
+  convertWeight,
+  formatWeight,
+} from '../../core/estimates/weight';
 import { FormAlert } from '../../shared/ui/form-alert';
 import { NoticeService } from '../../shared/ui/notice.service';
 import { TextField } from '../../shared/ui/text-field';
@@ -64,6 +74,11 @@ type ProductModel = Record<ProductTextField, string> & {
   /** Net box weight (contents) as typed; empty means size × pack. */
   netWeight: string;
   netWeightUnit: WeightUnit;
+  /** Box sides as typed ("13 1/2" too) and their unit. */
+  length: string;
+  width: string;
+  height: string;
+  dimUnit: LengthUnit;
   active: boolean;
 };
 
@@ -81,6 +96,10 @@ function toModel(p?: Product | null): ProductModel {
     weightUnit: p?.boxWeightUnit ?? 'lb',
     netWeight: weightText(p?.netWeight ?? 0),
     netWeightUnit: p?.netWeightUnit ?? 'lb',
+    length: weightText(p?.boxLength ?? 0),
+    width: weightText(p?.boxWidth ?? 0),
+    height: weightText(p?.boxHeight ?? 0),
+    dimUnit: p?.boxDimUnit ?? 'in',
     active: p?.active ?? true,
   };
 }
@@ -94,6 +113,10 @@ function toData({
   weightUnit,
   netWeight,
   netWeightUnit,
+  length,
+  width,
+  height,
+  dimUnit,
   ...rest
 }: ProductModel): ProductData {
   const pricePerUnit = unitManual ? (parsePrice(unitPrice) ?? 0) : 0;
@@ -105,6 +128,10 @@ function toData({
     boxWeightUnit: weightUnit,
     netWeight: parseWeight(netWeight) ?? 0,
     netWeightUnit,
+    boxLength: parseLength(length) ?? 0,
+    boxWidth: parseLength(width) ?? 0,
+    boxHeight: parseLength(height) ?? 0,
+    boxDimUnit: dimUnit,
   };
 }
 
@@ -277,6 +304,27 @@ export class ProductForm {
     const content = this.contentWeight();
     return content ? this.t().weight.netWeightAuto(content) : this.t().weight.netWeightHint;
   });
+  // Box size: three sides in inches or centimetres, with the volume and the other unit.
+  protected readonly lengthUnits = LENGTH_UNITS;
+  protected readonly boxSizeHint = computed(() => {
+    const { length, width, height, dimUnit } = this.model();
+    const sides = [length, width, height].map((s) => parseLength(s) ?? 0);
+    const cc = boxCubicCm({
+      boxLength: sides[0],
+      boxWidth: sides[1],
+      boxHeight: sides[2],
+      boxDimUnit: dimUnit,
+    });
+    if (cc === null) return this.t().boxSize.hint;
+    const other = dimUnit === 'in' ? 'cm' : 'in';
+    const factor = CM_PER_UNIT[dimUnit] / CM_PER_UNIT[other];
+    const converted = sides.map((s) => formatWeight(s * factor)).join(' × ');
+    return this.t().boxSize.volume(
+      `${converted} ${other}`,
+      `${formatWeight(cc / CUBIC_CM_PER_CUBIC_FOOT)} ft³ · ${formatWeight(cc / 1_000_000)} m³`,
+    );
+  });
+
   /** What the contents weigh by size × pack: the net weight when none is typed. */
   protected readonly contentWeight = computed(() => {
     const { size, pack } = this.model();
@@ -308,6 +356,9 @@ export class ProductForm {
       validate(path.unitPrice, ({ value }) =>
         parsePrice(value()) === null ? { kind: 'price' } : null,
       );
+      for (const side of [path.length, path.width, path.height]) {
+        validate(side, ({ value }) => (parseLength(value()) === null ? { kind: 'length' } : null));
+      }
       validate(path.netWeight, ({ value }) =>
         parseWeight(value()) === null ? { kind: 'weight' } : null,
       );

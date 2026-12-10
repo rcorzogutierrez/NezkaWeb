@@ -90,6 +90,8 @@ export class TextField {
         return this.t().products.form.priceInvalid;
       case 'weight':
         return this.t().weight.invalid;
+      case 'length':
+        return this.t().boxSize.invalid;
       case 'estimateNumber':
         return this.t().estimates.form.numberInvalid;
       case 'maxLength':

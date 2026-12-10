@@ -7,6 +7,7 @@ import {
   normalizeUpc,
   replaceProduct,
   sameRef,
+  parseLength,
   parsePrice,
   priceText,
   unitPrice,
@@ -151,5 +152,15 @@ describe('unitPrice', () => {
     expect(unitPrice({ pricePerUnit: 1.1, pricePerBox: 21, pack: '24' })).toBe(1.1);
     expect(unitPrice({ pricePerUnit: 0, pricePerBox: 21, pack: '24' })).toBe(0.88);
     expect(unitPrice({ pricePerUnit: 0, pricePerBox: 21, pack: 'N12' })).toBe(0);
+  });
+
+  it('reads case sides typed with fractions', () => {
+    expect(parseLength('13 1/2')).toBe(13.5);
+    expect(parseLength('7 7/8"')).toBe(7.875);
+    expect(parseLength('1/2')).toBe(0.5);
+    expect(parseLength('9.5')).toBe(9.5);
+    expect(parseLength('')).toBe(0);
+    expect(parseLength('abc')).toBeNull();
+    expect(parseLength('3/0')).toBeNull();
   });
 });

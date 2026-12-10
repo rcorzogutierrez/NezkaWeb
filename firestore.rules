@@ -128,11 +128,16 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
+    function boxSide(data, key) {
+      return !(key in data) || (data[key] is number && data[key] >= 0 && data[key] < 10000);
+    }
+
     // Products: every active user reads, creates and edits them; only administrators delete.
     function validProduct(data) {
       return data.keys().hasOnly(['ref', 'description', 'upc', 'size', 'pack', 'qtyPerPallet',
           'pricePerBox', 'pricePerUnit', 'boxWeight', 'boxWeightUnit', 'netWeight',
-          'netWeightUnit', 'notes', 'active', 'photoPath', 'photoUrl', 'photoThumb', 'createdAt', 'createdBy', 'updatedAt', 'updatedBy'])
+          'netWeightUnit', 'boxLength', 'boxWidth', 'boxHeight', 'boxDimUnit', 'notes', 'active',
+          'photoPath', 'photoUrl', 'photoThumb', 'createdAt', 'createdBy', 'updatedAt', 'updatedBy'])
         && data.description is string && data.description.size() > 0
         && data.description.size() <= 200
         && shortText(data, 'ref', 20)
@@ -150,6 +155,8 @@ service cloud.firestore {
         && (!('netWeight' in data) || (data.netWeight is number
           && data.netWeight >= 0 && data.netWeight < 100000))
         && (!('netWeightUnit' in data) || data.netWeightUnit in ['lb', 'oz', 'kg', 'g'])
+        && boxSide(data, 'boxLength') && boxSide(data, 'boxWidth') && boxSide(data, 'boxHeight')
+        && (!('boxDimUnit' in data) || data.boxDimUnit in ['in', 'cm'])
         && data.active is bool
         && shortText(data, 'photoPath', 300)
         && shortText(data, 'photoUrl', 1000)
