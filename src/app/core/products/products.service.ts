@@ -185,6 +185,23 @@ export class ProductsService {
     return ref.id;
   }
 
+  /** Gives several products their gross weight per case in pounds, in one write. */
+  async setBoxWeights(items: readonly { readonly id: string; readonly lb: number }[]) {
+    if (!items.length) return;
+    const { db, doc, writeBatch, serverTimestamp } = await this.firestore.load();
+    const batch = writeBatch(db);
+    const uid = this.auth.currentUser?.uid ?? null;
+    for (const { id, lb } of items) {
+      batch.update(doc(db, PRODUCTS_COLLECTION, id), {
+        boxWeight: lb,
+        boxWeightUnit: 'lb',
+        updatedAt: serverTimestamp(),
+        updatedBy: uid,
+      });
+    }
+    await batch.commit();
+  }
+
   /** Administrators only (enforced by the rules). Removes the photo too. */
   async remove(product: Product): Promise<void> {
     const { db, doc, deleteDoc } = await this.firestore.load();

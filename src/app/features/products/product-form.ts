@@ -47,7 +47,7 @@ import {
   unitPriceFromBox,
 } from '../../core/products/product';
 import { type PhotoChange, ProductsService } from '../../core/products/products.service';
-import { contentGrams, convertWeight, formatWeight } from '../../core/estimates/weight';
+import { convertWeight, formatWeight } from '../../core/estimates/weight';
 import { FormAlert } from '../../shared/ui/form-alert';
 import { NoticeService } from '../../shared/ui/notice.service';
 import { TextField } from '../../shared/ui/text-field';
@@ -254,14 +254,6 @@ export class ProductForm {
     return WEIGHT_UNITS.filter((u) => u !== weightUnit)
       .map((u) => `${formatWeight(all[u])} ${u}`)
       .join(' · ');
-  });
-  /** What the contents weigh by size × pack, to compare with the box weight. */
-  protected readonly contentWeight = computed(() => {
-    const { size, pack } = this.model();
-    const grams = contentGrams({ kind: 'product', size, pack });
-    if (grams === null) return null;
-    const all = convertWeight(grams, 'g');
-    return `${formatWeight(all.lb)} lb · ${formatWeight(all.kg)} kg`;
   });
 
   protected readonly error = signal<ErrorKey | null>(null);

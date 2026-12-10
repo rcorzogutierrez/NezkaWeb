@@ -65,14 +65,15 @@ export function packUnits(line: Pick<EstimateLine, 'kind' | 'pack'>): number | n
 }
 
 /**
- * Grams of one box (or one produce unit): the box weight typed on the product when there is
- * one, otherwise the contents worked out from size × pack. Null when neither is known.
+ * Gross grams of one box: what the box weighs with its carton, as typed on the product from the
+ * supplier's list. Produce is sold by weight ("50 lbs"), so its size is what it weighs. Null
+ * when nobody typed it: the gross weight is never made up from size × pack.
  */
 export function boxGrams(line: WeightLine): number | null {
   if (line.boxWeight && line.boxWeight > 0) {
     return line.boxWeight * GRAMS_PER_UNIT[line.boxWeightUnit ?? 'lb'];
   }
-  return contentGrams(line);
+  return line.kind === 'produce' ? contentGrams(line) : null;
 }
 
 export type WeightLine = Pick<EstimateLine, 'kind' | 'size' | 'pack'> &
@@ -98,7 +99,7 @@ export interface WeightTotals {
   readonly missing: readonly Pick<EstimateLine, 'ref' | 'description'>[];
 }
 
-/** Weight of the goods on an estimate or invoice. */
+/** Gross weight (with cartons) of the goods on an estimate or invoice. */
 export function weightTotals(
   lines: readonly (WeightLine & Pick<EstimateLine, 'boxes' | 'ref' | 'description'>)[],
 ): WeightTotals {

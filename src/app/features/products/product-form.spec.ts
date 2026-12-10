@@ -273,16 +273,16 @@ describe('ProductForm', () => {
     );
   });
 
-  it('takes the weight per case in the unit picked and shows the others', async () => {
+  it('takes the gross weight per case in the unit picked and shows the others', async () => {
     await open('/products/new');
     type(page, 'Ref.', '52');
     type(page, 'Description', 'Plantain Chips');
     type(page, 'Size / unit', '28 OZ');
     type(page, 'Pack', '6');
     await harness.fixture.whenStable();
-    expect(page.textContent).toContain('Contents by size × pack: 10.5 lb · 4.76 kg');
+    expect(page.textContent).not.toContain('size × pack');
 
-    type(page, 'Weight per case', '12');
+    type(page, 'Gross weight per case', '12');
     const unit = page.querySelector<HTMLSelectElement>('#product-weight-unit')!;
     unit.value = 'kg';
     unit.dispatchEvent(new Event('input'));

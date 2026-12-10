@@ -1,5 +1,6 @@
 import {
   GRAMS_PER_POUND,
+  contentGrams,
   convertWeight,
   formatWeight,
   lineGrams,
@@ -36,27 +37,30 @@ describe('weight', () => {
     }
   });
 
-  it('multiplies by the pack and the boxes, and skips unclear packs', () => {
-    expect(lineGrams(line('250GR', '24', 10))).toBe(60_000);
-    expect(lineGrams(line('120GR', '4/24PC', 10))).toBeNull();
-    expect(lineGrams({ ...line('50 lbs', '', 2), kind: 'produce' })).toBe(100 * GRAMS_PER_POUND);
+  it('works out the contents from size × pack, and skips unclear packs', () => {
+    expect(contentGrams(line('250GR', '24', 10))).toBe(6000);
+    expect(contentGrams(line('120GR', '4/24PC', 10))).toBeNull();
   });
 
-  it('prefers the weight per case typed on the product', () => {
+  it('uses only the gross weight per case typed on the product', () => {
     expect(lineGrams(line('946ML', '12', 4, { boxWeight: 25, boxWeightUnit: 'lb' }))).toBe(
       100 * GRAMS_PER_POUND,
     );
+    // Not typed: unknown, even when size × pack is known.
+    expect(lineGrams(line('250GR', '24', 10))).toBeNull();
+    // Produce is sold by weight: two 50 lb sacks weigh 100 lb.
+    expect(lineGrams({ ...line('50 lbs', '', 2), kind: 'produce' })).toBe(100 * GRAMS_PER_POUND);
   });
 
-  it('adds up kilos and pounds and lists what has no weight', () => {
+  it('adds up kilos and pounds and lists what has no gross weight', () => {
     const t = weightTotals([
-      line('250GR', '24', 10),
-      line('946ML', '12', 5, { ref: '68', description: 'VINEGAR' }),
+      line('250GR', '24', 10, { boxWeight: 6, boxWeightUnit: 'kg' }),
+      line('250GR', '24', 5, { ref: '17', description: 'SAZON' }),
       line('946ML', '12', 0),
     ]);
     expect(t.kg).toBe(60);
     expect(t.lb).toBe(132.3);
-    expect(t.missing).toEqual([{ ref: '68', description: 'VINEGAR' }]);
+    expect(t.missing).toEqual([{ ref: '17', description: 'SAZON' }]);
   });
 
   it('converts with exact factors', () => {

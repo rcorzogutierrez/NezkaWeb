@@ -13,16 +13,16 @@ export const es = {
     en: 'English',
   },
   weight: {
-    title: 'Peso total',
-    hint: 'Usa el peso por caja del producto; si no lo tiene, tamaño × pack × cajas (solo contenido, sin el cartón).',
+    title: 'Peso bruto total (con cartón)',
+    hint: 'Suma el peso bruto por caja de cada producto × cajas, como en la lista del proveedor.',
     missing: (n: number) =>
       n === 1
-        ? '1 producto sin peso: no está sumado. Ponle el peso por caja en Productos.'
-        : `${n} productos sin peso: no están sumados. Ponles el peso por caja en Productos.`,
-    boxWeight: 'Peso por caja',
-    boxWeightHint: 'Opcional. Escoge la unidad y calculamos las demás.',
+        ? '1 producto sin peso bruto por caja: no está sumado. Pónselo en Productos.'
+        : `${n} productos sin peso bruto por caja: no están sumados. Pónselo en Productos.`,
+    boxWeight: 'Peso bruto por caja',
+    boxWeightHint:
+      'Con el cartón, como en la lista del proveedor. Escoge la unidad y calculamos las demás.',
     unit: 'Unidad',
-    contentHint: (w: string) => `Contenido según tamaño × pack: ${w}`,
     invalid: 'Escribe un número, por ejemplo 12.5',
   },
 
@@ -558,6 +558,30 @@ export const es = {
       'Guarda en Excel los productos listados a los que les falta información, para pedírsela al proveedor.',
     exportNothing: 'A ninguno de los productos listados le falta información.',
     exportFailed: 'No se pudo crear el Excel. Inténtalo de nuevo.',
+    supplierWeights: {
+      title: 'Pesos brutos de la lista del proveedor',
+      intro: (n: number) =>
+        n === 1
+          ? '1 producto no tiene el peso bruto por caja de la lista. Revisa el cambio antes de cargarlo; los que ya coinciden no se tocan.'
+          : `${n} productos no tienen el peso bruto por caja de la lista. Revisa los cambios antes de cargarlos; los que ya coinciden no se tocan.`,
+      show: 'Ver los productos que se cargan',
+      unmatched: (n: number) =>
+        n === 1
+          ? '1 fila de la lista no coincidió con un producto: depúrala a mano.'
+          : `${n} filas de la lista no coincidieron con un producto: depúralas a mano.`,
+      reasons: {
+        whichProduct: 'No está claro a qué producto corresponde',
+        pack: 'El pack de la lista no es el del catálogo',
+        pallet: 'Es un pallet completo, no una caja',
+        notInCatalog: 'No está en el catálogo',
+        refNotFound: 'Esa Ref. no está en la app',
+      },
+      none: 'sin peso',
+      load: (n: number) => (n === 1 ? 'Cargar 1 peso' : `Cargar ${n} pesos`),
+      loaded: (n: number) =>
+        n === 1 ? 'Se cargó 1 peso bruto por caja.' : `Se cargaron ${n} pesos brutos por caja.`,
+      failed: 'No se pudieron cargar los pesos. Inténtalo de nuevo.',
+    },
     exportSheet: {
       sheetName: 'Datos faltantes',
       title: 'Productos con datos faltantes',

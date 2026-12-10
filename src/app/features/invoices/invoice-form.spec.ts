@@ -73,14 +73,13 @@ describe('Invoices', () => {
     }
   }
 
-  it('shows the total weight in kilos and pounds', async () => {
-    // Mango Pulp: 14 OZ × 24 × 10 cases = 210 lb.
+  it('does not make up the gross weight from size × pack', async () => {
     await open('/invoices/121286');
-    expect(page.textContent).toContain('95.3 kg');
-    expect(page.textContent).toContain('210.0 lb');
+    expect(page.textContent).not.toContain('210.0 lb');
+    expect(page.textContent).toContain('1 product has no gross weight per case');
   });
 
-  it('uses the weight per case typed on the product, even for older invoices', async () => {
+  it('uses the gross weight per case typed on the product, even for older invoices', async () => {
     await open('/invoices/121286', undefined, [
       testProduct({ boxWeight: 25, boxWeightUnit: 'lb' }),
     ]);
