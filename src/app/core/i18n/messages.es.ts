@@ -769,6 +769,7 @@ export const es = {
       price: 'Precio por caja',
       priceHint: 'En dólares, por ejemplo 24.00',
       refHint: 'La misma del proveedor (Nezka). Obligatoria.',
+      upcConfirmHint: 'Estaba "por confirmar". Al guardar con el UPC puesto, queda confirmado.',
       keptExisting: (name: string) => `Se mantuvo ${name} como estaba. El nuevo no se guardó.`,
       replaced: (name: string) => `Reemplazamos el producto con los datos nuevos: ${name}.`,
       refTaken: 'Cada referencia es de un solo producto. Escribe otra.',

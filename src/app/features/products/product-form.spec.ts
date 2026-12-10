@@ -29,6 +29,14 @@ const mango = testProduct({
   photoUrl: 'https://example.test/a.webp',
 });
 
+const coconut = testProduct({
+  id: 'coconut',
+  ref: '73',
+  description: 'Coconut Milk Drink',
+  upc: '8935374801682',
+  notes: 'COCONUT FLAVOR\nUPC POR CONFIRMAR: 5 CODES FOR 6 FLAVORS',
+});
+
 /** A browser that can decode pictures: jsdom has no createImageBitmap or canvas. */
 function fakeImageSupport() {
   vi.stubGlobal('createImageBitmap', async () => ({
@@ -53,7 +61,7 @@ describe('ProductForm', () => {
   let page: HTMLElement;
 
   async function open(url: string, role: 'admin' | 'user' = 'user') {
-    products = createProductsServiceMock([mango]);
+    products = createProductsServiceMock([mango, coconut]);
     TestBed.configureTestingModule({
       providers: [
         provideRouter(
@@ -407,6 +415,32 @@ describe('ProductForm', () => {
       expect.objectContaining({ pack: '12', pricePerBox: 24 }),
       { kind: 'keep' },
       mango,
+    );
+  });
+
+  it('confirms a UPC that was to be confirmed when the product is saved with it', async () => {
+    await open('/products/coconut');
+    expect(page.textContent).toContain('Saving with the UPC filled in confirms it.');
+    await send();
+    expect(products.save).toHaveBeenCalledWith(
+      'coconut',
+      expect.objectContaining({ upc: '8935374801682', notes: 'COCONUT FLAVOR' }),
+      { kind: 'keep' },
+      coconut,
+    );
+  });
+
+  it('keeps the reminder while the UPC is empty', async () => {
+    await open('/products/coconut');
+    type(page, 'UPC', '');
+    harness.fixture.detectChanges();
+    expect(page.textContent).not.toContain('Saving with the UPC filled in confirms it.');
+    await send();
+    expect(products.save).toHaveBeenCalledWith(
+      'coconut',
+      expect.objectContaining({ upc: '', notes: coconut.notes }),
+      { kind: 'keep' },
+      coconut,
     );
   });
 

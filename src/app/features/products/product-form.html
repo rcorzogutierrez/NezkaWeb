@@ -137,6 +137,7 @@
             class="col-span-1 sm:col-span-4"
             [field]="productForm.upc"
             [label]="t().products.form.upc"
+            [hint]="upcPending() ? t().products.form.upcConfirmHint : undefined"
             inputMode="numeric"
             autocomplete="off"
           />

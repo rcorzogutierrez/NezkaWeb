@@ -47,6 +47,8 @@ import {
   replaceProduct,
   unitPrice,
   unitPriceFromBox,
+  upcPendingInNotes,
+  withoutUpcPending,
 } from '../../core/products/product';
 import { type PhotoChange, ProductsService } from '../../core/products/products.service';
 import { canonicalCategory, categoryNames } from '../../core/products/category';
@@ -344,6 +346,12 @@ export class ProductForm {
       .join(' · ');
   });
 
+  /** The notes say the UPC is still to be confirmed and a UPC is typed. */
+  protected readonly upcPending = computed(() => {
+    const m = this.model();
+    return !!m.upc.trim() && upcPendingInNotes(m.notes);
+  });
+
   protected readonly error = signal<ErrorKey | null>(null);
   private readonly checked = signal<DuplicateWarning | null>(null);
   /** Products that already use this ref or UPC, once the person has been warned. */
@@ -383,6 +391,8 @@ export class ProductForm {
           const typed = toData(model);
           const data = {
             ...typed,
+            // Saving with the UPC filled in is the confirmation.
+            notes: typed.upc.trim() ? withoutUpcPending(typed.notes) : typed.notes,
             category: canonicalCategory(typed.category, categoryNames(this.allProducts() ?? [])),
           };
           const id = this.id();
