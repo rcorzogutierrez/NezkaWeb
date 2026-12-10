@@ -15,6 +15,7 @@ describe('missingDataSheet', () => {
       qtyPerPallet: '120',
       pricePerBox: 24,
       photoUrl: 'https://example.test/a.webp',
+      boxWeight: 12,
     });
     const lacking = testProduct({
       id: 'x',
@@ -34,6 +35,7 @@ describe('missingDataSheet', () => {
       'TAMAÑO / PESO',
       'PACK',
       'CAJAS / PALLET',
+      'PESO BRUTO / CAJA',
       'FOTO',
       'FALTA',
       'NOTAS',
@@ -47,11 +49,12 @@ describe('missingDataSheet', () => {
       'highlight',
       'highlight',
       'highlight',
+      'highlight',
       'alert',
       'wrap',
     ]);
     expect(row[2]?.value).toBe('00123');
-    expect(row[7]?.value).toBe('tamaño, pack, cajas/pallet, UPC por confirmar, foto');
+    expect(row[8]?.value).toBe('tamaño, pack, cajas/pallet, UPC por confirmar, foto, peso bruto');
     expect(JSON.stringify(sheet)).not.toContain('31.5');
     expect(missingDataFileName('2026-11-24')).toBe('Productos_datos_faltantes_2026-11-24.xlsx');
   });

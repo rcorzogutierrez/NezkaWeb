@@ -17,6 +17,7 @@ describe('summarize', () => {
       qtyPerPallet: '1',
       pricePerBox: 5,
       photoUrl: 'x',
+      boxWeight: 1,
     }),
     testProduct({ id: 'new', createdAt: at(3) }),
     testProduct({ id: 'gone', createdAt: at(9), active: false }),

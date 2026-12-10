@@ -543,6 +543,7 @@ export const es = {
       size: 'Sin tamaño / peso',
       pack: 'Sin pack',
       pallet: 'Sin cajas por pallet',
+      boxWeight: 'Sin peso bruto de caja',
     },
     missingShort: {
       upc: 'UPC',
@@ -552,12 +553,39 @@ export const es = {
       size: 'tamaño',
       pack: 'pack',
       pallet: 'cajas/pallet',
+      boxWeight: 'peso bruto',
     },
     exportMissing: 'Exportar faltantes',
     exportMissingHint:
       'Guarda en Excel los productos listados a los que les falta información, para pedírsela al proveedor.',
     exportNothing: 'A ninguno de los productos listados le falta información.',
     exportFailed: 'No se pudo crear el Excel. Inténtalo de nuevo.',
+    sizes: {
+      title: 'Ordenar los tamaños',
+      intro: (n: number) =>
+        n === 1
+          ? '1 producto pasa a tener el tamaño como número + unidad (o como medida). Revisa el cambio antes de guardarlo.'
+          : `${n} productos pasan a tener el tamaño como número + unidad (o como medida). Revisa los cambios antes de guardarlos.`,
+      show: 'Ver los cambios',
+      measure: 'medida',
+      matches: 'coincide',
+      save: (n: number) => (n === 1 ? 'Guardar 1 tamaño' : `Guardar ${n} tamaños`),
+      saved: (n: number) =>
+        n === 1
+          ? 'Se ordenó el tamaño de 1 producto.'
+          : `Se ordenaron los tamaños de ${n} productos.`,
+      failed: 'No se pudieron guardar los tamaños. Inténtalo de nuevo.',
+      review: (n: number) =>
+        n === 1
+          ? '1 producto no se toca: revísalo a mano en su formulario.'
+          : `${n} productos no se tocan: revísalos a mano en su formulario.`,
+      why: {
+        empty: 'Sin tamaño',
+        pieces: 'Peso por pieza × piezas',
+        mixed: 'Mezcla volumen y peso',
+        mismatch: 'Las dos unidades no coinciden',
+      },
+    },
     supplierWeights: {
       title: 'Pesos brutos de la lista del proveedor',
       intro: (n: number) =>
@@ -595,6 +623,7 @@ export const es = {
         size: 'TAMAÑO / PESO',
         pack: 'PACK',
         pallet: 'CAJAS / PALLET',
+        boxWeight: 'PESO BRUTO / CAJA',
         photo: 'FOTO',
         missing: 'FALTA',
         notes: 'NOTAS',
@@ -662,6 +691,22 @@ export const es = {
       upc: 'UPC',
       description: 'Descripción',
       size: 'Tamaño / unidad',
+      sizeUnit: 'Unidad del tamaño',
+      sizeHint: 'El peso o volumen de una unidad. Escoge la unidad y calculamos las demás.',
+      sizeTextHint: 'Medida (no es peso): se guarda tal cual, sin calcular.',
+      sizeReview:
+        'Este tamaño hay que revisarlo (por pieza, volumen y peso mezclados, o dos unidades que no coinciden). Escoge la unidad o déjalo como medida.',
+      sizeUnits: {
+        g: 'g',
+        kg: 'kg',
+        oz: 'oz',
+        lb: 'lb',
+        ml: 'ml',
+        L: 'L',
+        'fl oz': 'fl oz',
+        text: 'Medida (texto)',
+      },
+      sizeNumberInvalid: 'Escribe un número, por ejemplo 3.52, o escoge "Medida (texto)"',
       pack: 'Pack',
       price: 'Precio por caja',
       priceHint: 'En dólares, por ejemplo 24.00',

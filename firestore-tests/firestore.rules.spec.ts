@@ -302,6 +302,27 @@ describe('products', () => {
     );
   });
 
+  it('accepts the size as number + unit, or as a measure, and nothing else', async () => {
+    await assertSucceeds(
+      setDoc(
+        doc(as('beto'), 'products/s1'),
+        product('beto', { size: '3.52 oz', sizeValue: 3.52, sizeUnit: 'oz' }),
+      ),
+    );
+    await assertSucceeds(
+      setDoc(
+        doc(as('beto'), 'products/s2'),
+        product('beto', { size: '11.5X6.5X21', sizeValue: 0, sizeUnit: 'text' }),
+      ),
+    );
+    await assertFails(
+      setDoc(doc(as('beto'), 'products/x'), product('beto', { sizeValue: -1, sizeUnit: 'g' })),
+    );
+    await assertFails(
+      setDoc(doc(as('beto'), 'products/x'), product('beto', { sizeValue: 1, sizeUnit: 'gal' })),
+    );
+  });
+
   it('accepts a weight per case in lb, oz, kg or g, and nothing else', async () => {
     await assertSucceeds(
       setDoc(

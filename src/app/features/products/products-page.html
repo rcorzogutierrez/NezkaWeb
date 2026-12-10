@@ -33,6 +33,84 @@
   }
 </div>
 
+@if (sizes(); as s) {
+  @if (s.changes.length || s.review.length) {
+    <section
+      class="mt-6 rounded-2xl border border-brand-200 bg-brand-50 px-5 py-4"
+      aria-labelledby="sizes-title"
+    >
+      <div class="flex flex-wrap items-start justify-between gap-3">
+        <div class="max-w-2xl">
+          <h2 id="sizes-title" class="flex items-center gap-2 font-bold text-ink">
+            <svg lucideRuler class="size-[1.125rem]" aria-hidden="true"></svg>
+            {{ t().products.sizes.title }}
+          </h2>
+          @if (s.changes.length) {
+            <p class="mt-1 text-sm text-ink-muted">
+              {{ t().products.sizes.intro(s.changes.length) }}
+            </p>
+          }
+        </div>
+        @if (s.changes.length) {
+          <button
+            type="button"
+            class="btn-primary"
+            [attr.aria-busy]="savingSizes()"
+            [disabled]="savingSizes()"
+            (click)="saveSizes()"
+          >
+            {{ t().products.sizes.save(s.changes.length) }}
+          </button>
+        }
+      </div>
+      @if (s.review.length) {
+        <div class="mt-3 rounded-lg bg-white px-3 py-2.5 text-sm text-ink">
+          <p class="font-semibold">{{ t().products.sizes.review(s.review.length) }}</p>
+          <ul class="mt-1 divide-y divide-line">
+            @for (r of s.review; track r.product.id) {
+              <li class="flex flex-wrap justify-between gap-x-3 py-1">
+                <a class="link" [routerLink]="r.product.id"
+                  >{{ r.product.ref }} · {{ r.product.description }}</a
+                >
+                <span class="text-ink-muted"
+                  >{{ r.product.size || '—' }} · {{ t().products.sizes.why[r.why] }}</span
+                >
+              </li>
+            }
+          </ul>
+        </div>
+      }
+      @if (s.changes.length) {
+        <details class="mt-2">
+          <summary class="cursor-pointer text-sm font-semibold text-brand-700">
+            {{ t().products.sizes.show }}
+          </summary>
+          <ul class="mt-2 divide-y divide-brand-100 text-sm text-ink">
+            @for (c of s.changes; track c.product.id) {
+              <li class="flex flex-wrap justify-between gap-x-3 py-1.5">
+                <span class="min-w-0">{{ c.product.ref }} · {{ c.product.description }}</span>
+                <span class="text-right tabular-nums">
+                  <span class="text-ink-muted">{{ c.product.size }}</span>
+                  →
+                  <span class="font-semibold">{{ c.size }}</span>
+                  @if (c.sizeUnit === 'text') {
+                    <span class="ml-1 text-ink-muted">({{ t().products.sizes.measure }})</span>
+                  }
+                  @if (c.check; as check) {
+                    <span class="ml-1 block text-ink-muted">
+                      {{ check.worked }} / {{ check.written }} · {{ t().products.sizes.matches }}
+                    </span>
+                  }
+                </span>
+              </li>
+            }
+          </ul>
+        </details>
+      }
+    </section>
+  }
+}
+
 @if (supplierWeights(); as pending) {
   @if (pending.length) {
     <section
@@ -308,6 +386,9 @@
                     }
                   </span>
                   <span class="max-lg:hidden">{{ p.size }}</span>
+                  @if (otherUnit(p); as other) {
+                    <span class="block text-sm text-ink-subtle max-lg:hidden">{{ other }}</span>
+                  }
                 </td>
                 <td class="px-3 py-2 text-ink tabular-nums max-lg:hidden">{{ p.pack }}</td>
                 <td class="px-3 py-2 text-ink tabular-nums max-lg:hidden">{{ p.qtyPerPallet }}</td>

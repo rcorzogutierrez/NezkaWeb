@@ -277,7 +277,7 @@ describe('ProductForm', () => {
     await open('/products/new');
     type(page, 'Ref.', '52');
     type(page, 'Description', 'Plantain Chips');
-    type(page, 'Size / unit', '28 OZ');
+    type(page, 'Size / unit', '28');
     type(page, 'Pack', '6');
     await harness.fixture.whenStable();
     expect(page.textContent).not.toContain('size × pack');
@@ -295,6 +295,51 @@ describe('ProductForm', () => {
     expect(products.save).toHaveBeenCalledWith(
       undefined,
       expect.objectContaining({ boxWeight: 12, boxWeightUnit: 'kg' }),
+      { kind: 'keep' },
+      undefined,
+    );
+  });
+
+  it('takes the size as a number and a unit, and shows the other units', async () => {
+    await open('/products/new');
+    type(page, 'Ref.', '60');
+    type(page, 'Description', 'Wafer');
+    type(page, 'Size / unit', '3.52');
+    await harness.fixture.whenStable();
+    expect(page.textContent).toContain('= 99.79 g · 0.22 lb');
+
+    type(page, 'Size / unit', '3.52OZ');
+    await harness.fixture.whenStable();
+    expect(page.textContent).toContain('Type a number, for example 3.52');
+
+    type(page, 'Size / unit', '100');
+    const unit = page.querySelector<HTMLSelectElement>('#product-size-unit')!;
+    unit.value = 'g';
+    unit.dispatchEvent(new Event('input'));
+    unit.dispatchEvent(new Event('change'));
+    harness.detectChanges();
+    await send();
+    expect(products.save).toHaveBeenCalledWith(
+      undefined,
+      expect.objectContaining({ size: '100 g', sizeValue: 100, sizeUnit: 'g' }),
+      { kind: 'keep' },
+      undefined,
+    );
+  });
+
+  it('keeps a measure as text', async () => {
+    await open('/products/new');
+    type(page, 'Ref.', '51');
+    type(page, 'Description', 'Bags');
+    const unit = page.querySelector<HTMLSelectElement>('#product-size-unit')!;
+    unit.value = 'text';
+    unit.dispatchEvent(new Event('input'));
+    unit.dispatchEvent(new Event('change'));
+    type(page, 'Size / unit', '11.5X6.5X21');
+    await send();
+    expect(products.save).toHaveBeenCalledWith(
+      undefined,
+      expect.objectContaining({ size: '11.5X6.5X21', sizeValue: 0, sizeUnit: 'text' }),
       { kind: 'keep' },
       undefined,
     );
