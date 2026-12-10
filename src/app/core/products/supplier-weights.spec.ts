@@ -1,5 +1,5 @@
 import { emptyProduct, type Product } from './product';
-import { pendingSupplierWeights } from './supplier-weights';
+import { pendingSupplierWeights, unmatchedSupplierRows } from './supplier-weights';
 
 const product = (ref: string, extra: Partial<Product> = {}): Product => ({
   ...emptyProduct(),
@@ -33,5 +33,12 @@ describe('pendingSupplierWeights', () => {
   it('shows what changes for products with another weight', () => {
     const [w] = pendingSupplierWeights([product('01', { boxWeight: 5, boxWeightUnit: 'lb' })]);
     expect(w).toMatchObject({ lb: 4.85, currentLb: 5 });
+  });
+
+  it('lists the rows to sort out by hand, with the Refs missing in the app', () => {
+    const rows = unmatchedSupplierRows([product('01')]);
+    expect(rows.find((r) => r.name === 'Ref. 01')).toBeUndefined();
+    expect(rows).toContainEqual({ name: 'Ref. 02', lb: 13, reason: 'refNotFound' });
+    expect(rows).toContainEqual({ name: 'PALLET DE JUGO', lb: 2927.6, reason: 'pallet' });
   });
 });

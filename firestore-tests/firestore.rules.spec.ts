@@ -332,29 +332,6 @@ describe('products', () => {
     );
   });
 
-  it('accepts a net weight per case apart from the gross one', async () => {
-    await assertSucceeds(
-      setDoc(
-        doc(as('beto'), 'products/n1'),
-        product('beto', {
-          boxWeight: 14.1,
-          boxWeightUnit: 'lb',
-          netWeight: 12,
-          netWeightUnit: 'kg',
-        }),
-      ),
-    );
-    await assertFails(
-      setDoc(
-        doc(as('beto'), 'products/x'),
-        product('beto', { netWeight: -2, netWeightUnit: 'lb' }),
-      ),
-    );
-    await assertFails(
-      setDoc(doc(as('beto'), 'products/x'), product('beto', { netWeight: 2, netWeightUnit: 'st' })),
-    );
-  });
-
   it('people without access see nothing', async () => {
     await assertFails(getDoc(doc(as('carla'), 'products/p1')));
     await assertFails(getDoc(doc(anonymous(), 'products/p1')));

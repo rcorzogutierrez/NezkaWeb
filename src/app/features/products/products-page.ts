@@ -24,7 +24,10 @@ import {
 } from '../../core/products/product';
 import { ProductsService } from '../../core/products/products.service';
 import { convertWeight, formatWeight } from '../../core/estimates/weight';
-import { pendingSupplierWeights } from '../../core/products/supplier-weights';
+import {
+  pendingSupplierWeights,
+  unmatchedSupplierRows,
+} from '../../core/products/supplier-weights';
 import { FormAlert } from '../../shared/ui/form-alert';
 import { type Notice, NoticeService } from '../../shared/ui/notice.service';
 import {
@@ -131,6 +134,7 @@ export class ProductsPage {
   protected readonly supplierWeights = computed(() =>
     pendingSupplierWeights(this.products() ?? []),
   );
+  protected readonly unmatchedRows = computed(() => unmatchedSupplierRows(this.products() ?? []));
   protected readonly loadingWeights = signal(false);
   protected readonly weight = formatWeight;
   protected conversions(lb: number): string {

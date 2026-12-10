@@ -67,6 +67,39 @@ export const SUPPLIER_BOX_WEIGHTS_LB: readonly { readonly ref: string; readonly 
   { ref: '100', lb: 25.1 },
 ];
 
+/** Why a row of the list was not loaded. */
+export type UnmatchedReason = 'whichProduct' | 'pack' | 'pallet' | 'notInCatalog' | 'refNotFound';
+
+export interface UnmatchedRow {
+  /** As written on the list, or the Ref. when it is not in the app. */
+  readonly name: string;
+  readonly lb: number;
+  readonly reason: UnmatchedReason;
+}
+
+/** Rows of the list that did not match one product for sure: Rafa sorts them out by hand. */
+export const SUPPLIER_UNMATCHED: readonly UnmatchedRow[] = [
+  { name: 'SAZON COMPLETO', lb: 16.05, reason: 'whichProduct' },
+  { name: 'NEZKA WAFERS 40/100G', lb: 7.9, reason: 'pack' },
+  { name: 'MARGARINA VIGOR', lb: 14.75, reason: 'whichProduct' },
+  { name: 'MILK SHORT CAKE 27G/6U/26PKT', lb: 14.1, reason: 'pack' },
+  { name: 'SNACK CRAKERS BRAZIL', lb: 7.7, reason: 'whichProduct' },
+  { name: 'COCONUT WATER', lb: 27.55, reason: 'whichProduct' },
+  { name: 'PALLET DE JUGO', lb: 2927.6, reason: 'pallet' },
+  { name: 'SALTINE 12/454G', lb: 15.85, reason: 'notInCatalog' },
+  { name: 'CENTO TOMATO PASTE', lb: 20.7, reason: 'notInCatalog' },
+  { name: 'NATA DE COCO FLAVORED', lb: 26.65, reason: 'notInCatalog' },
+];
+
+/** The rows to sort out by hand: the fixed ones and the Refs of the list missing in the app. */
+export function unmatchedSupplierRows(products: readonly Product[]): UnmatchedRow[] {
+  const refs = new Set(products.map((p) => refKey(p.ref)));
+  const missing = SUPPLIER_BOX_WEIGHTS_LB.filter((w) => !refs.has(refKey(w.ref))).map(
+    (w): UnmatchedRow => ({ name: `Ref. ${w.ref}`, lb: w.lb, reason: 'refNotFound' }),
+  );
+  return [...missing, ...SUPPLIER_UNMATCHED];
+}
+
 export interface SupplierWeight {
   readonly product: Product;
   /** Gross weight per case on the list, in pounds. */

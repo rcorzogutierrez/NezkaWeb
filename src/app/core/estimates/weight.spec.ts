@@ -1,9 +1,9 @@
 import {
   GRAMS_PER_POUND,
+  contentGrams,
   convertWeight,
   formatWeight,
-  grossBoxGrams,
-  netBoxGrams,
+  lineGrams,
   unitGrams,
   weightTotals,
   withCatalogWeights,
@@ -37,39 +37,30 @@ describe('weight', () => {
     }
   });
 
-  it('works out the net weight from size × pack, and skips unclear packs', () => {
-    expect(netBoxGrams(line('250GR', '24', 10))).toBe(6000);
-    expect(netBoxGrams(line('120GR', '4/24PC', 10))).toBeNull();
-    expect(netBoxGrams({ ...line('50 lbs', '', 2), kind: 'produce' })).toBe(50 * GRAMS_PER_POUND);
+  it('works out the contents from size × pack, and skips unclear packs', () => {
+    expect(contentGrams(line('250GR', '24', 10))).toBe(6000);
+    expect(contentGrams(line('120GR', '4/24PC', 10))).toBeNull();
   });
 
-  it('prefers the net weight typed on the product', () => {
-    expect(netBoxGrams(line('946ML', '12', 4, { netWeight: 11, netWeightUnit: 'kg' }))).toBe(
-      11_000,
+  it('uses only the gross weight per case typed on the product', () => {
+    expect(lineGrams(line('946ML', '12', 4, { boxWeight: 25, boxWeightUnit: 'lb' }))).toBe(
+      100 * GRAMS_PER_POUND,
     );
+    // Not typed: unknown, even when size × pack is known.
+    expect(lineGrams(line('250GR', '24', 10))).toBeNull();
+    // Produce is sold by weight: two 50 lb sacks weigh 100 lb.
+    expect(lineGrams({ ...line('50 lbs', '', 2), kind: 'produce' })).toBe(100 * GRAMS_PER_POUND);
   });
 
-  it('never mixes gross and net', () => {
-    const typedGross = line('250GR', '24', 1, { boxWeight: 16.05, boxWeightUnit: 'lb' });
-    expect(grossBoxGrams(typedGross)).toBe(16.05 * GRAMS_PER_POUND);
-    expect(netBoxGrams(typedGross)).toBe(6000);
-    // No gross weight typed: it stays unknown even though the contents are known.
-    expect(grossBoxGrams(line('250GR', '24', 1))).toBeNull();
-    // Produce is sold by weight: a 50 lb sack weighs 50 lb.
-    expect(grossBoxGrams({ ...line('50 lbs', '', 1), kind: 'produce' })).toBe(50 * GRAMS_PER_POUND);
-  });
-
-  it('adds up gross and net apart and lists what each one lacks', () => {
+  it('adds up kilos and pounds and lists what has no gross weight', () => {
     const t = weightTotals([
-      line('250GR', '24', 10),
-      line('946ML', '12', 5, { ref: '68', description: 'VINEGAR', boxWeight: 25 }),
+      line('250GR', '24', 10, { boxWeight: 6, boxWeightUnit: 'kg' }),
+      line('250GR', '24', 5, { ref: '17', description: 'SAZON' }),
       line('946ML', '12', 0),
     ]);
-    expect(t.net.kg).toBe(60);
-    expect(t.net.lb).toBe(132.3);
-    expect(t.net.missing).toEqual([{ ref: '68', description: 'VINEGAR' }]);
-    expect(t.gross.lb).toBe(125);
-    expect(t.gross.missing).toEqual([{ ref: 'R', description: 'D' }]);
+    expect(t.kg).toBe(60);
+    expect(t.lb).toBe(132.3);
+    expect(t.missing).toEqual([{ ref: '17', description: 'SAZON' }]);
   });
 
   it('converts with exact factors', () => {
@@ -80,29 +71,13 @@ describe('weight', () => {
     expect(formatWeight(convertWeight(1, 'kg').lb)).toBe('2.2');
   });
 
-  it('takes the catalog weights for lines saved without them, gross and net apart', () => {
-    const catalog = new Map([
-      [
-        'p1',
-        { boxWeight: 10, boxWeightUnit: 'kg' as const, netWeight: 0, netWeightUnit: 'lb' as const },
-      ],
-      [
-        'p3',
-        { boxWeight: 0, boxWeightUnit: 'lb' as const, netWeight: 8, netWeightUnit: 'lb' as const },
-      ],
-    ]);
-    const [a, b, c] = withCatalogWeights(
-      [
-        line('946ML', '12', 1, { productId: 'p1' }),
-        line('946ML', '12', 1, { productId: 'p2' }),
-        line('946ML', '12', 1, { productId: 'p3' }),
-      ],
+  it('takes the catalog weight for lines saved without one', () => {
+    const catalog = new Map([['p1', { boxWeight: 10, boxWeightUnit: 'kg' as const }]]);
+    const [a, b] = withCatalogWeights(
+      [line('946ML', '12', 1, { productId: 'p1' }), line('946ML', '12', 1, { productId: 'p2' })],
       catalog,
     );
     expect(a).toMatchObject({ boxWeight: 10, boxWeightUnit: 'kg' });
-    expect(a).not.toHaveProperty('netWeight');
     expect(b).not.toHaveProperty('boxWeight');
-    expect(c).toMatchObject({ netWeight: 8 });
-    expect(c).not.toHaveProperty('boxWeight');
   });
 });

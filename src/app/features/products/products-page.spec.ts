@@ -205,6 +205,8 @@ describe('ProductsPage', () => {
     const change = page.querySelector('details li')!.textContent!.replace(/\s+/g, ' ');
     expect(change).toContain('no weight → 13 lb');
     expect(change).toContain('(208 oz · 5.9 kg · 5,896.7 g)');
+    expect(page.textContent).toContain('SAZON COMPLETO');
+    expect(page.textContent).toContain('Not clear which product it is');
     buttonByText(page, 'Load 1 weight').click();
     await harness.fixture.whenStable();
     expect(products.setBoxWeights).toHaveBeenCalledWith([{ id: 'mango', lb: 13 }]);
