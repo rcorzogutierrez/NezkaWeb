@@ -147,6 +147,7 @@ export const en: Messages = {
     newEstimate: 'New estimate',
     newClient: 'New client',
     newProduct: 'New product',
+    priceList: 'Price list',
     summary: 'Summary',
     clients: 'Active clients',
     clientsOf: (total: number) => `of ${total} in total`,
