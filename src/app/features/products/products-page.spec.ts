@@ -36,11 +36,14 @@ describe('ProductsPage', () => {
   let page: HTMLElement;
   const files = { download: vi.fn() };
 
+  let products: ReturnType<typeof createProductsServiceMock>;
+
   async function open(url: string, list = [mango, guava, old]) {
+    products = createProductsServiceMock(list);
     TestBed.configureTestingModule({
       providers: [
         provideRouter([{ path: 'products', component: ProductsPage }], withComponentInputBinding()),
-        provideProductsServiceMock(createProductsServiceMock(list)),
+        provideProductsServiceMock(products),
         { provide: PdfService, useValue: files },
       ],
     });
@@ -194,5 +197,16 @@ describe('ProductsPage', () => {
       const xml = new TextDecoder().decode(await blob.arrayBuffer());
       expect(xml).toContain('Item 60');
     });
+  });
+
+  it("loads the gross weights from the supplier's list after showing the changes", async () => {
+    await open('/products', [mango, testProduct({ ...guava, boxWeight: 31.5 })]);
+    expect(page.textContent).toContain('1 product does not have the list');
+    const change = page.querySelector('details li')!.textContent!.replace(/\s+/g, ' ');
+    expect(change).toContain('no weight → 13 lb');
+    expect(change).toContain('(208 oz · 5.9 kg · 5,896.7 g)');
+    buttonByText(page, 'Load 1 weight').click();
+    await harness.fixture.whenStable();
+    expect(products.setBoxWeights).toHaveBeenCalledWith([{ id: 'mango', lb: 13 }]);
   });
 });

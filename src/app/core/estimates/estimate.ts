@@ -35,9 +35,12 @@ export interface EstimateLine {
   readonly pricePerUnit: number;
   /** Produce lines: the price on the Prices page when added (0 if it had none). */
   readonly listPrice: number;
-  /** The product's box weight when the line was added (0 when it had none). */
+  /** The product's gross box weight (with carton) when the line was added (0 when it had none). */
   readonly boxWeight?: number;
   readonly boxWeightUnit?: WeightUnit;
+  /** The product's net box weight (contents) typed by hand when added (0: size × pack). */
+  readonly netWeight?: number;
+  readonly netWeightUnit?: WeightUnit;
 }
 
 export function isProduceLine(line: Pick<EstimateLine, 'kind'>): boolean {
@@ -191,6 +194,8 @@ export function lineFromProduct(p: Product, boxes = 1): EstimateLine {
     pricePerUnit: p.pricePerUnit,
     boxWeight: p.boxWeight,
     boxWeightUnit: p.boxWeightUnit,
+    netWeight: p.netWeight,
+    netWeightUnit: p.netWeightUnit,
   };
 }
 
@@ -294,6 +299,8 @@ export function toLine(data: Record<string, unknown>): EstimateLine {
     listPrice: num(data, 'listPrice'),
     boxWeight: Math.max(0, num(data, 'boxWeight')),
     boxWeightUnit: isWeightUnit(data['boxWeightUnit']) ? data['boxWeightUnit'] : 'lb',
+    netWeight: Math.max(0, num(data, 'netWeight')),
+    netWeightUnit: isWeightUnit(data['netWeightUnit']) ? data['netWeightUnit'] : 'lb',
   };
 }
 
@@ -345,6 +352,8 @@ export function normalizeEstimate(data: EstimateData): EstimateData {
       listPrice: Math.round((l.listPrice || 0) * 100) / 100,
       boxWeight: l.boxWeight || 0,
       boxWeightUnit: l.boxWeightUnit ?? 'lb',
+      netWeight: l.netWeight || 0,
+      netWeightUnit: l.netWeightUnit ?? 'lb',
     })),
   };
 }
