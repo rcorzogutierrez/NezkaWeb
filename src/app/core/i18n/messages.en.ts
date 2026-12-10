@@ -223,6 +223,8 @@ export const en: Messages = {
     options: 'In the document',
     showPrices: 'Show prices',
     includeInactive: 'Include inactive products',
+    groupByCategory: 'Split by category',
+    groupByCategoryHint: 'Each category under its own title; products without one go last.',
     skipLegend: 'Incomplete products',
     skipNoPrice: 'Leave out products without a price',
     skipIncomplete: 'Leave out products without photo, UPC, size, pack or cases per pallet',
@@ -559,6 +561,22 @@ export const en: Messages = {
     missingLabel: 'Missing data',
     missingAll: 'With or without missing data',
     missingAny: 'Missing something',
+    categoryLabel: 'Category',
+    categoryAll: 'All categories',
+    categoryNone: 'No category',
+    categoryOption: (name, n) => `${name} (${n})`,
+    categories: {
+      title: 'Suggested categories',
+      intro: (n) =>
+        n === 1
+          ? '1 product without a category has a suggested one (Ref. 01 to 103). Check it before loading it; products that already have a category are left alone.'
+          : `${n} products without a category have a suggested one (Ref. 01 to 103). Check them before loading them; products that already have a category are left alone.`,
+      load: (n) => (n === 1 ? 'Load 1 category' : `Load ${n} categories`),
+      show: 'See the category of each product',
+      loaded: (n) =>
+        n === 1 ? 'Loaded the category of 1 product.' : `Loaded the category of ${n} products.`,
+      failed: "We couldn't load the categories. Try again.",
+    },
     missingFilter: {
       upc: 'No UPC',
       upcToConfirm: 'UPC to confirm',
@@ -768,6 +786,12 @@ export const en: Messages = {
       unitPriceUseAuto: (price, units) => `Back to automatic (${price}, case ÷ ${units})`,
       priceInvalid: 'Enter a valid price, for example 24.00.',
       pallet: 'Cases per pallet',
+      category: 'Category',
+      categoryNone: 'No category',
+      categoryNew: '+ New category…',
+      categoryHint: 'Used to filter in Products and Catalog.',
+      categoryNewHint: 'Type the name of the new category.',
+      categoryBack: 'Pick from the list',
       notes: 'Notes',
       notesHint: 'Ingredients, origin, certifications…',
       active: 'Active product',

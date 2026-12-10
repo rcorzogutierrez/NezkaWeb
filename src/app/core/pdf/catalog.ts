@@ -1,5 +1,6 @@
 import type { jsPDF } from 'jspdf';
 import { longDate } from '../estimates/estimate';
+import { groupByCategory } from '../products/category';
 import { type Product, unitPrice } from '../products/product';
 import {
   BLUE,
@@ -26,6 +27,8 @@ export interface CatalogInput {
   readonly date: string;
   /** Product photos by product id. */
   readonly photos: ReadonlyMap<string, PdfImage>;
+  /** Each category under its own title (in English), those without one last. */
+  readonly byCategory?: boolean;
 }
 
 const PHOTO_BOX = { w: 50, h: 44 };
@@ -33,6 +36,7 @@ const HEADER_H = 29;
 const PRICE_W = 52;
 const UNIT_W = 48;
 const TEXT = 7.6;
+const GROUP_H = 22;
 
 interface Column {
   readonly title: string[];
@@ -81,7 +85,13 @@ export function drawCatalog(doc: jsPDF, input: CatalogInput, brand: BrandImages)
   const p = new Painter(doc);
   const cols = columns(input.showPrices);
 
-  const rows = input.products.map((product) => {
+  const products = input.byCategory
+    ? groupByCategory(input.products).flatMap((g) =>
+        g.items.map((product, i) => ({ product, group: i === 0 ? g : null })),
+      )
+    : input.products.map((product) => ({ product, group: null }));
+
+  const rows = products.map(({ product, group }) => {
     const photo = input.photos.get(product.id) ?? null;
     const photoH = photo
       ? photo.height * Math.min(PHOTO_BOX.w / photo.width, PHOTO_BOX.h / photo.height)
@@ -94,7 +104,8 @@ export function drawCatalog(doc: jsPDF, input: CatalogInput, brand: BrandImages)
     const desc = p.lines(product.description, cols[1].w - prefixW, TEXT);
     const size = p.lines(product.size, cols[3].w - 4, 6.8);
     const textH = Math.max(Painter.height(desc.length, TEXT), Painter.height(size.length, 6.8));
-    return { product, photo, desc, size, prefixW, height: Math.max(30, photoH + 10, textH + 12) };
+    const height = Math.max(30, photoH + 10, textH + 12);
+    return { product, group, photo, desc, size, prefixW, height };
   });
 
   let page = 1;
@@ -102,14 +113,21 @@ export function drawCatalog(doc: jsPDF, input: CatalogInput, brand: BrandImages)
   companyHeading(p, brand);
   let y = titleBlock(p, input) + 14;
   y = tableHeader(p, cols, y);
-  rows.forEach((row, index) => {
-    if (y + row.height > CONTENT_BOTTOM) {
+  let stripe = 0;
+  rows.forEach((row) => {
+    // A category title never ends a page: it goes with its first product.
+    const titleH = row.group ? GROUP_H : 0;
+    if (y + titleH + row.height > CONTENT_BOTTOM) {
       doc.addPage();
       pageFrame(p, ++page, CATALOG_TITLE);
       y = tableHeader(p, cols, 30);
     }
+    if (row.group) {
+      y = groupTitle(p, row.group.title, row.group.items.length, y);
+      stripe = 0;
+    }
     const h = row.height;
-    if (index % 2 === 1) p.fill(MARGIN, y, CONTENT_W, h, ROW_ALT);
+    if (stripe++ % 2 === 1) p.fill(MARGIN, y, CONTENT_W, h, ROW_ALT);
     p.hline(MARGIN, MARGIN + CONTENT_W, y + h);
 
     const photo = cell(cols[0]);
@@ -161,6 +179,19 @@ export function drawCatalog(doc: jsPDF, input: CatalogInput, brand: BrandImages)
     y += h;
   });
   return page;
+}
+
+function groupTitle(p: Painter, title: string, count: number, y: number): number {
+  p.fill(MARGIN, y, CONTENT_W, GROUP_H, '#eef2fb');
+  p.fill(MARGIN, y, 3, GROUP_H, BLUE);
+  p.text(title.toUpperCase(), MARGIN + 12, y, CONTENT_W - 120, GROUP_H, 8.2, {
+    bold: true,
+    color: BLUE,
+  });
+  const label = `${count} product${count === 1 ? '' : 's'}`;
+  p.text(label, MARGIN, y, CONTENT_W - 10, GROUP_H, 6.8, { color: MUTED, align: 'right' });
+  p.hline(MARGIN, MARGIN + CONTENT_W, y + GROUP_H);
+  return y + GROUP_H;
 }
 
 function titleBlock(p: Painter, input: CatalogInput): number {

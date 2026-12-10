@@ -2,6 +2,8 @@ import {
   Component,
   DestroyRef,
   ElementRef,
+  Injector,
+  afterNextRender,
   computed,
   effect,
   inject,
@@ -47,6 +49,7 @@ import {
   unitPriceFromBox,
 } from '../../core/products/product';
 import { type PhotoChange, ProductsService } from '../../core/products/products.service';
+import { canonicalCategory, categoryNames } from '../../core/products/category';
 import { convertWeight, formatWeight } from '../../core/estimates/weight';
 import {
   SIZE_KINDS,
@@ -140,6 +143,9 @@ interface DuplicateWarning {
   readonly upc: Product | null;
 }
 
+/** Value of the category list that switches to typing a new one. */
+const NEW_CATEGORY = '\u0000new';
+
 const duplicateKey = (m: Pick<ProductModel, 'ref' | 'upc'>) =>
   `${m.ref.trim().toLowerCase()}|${normalizeUpc(m.upc)}`;
 
@@ -165,6 +171,7 @@ export class ProductForm {
   private readonly products = inject(ProductsService);
   private readonly notices = inject(NoticeService);
   private readonly router = inject(Router);
+  private readonly injector = inject(Injector);
   protected readonly t = inject(I18nService).t;
   protected readonly isAdmin = inject(AuthService).isAdmin;
 
@@ -187,6 +194,39 @@ export class ProductForm {
   protected readonly savedName = computed(() => this.existing.value()?.description ?? '');
 
   private readonly model = linkedSignal<ProductModel>(() => toModel(this.existing.value()));
+
+  // Category: picked from the list (approved ones and those other products use) or typed new.
+  private readonly allProducts = this.products.watchAll().products;
+  protected readonly newCategoryValue = NEW_CATEGORY;
+  protected readonly categoryOptions = computed(() => {
+    const current = this.model().category;
+    const names = categoryNames(this.allProducts() ?? []);
+    const clean = current.trim();
+    return clean && clean !== NEW_CATEGORY && !names.includes(canonicalCategory(clean, names))
+      ? [...names, clean]
+      : names;
+  });
+  protected readonly typingCategory = signal(false);
+  private readonly categoryInput = viewChild('categoryField', { read: ElementRef });
+
+  protected chooseCategory(value: string): void {
+    this.productForm.category().markAsDirty();
+    this.model.update((m) => ({ ...m, category: value === NEW_CATEGORY ? '' : value }));
+    if (value !== NEW_CATEGORY) return;
+    this.typingCategory.set(true);
+    afterNextRender(
+      () =>
+        (this.categoryInput()?.nativeElement as HTMLElement | undefined)
+          ?.querySelector('input')
+          ?.focus(),
+      { injector: this.injector },
+    );
+  }
+
+  protected backToCategoryList(): void {
+    this.model.update((m) => ({ ...m, category: '' }));
+    this.typingCategory.set(false);
+  }
 
   // The photo: kept, replaced by a prepared file, or removed. Saved together with the form.
   protected readonly photo = signal<PhotoChange>({ kind: 'keep' });
@@ -340,7 +380,11 @@ export class ProductForm {
         action: async (f) => {
           this.error.set(null);
           const model = f().value();
-          const data = toData(model);
+          const typed = toData(model);
+          const data = {
+            ...typed,
+            category: canonicalCategory(typed.category, categoryNames(this.allProducts() ?? [])),
+          };
           const id = this.id();
           const name = data.description.trim();
           try {
@@ -524,7 +568,7 @@ function compareRows(existing: Product, incoming: ProductData, t: Messages): Com
   };
   const text = (
     label: string,
-    key: 'ref' | 'description' | 'upc' | 'size' | 'pack' | 'qtyPerPallet' | 'notes',
+    key: 'ref' | 'description' | 'upc' | 'size' | 'pack' | 'qtyPerPallet' | 'notes' | 'category',
   ) => row(label, existing[key], incoming[key], result[key]);
   const status = (active: boolean) => (active ? f.compareActive : f.compareInactive);
   return [
@@ -546,6 +590,7 @@ function compareRows(existing: Product, incoming: ProductData, t: Messages): Com
       money(unitPrice(result)),
     ),
     text(f.pallet, 'qtyPerPallet'),
+    text(f.category, 'category'),
     text(f.notes, 'notes'),
     row(f.active, status(existing.active), status(incoming.active), status(result.active)),
   ];

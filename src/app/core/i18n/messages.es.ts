@@ -227,6 +227,8 @@ export const es = {
     options: 'En el documento',
     showPrices: 'Mostrar precios',
     includeInactive: 'Incluir productos inactivos',
+    groupByCategory: 'Separar por categoría',
+    groupByCategoryHint: 'Cada categoría con su título; las que no tienen van al final.',
     skipLegend: 'Productos incompletos',
     skipNoPrice: 'Omitir productos sin precio',
     skipIncomplete: 'Omitir productos sin foto, UPC, tamaño, pack o cajas por pallet',
@@ -568,6 +570,24 @@ export const es = {
     missingLabel: 'Datos que faltan',
     missingAll: 'Con o sin datos faltantes',
     missingAny: 'Les falta algún dato',
+    categoryLabel: 'Categoría',
+    categoryAll: 'Todas las categorías',
+    categoryNone: 'Sin categoría',
+    categoryOption: (name: string, n: number) => `${name} (${n})`,
+    categories: {
+      title: 'Categorías sugeridas',
+      intro: (n: number) =>
+        n === 1
+          ? '1 producto sin categoría tiene una sugerida (Ref. 01 a 103). Revísala antes de cargarla; los que ya tienen categoría no se tocan.'
+          : `${n} productos sin categoría tienen una sugerida (Ref. 01 a 103). Revísalas antes de cargarlas; los que ya tienen categoría no se tocan.`,
+      load: (n: number) => (n === 1 ? 'Cargar 1 categoría' : `Cargar ${n} categorías`),
+      show: 'Ver la categoría de cada producto',
+      loaded: (n: number) =>
+        n === 1
+          ? 'Cargamos la categoría de 1 producto.'
+          : `Cargamos la categoría de ${n} productos.`,
+      failed: 'No pudimos cargar las categorías. Inténtalo de nuevo.',
+    },
     missingFilter: {
       upc: 'Sin UPC',
       upcToConfirm: 'UPC por confirmar',
@@ -778,6 +798,12 @@ export const es = {
         `Volver al automático (${price}, caja ÷ ${units})`,
       priceInvalid: 'Escribe un precio válido, por ejemplo 24.00.',
       pallet: 'Cajas por pallet',
+      category: 'Categoría',
+      categoryNone: 'Sin categoría',
+      categoryNew: '+ Nueva categoría…',
+      categoryHint: 'Sirve para filtrar en Productos y Catálogo.',
+      categoryNewHint: 'Escribe el nombre de la categoría nueva.',
+      categoryBack: 'Elegir de la lista',
       notes: 'Notas',
       notesHint: 'Ingredientes, origen, certificaciones…',
       active: 'Producto activo',

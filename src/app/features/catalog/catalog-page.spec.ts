@@ -41,7 +41,7 @@ describe('CatalogPage', () => {
         provideProductsServiceMock(
           createProductsServiceMock([
             complete(),
-            complete({ id: 'guava', ref: '13', description: 'Guava Paste' }),
+            complete({ id: 'guava', ref: '13', description: 'Guava Paste', category: 'Despensa' }),
             complete({ id: 'old', ref: '14', description: 'Old Jam', active: false }),
             complete({ id: 'nopr', ref: '15', description: 'Coconut Water', pricePerBox: 0 }),
             complete({ id: 'nophoto', ref: '16', description: 'Plantain Chips', photoUrl: '' }),
@@ -83,6 +83,30 @@ describe('CatalogPage', () => {
       expect.any(Blob),
       expect.stringMatching(/^Catalogo_Elpidio_Jr_\d{4}-\d{2}-\d{2}\.pdf$/),
     );
+  });
+
+  it('makes the catalog of one category, split by category when asked', async () => {
+    const select = page.querySelector('#catalog-category') as HTMLSelectElement;
+    expect([...select.options].map((o) => o.textContent!.trim())).toContain('Despensa (1)');
+    select.value = 'Despensa';
+    select.dispatchEvent(new Event('change'));
+    await settle();
+    expect(page.textContent).toContain('1 product in the catalog');
+    const split = [...page.querySelectorAll('label')]
+      .find((l) => l.textContent?.includes('Split by category'))!
+      .querySelector('input')!;
+    split.click();
+    await settle();
+    buttonByText(page, 'Download PDF').click();
+    await settle();
+    const [products, , , byCategory] = pdf.catalog.mock.calls.at(-1) as unknown as [
+      { id: string }[],
+      boolean,
+      string,
+      boolean,
+    ];
+    expect(products.map((p) => p.id)).toEqual(['guava']);
+    expect(byCategory).toBe(true);
   });
 
   it('adds inactive products only when asked', async () => {

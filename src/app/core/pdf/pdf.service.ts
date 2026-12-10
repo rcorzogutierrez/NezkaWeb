@@ -80,13 +80,18 @@ export class PdfService {
   }
 
   /** The catalog of the given products, in that order, with or without prices. */
-  async catalog(products: readonly Product[], showPrices: boolean, date: string): Promise<Blob> {
+  async catalog(
+    products: readonly Product[],
+    showPrices: boolean,
+    date: string,
+    byCategory = false,
+  ): Promise<Blob> {
     const [lazy, brand, photos] = await Promise.all([
       import('./pdf.lazy'),
       this.brandImages(),
       this.imagesOf(new Map(products.filter((p) => p.photoThumb).map((p) => [p.id, p.photoThumb]))),
     ]);
-    return lazy.catalogPdf({ products, showPrices, date, photos }, brand);
+    return lazy.catalogPdf({ products, showPrices, date, photos, byCategory }, brand);
   }
 
   /** The fresh produce price list, in the given order. */

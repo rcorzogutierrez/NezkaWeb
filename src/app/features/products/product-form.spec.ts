@@ -114,6 +114,42 @@ describe('ProductForm', () => {
     expect(TestBed.inject(NoticeService).take()?.text()).toBe('Guava Paste was saved.');
   });
 
+  it('picks a category from the list or types a new one', async () => {
+    await open('/products/new');
+    type(page, 'Ref.', '500');
+    type(page, 'Description', 'Frozen Yuca');
+    const select = page.querySelector('#product-category') as HTMLSelectElement;
+    expect([...select.options].map((o) => o.textContent!.trim())).toEqual(
+      expect.arrayContaining(['No category', 'Galletas', '+ New category…']),
+    );
+    select.value = select.options[select.options.length - 1].value;
+    select.dispatchEvent(new Event('change'));
+    await harness.fixture.whenStable();
+    expect(document.activeElement).toBe(inputByLabel(page, 'Category'));
+    type(page, 'Category', '  congelados ');
+    await send();
+    expect(products.save).toHaveBeenCalledWith(
+      undefined,
+      expect.objectContaining({ category: 'congelados' }),
+      { kind: 'keep' },
+      undefined,
+    );
+  });
+
+  it('saves an approved category with its own spelling', async () => {
+    await open('/products/mango');
+    const select = page.querySelector('#product-category') as HTMLSelectElement;
+    select.value = 'Lácteos';
+    select.dispatchEvent(new Event('change'));
+    await send();
+    expect(products.save).toHaveBeenCalledWith(
+      'mango',
+      expect.objectContaining({ category: 'Lácteos' }),
+      { kind: 'keep' },
+      expect.anything(),
+    );
+  });
+
   it('leaves the reference empty for the person to type the supplier one', async () => {
     await open('/products/new');
     await harness.fixture.whenStable();

@@ -1,6 +1,7 @@
 import type { Timestamp } from 'firebase/firestore';
 import { type SizeKind, isSizeKind } from './size';
 import { fold } from '../clients/client';
+import { CATEGORY_MAX_LENGTH } from './category';
 
 /** Text fields of a product, as in the desktop app's product form. */
 export const PRODUCT_TEXT_FIELDS = [
@@ -11,6 +12,7 @@ export const PRODUCT_TEXT_FIELDS = [
   'pack',
   'qtyPerPallet',
   'notes',
+  'category',
 ] as const;
 
 export type ProductTextField = (typeof PRODUCT_TEXT_FIELDS)[number];
@@ -69,6 +71,7 @@ export const PRODUCT_MAX_LENGTH: Record<ProductTextField, number> = {
   pack: 40,
   qtyPerPallet: 40,
   notes: 2000,
+  category: CATEGORY_MAX_LENGTH,
 };
 
 export const MAX_PRICE = 1_000_000;

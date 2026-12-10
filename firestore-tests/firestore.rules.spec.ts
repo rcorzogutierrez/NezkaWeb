@@ -358,6 +358,23 @@ describe('products', () => {
     await assertFails(getDoc(doc(anonymous(), 'products/p1')));
   });
 
+  it('keeps a category of up to 40 characters', async () => {
+    await assertSucceeds(
+      setDoc(doc(as('beto'), 'products/c1'), product('beto', { category: 'Galletas' })),
+    );
+    await assertSucceeds(
+      updateDoc(doc(as('beto'), 'products/p1'), {
+        category: 'Lácteos',
+        updatedAt: serverTimestamp(),
+        updatedBy: 'beto',
+      }),
+    );
+    await assertFails(
+      setDoc(doc(as('beto'), 'products/x'), product('beto', { category: 'x'.repeat(41) })),
+    );
+    await assertFails(setDoc(doc(as('beto'), 'products/x'), product('beto', { category: 7 })));
+  });
+
   it('rejects bad prices, missing descriptions and photos outside the product folder', async () => {
     await assertFails(setDoc(doc(as('beto'), 'products/x'), product('beto', { pricePerBox: -1 })));
     await assertFails(

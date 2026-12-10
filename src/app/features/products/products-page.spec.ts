@@ -95,7 +95,7 @@ describe('ProductsPage', () => {
   it('filters by missing data', async () => {
     await open('/products?missing=photo');
     expect(names()).toEqual(['Guayaba en almíbar']);
-    const select = page.querySelector('select') as HTMLSelectElement;
+    const select = page.querySelector('#product-missing') as HTMLSelectElement;
     select.value = 'any';
     select.dispatchEvent(new Event('change'));
     await harness.fixture.whenStable();
@@ -256,5 +256,69 @@ describe('ProductsPage', () => {
     buttonByText(page, 'Load 1 weight').click();
     await harness.fixture.whenStable();
     expect(products.setBoxWeights).toHaveBeenCalledWith([{ id: 'mango', lb: 13 }]);
+  });
+  describe('categories', () => {
+    const cookie = testProduct({
+      id: 'cookie',
+      ref: '18',
+      description: 'Marie',
+      category: 'Galletas',
+    });
+    const juice = testProduct({
+      id: 'juice',
+      ref: '12',
+      description: 'Mango Nectar',
+      category: 'Bebidas',
+    });
+    const plain = testProduct({ id: 'plain', ref: '200', description: 'Sin nada' });
+
+    it('filters by category with the counts, and keeps it in the URL', async () => {
+      await open('/products', [cookie, juice, plain]);
+      const select = page.querySelector('#product-category') as HTMLSelectElement;
+      const options = [...select.options].map((o) => o.textContent!.trim());
+      expect(options).toContain('Galletas (1)');
+      expect(options).toContain('Despensa (0)');
+      expect(options.at(-1)).toBe('No category (1)');
+      select.value = 'Galletas';
+      select.dispatchEvent(new Event('change'));
+      await harness.fixture.whenStable();
+      expect(names()).toEqual(['Marie']);
+      expect(TestBed.inject(Router).url).toBe('/products?category=Galletas');
+      expect(rows()[0].textContent).toContain('Galletas');
+    });
+
+    it('lists the products without a category from the URL', async () => {
+      await open('/products?category=none', [cookie, juice, plain]);
+      expect(names()).toEqual(['Sin nada']);
+    });
+
+    it('offers the categories as chips for phones', async () => {
+      await open('/products', [cookie, juice, plain]);
+      const chips = [...page.querySelectorAll<HTMLInputElement>('[name=product-category-chip]')];
+      expect(chips[0].checked).toBe(true);
+      chips.find((c) => c.value === 'Bebidas')!.click();
+      await harness.fixture.whenStable();
+      expect(names()).toEqual(['Mango Nectar']);
+    });
+
+    it('loads the suggested categories after showing them, leaving the others alone', async () => {
+      await open('/products', [
+        testProduct({ id: 'a', ref: '01', description: 'Chicoticos' }),
+        testProduct({ id: 'b', ref: '7', description: 'Condensed' }),
+        testProduct({ id: 'c', ref: '18', description: 'Marie', category: 'Otra' }),
+        testProduct({ id: 'd', ref: '500', description: 'Nuevo' }),
+      ]);
+      const card = page.querySelector('[aria-labelledby=categories-title]')!;
+      expect(card.textContent).toContain('2 products without a category');
+      const listed = card.querySelector('details li')!.textContent!.replace(/\s+/g, ' ');
+      expect(listed).toContain('01 · Chicoticos');
+      expect(listed).toContain('Snacks y chips');
+      buttonByText(page, 'Load 2 categories').click();
+      await harness.fixture.whenStable();
+      expect(products.setCategories).toHaveBeenCalledWith([
+        { id: 'a', category: 'Snacks y chips' },
+        { id: 'b', category: 'Lácteos' },
+      ]);
+    });
   });
 });
