@@ -35,6 +35,21 @@
           />
           {{ t().catalog.includeInactive }}
         </label>
+        <label class="flex cursor-pointer items-start gap-3 text-[0.9375rem] text-ink">
+          <input
+            type="checkbox"
+            class="mt-0.5 size-[1.125rem] shrink-0 accent-brand-600"
+            aria-describedby="group-category-hint"
+            [checked]="groupByCategory()"
+            (change)="groupByCategory.set($any($event.target).checked)"
+          />
+          <span>
+            {{ t().catalog.groupByCategory }}
+            <span id="group-category-hint" class="block text-sm text-ink-muted">
+              {{ t().catalog.groupByCategoryHint }}
+            </span>
+          </span>
+        </label>
       </div>
       <fieldset class="mt-4 border-t border-line pt-4">
         <legend class="sr-only">{{ t().catalog.skipLegend }}</legend>
@@ -175,6 +190,26 @@
             [value]="search()"
             (input)="search.set($any($event.target).value)"
           />
+        </div>
+        <div class="max-sm:w-full">
+          <label for="catalog-category" class="sr-only">{{ t().products.categoryLabel }}</label>
+          <select
+            id="catalog-category"
+            class="h-11 w-full rounded-lg border border-line-strong bg-white pr-9 pl-3 text-sm font-medium text-ink focus:border-brand-600 focus:ring-3 focus:ring-brand-600/20 focus:outline-hidden"
+            (change)="category.set($any($event.target).value)"
+          >
+            <option value="" [selected]="category() === ''">
+              {{ t().products.categoryAll }}
+            </option>
+            @for (c of categories().names; track c.name) {
+              <option [value]="c.name" [selected]="category() === c.name">
+                {{ t().products.categoryOption(c.name, c.count) }}
+              </option>
+            }
+            <option [value]="noCategory" [selected]="category() === noCategory">
+              {{ t().products.categoryOption(t().products.categoryNone, categories().none) }}
+            </option>
+          </select>
         </div>
         <div class="flex gap-1" role="group" [attr.aria-label]="t().catalog.markVisibleHint">
           <button type="button" class="btn-ghost" (click)="markShown(true)">

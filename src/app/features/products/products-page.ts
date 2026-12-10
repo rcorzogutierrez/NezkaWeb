@@ -9,6 +9,7 @@ import {
   LucidePlus,
   LucideSearch,
   LucideRuler,
+  LucideTag,
   LucideWeight,
   LucideX,
 } from '@lucide/angular';
@@ -28,9 +29,17 @@ import { ProductsService } from '../../core/products/products.service';
 import { sizeConversions, sortOutSizes } from '../../core/products/size';
 import { convertWeight, formatWeight } from '../../core/estimates/weight';
 import {
+  NO_CATEGORY,
+  categoryCounts,
+  categoryNames,
+  matchesCategory,
+  pendingCategories,
+} from '../../core/products/category';
+import {
   pendingSupplierWeights,
   unmatchedSupplierRows,
 } from '../../core/products/supplier-weights';
+import { fold } from '../../core/clients/client';
 import { FormAlert } from '../../shared/ui/form-alert';
 import { type Notice, NoticeService } from '../../shared/ui/notice.service';
 import {
@@ -60,6 +69,7 @@ type MissingFilter = '' | 'any' | MissingInfo;
     LucidePlus,
     LucideSearch,
     LucideRuler,
+    LucideTag,
     LucideWeight,
     LucideX,
     FormAlert,
@@ -77,6 +87,7 @@ export class ProductsPage {
   readonly q = input<string>();
   readonly status = input<string>();
   readonly missing = input<string>();
+  readonly category = input<string>();
   readonly page = input<string>();
   readonly size = input<string>();
 
@@ -91,6 +102,9 @@ export class ProductsPage {
     const m = this.missing() ?? '';
     return m === 'any' || MISSING_INFO.includes(m as MissingInfo) ? (m as MissingFilter) : '';
   });
+  /** '' is every category, `none` the products without one, else a category name. */
+  protected readonly categoryFilter = linkedSignal(() => this.category()?.trim() ?? '');
+  protected readonly noCategory = NO_CATEGORY;
   protected readonly pageNumber = linkedSignal(() => pageOf(this.page()));
   protected readonly pageSize = linkedSignal(() => pageSizeOf(this.size()));
 
@@ -105,9 +119,41 @@ export class ProductsPage {
     return { all: list.length, active, inactive: list.length - active };
   });
 
+  /** Every category with how many products it has; the chosen one stays even if empty. */
+  protected readonly categories = computed(() => {
+    const list = this.products() ?? [];
+    const counts = categoryCounts(list);
+    const names = categoryNames(list);
+    const chosen = this.categoryFilter();
+    if (
+      chosen &&
+      chosen !== NO_CATEGORY &&
+      !names.some((n) => matchesCategory({ category: n }, chosen))
+    ) {
+      names.push(chosen);
+    }
+    return {
+      all: list.length,
+      none: counts.get(NO_CATEGORY) ?? 0,
+      names: names.map((name) => ({ name, count: counts.get(fold(name)) ?? 0 })),
+    };
+  });
+
+  /** The same choices as chips, for phones. */
+  protected readonly categoryChips = computed(() => {
+    const t = this.t().products;
+    const { names, none } = this.categories();
+    return [
+      { value: '', label: t.categoryAll },
+      ...names.map((c) => ({ value: c.name, label: c.name })),
+      ...(none ? [{ value: NO_CATEGORY, label: t.categoryNone }] : []),
+    ];
+  });
+
   protected readonly shown = computed(() => {
     const status = this.statusFilter();
     const missing = this.missingFilter();
+    const category = this.categoryFilter();
     const search = this.search();
     return (this.products() ?? [])
       .map((p) => ({ product: p, missing: missingInfo(p) }))
@@ -115,6 +161,7 @@ export class ProductsPage {
         ({ product, missing: lacks }) =>
           (status === 'all' || product.active === (status === 'active')) &&
           (missing === '' || (missing === 'any' ? lacks.length > 0 : lacks.includes(missing))) &&
+          matchesCategory(product, category) &&
           matchesProductSearch(product, search),
       );
   });
@@ -140,6 +187,27 @@ export class ProductsPage {
   );
   protected readonly unmatchedRows = computed(() => unmatchedSupplierRows(this.products() ?? []));
   protected readonly loadingWeights = signal(false);
+
+  // Suggested categories for Refs 01 to 103, loaded once the person checks them.
+  protected readonly suggestedCategories = computed(() => pendingCategories(this.products() ?? []));
+  protected readonly loadingCategories = signal(false);
+
+  protected async loadCategories(): Promise<void> {
+    const pending = this.suggestedCategories();
+    if (this.loadingCategories() || !pending.length) return;
+    this.loadingCategories.set(true);
+    try {
+      await this.productsService.setCategories(
+        pending.map(({ product, category }) => ({ id: product.id, category })),
+      );
+      const n = pending.length;
+      this.notice.set({ tone: 'success', text: () => this.t().products.categories.loaded(n) });
+    } catch {
+      this.notice.set({ tone: 'error', text: () => this.t().products.categories.failed });
+    } finally {
+      this.loadingCategories.set(false);
+    }
+  }
 
   // Sizes saved as free text become number + unit, after the person checks the changes.
   protected readonly sizes = computed(() => sortOutSizes(this.products() ?? []));
@@ -254,8 +322,15 @@ export class ProductsPage {
     this.syncUrl();
   }
 
+  protected setCategory(value: string): void {
+    this.categoryFilter.set(value);
+    this.pageNumber.set(1);
+    this.syncUrl();
+  }
+
   protected clear(): void {
     this.search.set('');
+    this.categoryFilter.set('');
     this.statusFilter.set('all');
     this.missingFilter.set('');
     this.pageNumber.set(1);
@@ -281,6 +356,7 @@ export class ProductsPage {
         q: q || null,
         status: status === 'all' ? null : status,
         missing: missing || null,
+        category: this.categoryFilter() || null,
         page: this.pageNumber() > 1 ? this.pageNumber() : null,
         size: this.pageSize() === DEFAULT_PAGE_SIZE ? null : this.pageSize(),
       },

@@ -37,6 +37,13 @@ import {
   unitPrice,
 } from '../../core/products/product';
 import { ProductsService } from '../../core/products/products.service';
+import {
+  NO_CATEGORY,
+  categoryCounts,
+  categoryNames,
+  matchesCategory,
+} from '../../core/products/category';
+import { fold } from '../../core/clients/client';
 import { FormAlert } from '../../shared/ui/form-alert';
 import { CatalogProductDetail } from './product-detail';
 import { DEFAULT_PAGE_SIZE, Paginator, pageSlice } from '../../shared/ui/paginator';
@@ -78,13 +85,32 @@ export class CatalogPage {
   protected readonly skipNoPrice = signal(true);
   protected readonly skipIncomplete = signal(false);
   protected readonly search = signal('');
+  /** '' is every category, `none` the products without one. The PDF takes only this one. */
+  protected readonly category = signal('');
+  protected readonly noCategory = NO_CATEGORY;
+  protected readonly groupByCategory = signal(false);
   /** Products unchecked by the person; everything else goes in, so new products do too. */
   private readonly excluded = signal<ReadonlySet<string>>(new Set());
 
   /** Products that can go in the catalog, in reference order. */
   private readonly candidates = computed(() =>
-    (this.products() ?? []).filter((p) => p.active || this.includeInactive()),
+    (this.products() ?? []).filter(
+      (p) => (p.active || this.includeInactive()) && matchesCategory(p, this.category()),
+    ),
   );
+
+  /** Categories with how many products could go in the catalog (active, or all). */
+  protected readonly categories = computed(() => {
+    const list = (this.products() ?? []).filter((p) => p.active || this.includeInactive());
+    const counts = categoryCounts(list);
+    return {
+      none: counts.get(NO_CATEGORY) ?? 0,
+      names: categoryNames(this.products() ?? []).map((name) => ({
+        name,
+        count: counts.get(fold(name)) ?? 0,
+      })),
+    };
+  });
   protected readonly shown = computed(() =>
     this.candidates().filter((p) => matchesProductSearch(p, this.search())),
   );
@@ -149,7 +175,7 @@ export class CatalogPage {
 
   /** Back to the first page whenever the list changes shape (search or inactive products). */
   protected readonly page = linkedSignal({
-    source: () => [this.search(), this.includeInactive()],
+    source: () => [this.search(), this.includeInactive(), this.category()],
     computation: () => 1,
   });
   protected readonly pageSize = signal<number>(DEFAULT_PAGE_SIZE);
@@ -202,7 +228,7 @@ export class CatalogPage {
    * Any change to the products or options goes back to 'idle', so an old PDF is never sent.
    */
   protected readonly shareState = linkedSignal<unknown[], 'idle' | 'ready' | 'links'>({
-    source: () => [this.chosen(), this.showPrices()],
+    source: () => [this.chosen(), this.showPrices(), this.groupByCategory()],
     computation: () => 'idle',
   });
   private readyFile: File | null = null;
@@ -224,7 +250,12 @@ export class CatalogPage {
     this.failed.set(false);
     let file: File;
     try {
-      const blob = await this.pdf.catalog(products, this.showPrices(), date);
+      const blob = await this.pdf.catalog(
+        products,
+        this.showPrices(),
+        date,
+        this.groupByCategory(),
+      );
       file = new File([blob], catalogFileName(date), { type: 'application/pdf' });
     } catch {
       this.failed.set(true);
@@ -274,7 +305,12 @@ export class CatalogPage {
     this.busy.set(true);
     this.failed.set(false);
     try {
-      const blob = await this.pdf.catalog(products, this.showPrices(), date);
+      const blob = await this.pdf.catalog(
+        products,
+        this.showPrices(),
+        date,
+        this.groupByCategory(),
+      );
       if (open) this.pdf.open(blob, tab ?? null);
       else this.pdf.download(blob, catalogFileName(date));
     } catch {

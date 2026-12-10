@@ -132,8 +132,8 @@ service cloud.firestore {
     function validProduct(data) {
       return data.keys().hasOnly(['ref', 'description', 'upc', 'size', 'pack', 'qtyPerPallet',
           'pricePerBox', 'pricePerUnit', 'boxWeight', 'boxWeightUnit', 'sizeValue', 'sizeUnit',
-          'notes', 'active', 'photoPath', 'photoUrl', 'photoThumb', 'createdAt', 'createdBy',
-          'updatedAt', 'updatedBy'])
+          'notes', 'category', 'active', 'photoPath', 'photoUrl', 'photoThumb', 'createdAt',
+          'createdBy', 'updatedAt', 'updatedBy'])
         && data.description is string && data.description.size() > 0
         && data.description.size() <= 200
         && shortText(data, 'ref', 20)
@@ -142,6 +142,7 @@ service cloud.firestore {
         && shortText(data, 'pack', 40)
         && shortText(data, 'qtyPerPallet', 40)
         && shortText(data, 'notes', 2000)
+        && (!('category' in data) || shortText(data, 'category', 40))
         && data.pricePerBox is number && data.pricePerBox >= 0 && data.pricePerBox < 1000000
         && (!('pricePerUnit' in data) || (data.pricePerUnit is number
           && data.pricePerUnit >= 0 && data.pricePerUnit < 1000000))

@@ -146,6 +146,48 @@
             [label]="t().products.form.description"
             autocomplete="off"
           />
+          <div class="col-span-2 sm:col-span-6">
+            @if (typingCategory()) {
+              <app-text-field
+                #categoryField
+                [field]="productForm.category"
+                [label]="t().products.form.category"
+                [hint]="t().products.form.categoryNewHint"
+                autocomplete="off"
+              />
+              <button type="button" class="btn-ghost mt-1 -ml-3" (click)="backToCategoryList()">
+                {{ t().products.form.categoryBack }}
+              </button>
+            } @else {
+              <label for="product-category" class="mb-1.5 block text-sm font-semibold text-ink">
+                {{ t().products.form.category }}
+              </label>
+              <select
+                id="product-category"
+                class="field-select"
+                aria-describedby="product-category-hint"
+                (change)="chooseCategory($any($event.target).value)"
+              >
+                <option value="" [selected]="!productForm.category().value().trim()">
+                  {{ t().products.form.categoryNone }}
+                </option>
+                @for (name of categoryOptions(); track name) {
+                  <option
+                    [value]="name"
+                    [selected]="
+                      productForm.category().value().trim().toLowerCase() === name.toLowerCase()
+                    "
+                  >
+                    {{ name }}
+                  </option>
+                }
+                <option [value]="newCategoryValue">{{ t().products.form.categoryNew }}</option>
+              </select>
+              <p id="product-category-hint" class="mt-1.5 text-sm text-ink-muted">
+                {{ t().products.form.categoryHint }}
+              </p>
+            }
+          </div>
           <div class="col-span-2 sm:col-span-3">
             <div class="flex items-start gap-2">
               <app-text-field
