@@ -72,8 +72,8 @@ describe('product helpers', () => {
       notes: 'upc por confirmar',
       boxWeight: 12,
     });
-    expect(missingInfo(done)).toEqual(['upcToConfirm']);
-    expect(missingInfo({ ...done, notes: withoutUpcPending(done.notes) })).toEqual([]);
+    // Saving the UPC is its confirmation: an old "UPC por confirmar" note is not a gap.
+    expect(missingInfo(done)).toEqual([]);
   });
 
   it('drops only the "UPC por confirmar" lines from the notes', () => {

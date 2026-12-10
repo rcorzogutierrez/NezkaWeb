@@ -186,11 +186,9 @@ export function compareRefs(a: Pick<Product, 'ref' | 'description'>, b: typeof a
 }
 
 /** What still has to be asked for before the product is complete. */
-export type MissingInfo =
-  'upc' | 'upcToConfirm' | 'photo' | 'price' | 'size' | 'pack' | 'pallet' | 'boxWeight';
+export type MissingInfo = 'upc' | 'photo' | 'price' | 'size' | 'pack' | 'pallet' | 'boxWeight';
 export const MISSING_INFO: readonly MissingInfo[] = [
   'upc',
-  'upcToConfirm',
   'photo',
   'price',
   'size',
@@ -224,7 +222,6 @@ export function missingInfo(p: Product): MissingInfo[] {
   if (!p.size.trim()) missing.push('size');
   if (!p.pack.trim()) missing.push('pack');
   if (!p.qtyPerPallet.trim()) missing.push('pallet');
-  if (p.upc.trim() && upcPendingInNotes(p.notes)) missing.push('upcToConfirm');
   if (!p.pricePerBox) missing.push('price');
   if (!p.photoUrl) missing.push('photo');
   if (!p.boxWeight) missing.push('boxWeight');

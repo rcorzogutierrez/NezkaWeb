@@ -605,7 +605,6 @@ export const es = {
     },
     missingFilter: {
       upc: 'Sin UPC',
-      upcToConfirm: 'UPC por confirmar',
       photo: 'Sin foto',
       price: 'Sin precio',
       size: 'Sin tamaño / peso',
@@ -615,7 +614,6 @@ export const es = {
     },
     missingShort: {
       upc: 'UPC',
-      upcToConfirm: 'UPC por confirmar',
       photo: 'foto',
       price: 'precio',
       size: 'tamaño',
