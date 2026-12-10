@@ -141,6 +141,95 @@ describe('CatalogPage', () => {
     expect(page.textContent).toContain('4 products in the catalog');
     expect(page.textContent).not.toContain('Leave out products without a price');
   });
+  describe('product detail', () => {
+    const proto = HTMLDialogElement.prototype as unknown as Record<string, unknown>;
+    beforeEach(() => {
+      // jsdom has no modal dialogs.
+      proto['showModal'] = function (this: HTMLDialogElement) {
+        this.open = true;
+      };
+      proto['close'] = function (this: HTMLDialogElement) {
+        this.open = false;
+        this.dispatchEvent(new Event('close'));
+      };
+    });
+    afterEach(() => {
+      delete proto['showModal'];
+      delete proto['close'];
+    });
+
+    function detail(): HTMLDialogElement | null {
+      return page.querySelector('app-catalog-product-detail dialog');
+    }
+
+    async function open(name: string) {
+      const button = [...page.querySelectorAll<HTMLButtonElement>('tbody button')].find((b) =>
+        b.textContent?.includes(name),
+      )!;
+      button.click();
+      await settle();
+    }
+
+    it('opens from the product name and shows its data', async () => {
+      expect(detail()).toBeNull();
+      await open('Mango Pulp');
+      const dialog = detail()!;
+      expect(dialog.open).toBe(true);
+      expect(dialog.textContent).toContain('Product 1 of 4');
+      expect(dialog.textContent).toContain('Ref. 12');
+      expect(dialog.textContent).toContain('Mango Pulp');
+      expect(dialog.textContent).toContain('$24.00');
+      expect(dialog.textContent).toContain('0123456789012');
+      expect(dialog.textContent).toContain('14 oz');
+      expect(dialog.textContent).toContain('80');
+      expect(dialog.querySelector('[aria-label="Zoom the photo of Mango Pulp"]')).not.toBeNull();
+    });
+
+    it('opens from a click anywhere on the row but not from the checkbox', async () => {
+      const checkbox = page.querySelector<HTMLInputElement>(
+        '[aria-label="Include Guava Paste in the catalog"]',
+      )!;
+      checkbox.click();
+      await settle();
+      expect(detail()).toBeNull();
+      checkbox.closest('tr')!.querySelector<HTMLElement>('td:nth-child(4)')!.click();
+      await settle();
+      expect(detail()?.textContent).toContain('Guava Paste');
+    });
+
+    it('walks to the next and previous product with buttons and arrow keys', async () => {
+      await open('Mango Pulp');
+      const previous = detail()!.querySelector<HTMLButtonElement>(
+        '[aria-label="Previous product"]',
+      )!;
+      expect(previous.disabled).toBe(true);
+      detail()!.querySelector<HTMLButtonElement>('[aria-label="Next product"]')!.click();
+      await settle();
+      expect(detail()!.textContent).toContain('Guava Paste');
+      detail()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+      await settle();
+      expect(detail()!.textContent).toContain('Coconut Water');
+      expect(detail()!.textContent).toContain('Left out, missing: price');
+      detail()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
+      await settle();
+      expect(detail()!.textContent).toContain('Guava Paste');
+    });
+
+    it('takes a product out of the catalog from the detail and closes', async () => {
+      await open('Guava Paste');
+      const include = [...detail()!.querySelectorAll('label')]
+        .find((l) => l.textContent?.includes('Include in the catalog'))!
+        .querySelector('input')!;
+      include.checked = false;
+      include.dispatchEvent(new Event('change'));
+      await settle();
+      expect(page.textContent).toContain('2 products in the catalog');
+      detail()!.querySelector<HTMLButtonElement>('[aria-label="Close"]')!.click();
+      await settle();
+      expect(detail()).toBeNull();
+    });
+  });
+
   describe('sharing', () => {
     const nav = navigator as Navigator & Record<string, unknown>;
     const original = { share: nav.share, canShare: nav.canShare };
