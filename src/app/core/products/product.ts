@@ -1,4 +1,5 @@
 import type { Timestamp } from 'firebase/firestore';
+import { type SizeKind, isSizeKind } from './size';
 import { fold } from '../clients/client';
 
 /** Text fields of a product, as in the desktop app's product form. */
@@ -24,6 +25,12 @@ export type ProductData = Record<ProductTextField, string> & {
   /** What one box weighs, in `boxWeightUnit`, as typed (exact). 0 when nobody typed it. */
   boxWeight: number;
   boxWeightUnit: WeightUnit;
+  /**
+   * The size as a number in `sizeUnit`; `size` is then its text ("3.52 oz"). 0 when `sizeUnit`
+   * is `text` (a measure kept as typed) or empty (not sorted out yet).
+   */
+  sizeValue: number;
+  sizeUnit: SizeKind;
   active: boolean;
 };
 
@@ -77,6 +84,8 @@ export function emptyProduct(): ProductData {
     pricePerUnit: 0,
     boxWeight: 0,
     boxWeightUnit: 'lb',
+    sizeValue: 0,
+    sizeUnit: '',
     active: true,
   };
 }
@@ -88,6 +97,7 @@ export function toProduct(id: string, data: Record<string, unknown>): Product {
   const price = Number(data['pricePerBox']);
   const unit = Number(data['pricePerUnit'] ?? 0);
   const weight = Number(data['boxWeight'] ?? 0);
+  const sizeValue = Number(data['sizeValue'] ?? 0);
   return {
     id,
     ...text,
@@ -95,6 +105,8 @@ export function toProduct(id: string, data: Record<string, unknown>): Product {
     pricePerUnit: Number.isFinite(unit) ? unit : 0,
     boxWeight: Number.isFinite(weight) && weight > 0 ? weight : 0,
     boxWeightUnit: isWeightUnit(data['boxWeightUnit']) ? data['boxWeightUnit'] : 'lb',
+    sizeValue: Number.isFinite(sizeValue) && sizeValue > 0 ? sizeValue : 0,
+    sizeUnit: isSizeKind(data['sizeUnit']) ? data['sizeUnit'] : '',
     active: data['active'] !== false,
     photoPath: typeof data['photoPath'] === 'string' ? data['photoPath'] : '',
     photoUrl: typeof data['photoUrl'] === 'string' ? data['photoUrl'] : '',
@@ -117,6 +129,8 @@ export function normalizeProduct(data: ProductData): ProductData {
     // Kept as typed (up to 4 decimals), never converted, so the value stays exact.
     boxWeight: data.boxWeight > 0 ? Math.round(data.boxWeight * 10_000) / 10_000 : 0,
     boxWeightUnit: data.boxWeightUnit,
+    sizeValue: data.sizeValue > 0 ? Math.round(data.sizeValue * 10_000) / 10_000 : 0,
+    sizeUnit: data.sizeUnit,
     active: data.active,
   };
 }
@@ -150,6 +164,10 @@ export function replaceProduct(current: ProductData, incoming: ProductData): Pro
     ...(incoming.boxWeight > 0
       ? { boxWeight: incoming.boxWeight, boxWeightUnit: incoming.boxWeightUnit }
       : { boxWeight: current.boxWeight, boxWeightUnit: current.boxWeightUnit }),
+    // The size comes with its unit: both from the entry that brought the size text.
+    ...(incoming.size.trim()
+      ? { sizeValue: incoming.sizeValue, sizeUnit: incoming.sizeUnit }
+      : { sizeValue: current.sizeValue, sizeUnit: current.sizeUnit }),
     active: incoming.active,
   };
 }
@@ -165,7 +183,8 @@ export function compareRefs(a: Pick<Product, 'ref' | 'description'>, b: typeof a
 }
 
 /** What still has to be asked for before the product is complete. */
-export type MissingInfo = 'upc' | 'upcToConfirm' | 'photo' | 'price' | 'size' | 'pack' | 'pallet';
+export type MissingInfo =
+  'upc' | 'upcToConfirm' | 'photo' | 'price' | 'size' | 'pack' | 'pallet' | 'boxWeight';
 export const MISSING_INFO: readonly MissingInfo[] = [
   'upc',
   'upcToConfirm',
@@ -174,6 +193,7 @@ export const MISSING_INFO: readonly MissingInfo[] = [
   'size',
   'pack',
   'pallet',
+  'boxWeight',
 ];
 
 export function missingInfo(p: Product): MissingInfo[] {
@@ -186,6 +206,7 @@ export function missingInfo(p: Product): MissingInfo[] {
     missing.push('upcToConfirm');
   if (!p.pricePerBox) missing.push('price');
   if (!p.photoUrl) missing.push('photo');
+  if (!p.boxWeight) missing.push('boxWeight');
   return missing;
 }
 

@@ -52,7 +52,15 @@ describe('product helpers', () => {
   });
 
   it('lists what is missing, like the desktop app', () => {
-    expect(missingInfo(testProduct())).toEqual(['upc', 'size', 'pack', 'pallet', 'price', 'photo']);
+    expect(missingInfo(testProduct())).toEqual([
+      'upc',
+      'size',
+      'pack',
+      'pallet',
+      'price',
+      'photo',
+      'boxWeight',
+    ]);
     const done = testProduct({
       upc: '123',
       size: '14 oz',
@@ -61,6 +69,7 @@ describe('product helpers', () => {
       pricePerBox: 20,
       photoUrl: 'https://x/y.webp',
       notes: 'upc por confirmar',
+      boxWeight: 12,
     });
     expect(missingInfo(done)).toEqual(['upcToConfirm']);
   });

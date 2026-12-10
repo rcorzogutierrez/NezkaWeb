@@ -4,6 +4,7 @@ import { FIREBASE_AUTH } from '../firebase/firebase.providers';
 import { FirestoreLoader } from '../firebase/firestore.loader';
 import { StorageLoader } from '../firebase/storage.loader';
 import { photoThumb } from './photo';
+import type { SizeKind } from './size';
 import {
   PRODUCTS_COLLECTION,
   type Product,
@@ -200,6 +201,34 @@ export class ProductsService {
       });
     }
     await batch.commit();
+  }
+
+  /** Gives several products their size as number + unit (or a measure kept as text), in one write. */
+  async setSizes(
+    items: readonly {
+      readonly id: string;
+      readonly size: string;
+      readonly sizeValue: number;
+      readonly sizeUnit: SizeKind;
+    }[],
+  ) {
+    if (!items.length) return;
+    const { db, doc, writeBatch, serverTimestamp } = await this.firestore.load();
+    const uid = this.auth.currentUser?.uid ?? null;
+    // A batch holds up to 500 writes.
+    for (let i = 0; i < items.length; i += 400) {
+      const batch = writeBatch(db);
+      for (const { id, size, sizeValue, sizeUnit } of items.slice(i, i + 400)) {
+        batch.update(doc(db, PRODUCTS_COLLECTION, id), {
+          size,
+          sizeValue,
+          sizeUnit,
+          updatedAt: serverTimestamp(),
+          updatedBy: uid,
+        });
+      }
+      await batch.commit();
+    }
   }
 
   /** Administrators only (enforced by the rules). Removes the photo too. */

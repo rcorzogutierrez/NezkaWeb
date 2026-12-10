@@ -8,6 +8,7 @@ import {
   LucidePencil,
   LucidePlus,
   LucideSearch,
+  LucideRuler,
   LucideWeight,
   LucideX,
 } from '@lucide/angular';
@@ -17,12 +18,14 @@ import { PdfService } from '../../core/pdf/pdf.service';
 import {
   MISSING_INFO,
   type MissingInfo,
+  type Product,
   formatMoney,
   matchesProductSearch,
   missingInfo,
   unitPrice,
 } from '../../core/products/product';
 import { ProductsService } from '../../core/products/products.service';
+import { sizeConversions, sortOutSizes } from '../../core/products/size';
 import { convertWeight, formatWeight } from '../../core/estimates/weight';
 import {
   pendingSupplierWeights,
@@ -56,6 +59,7 @@ type MissingFilter = '' | 'any' | MissingInfo;
     LucidePencil,
     LucidePlus,
     LucideSearch,
+    LucideRuler,
     LucideWeight,
     LucideX,
     FormAlert,
@@ -136,6 +140,38 @@ export class ProductsPage {
   );
   protected readonly unmatchedRows = computed(() => unmatchedSupplierRows(this.products() ?? []));
   protected readonly loadingWeights = signal(false);
+
+  // Sizes saved as free text become number + unit, after the person checks the changes.
+  protected readonly sizes = computed(() => sortOutSizes(this.products() ?? []));
+  protected readonly savingSizes = signal(false);
+
+  protected async saveSizes(): Promise<void> {
+    const changes = this.sizes().changes;
+    if (this.savingSizes() || !changes.length) return;
+    this.savingSizes.set(true);
+    try {
+      await this.productsService.setSizes(
+        changes.map(({ product, size, sizeValue, sizeUnit }) => ({
+          id: product.id,
+          size,
+          sizeValue,
+          sizeUnit,
+        })),
+      );
+      const n = changes.length;
+      this.notice.set({ tone: 'success', text: () => this.t().products.sizes.saved(n) });
+    } catch {
+      this.notice.set({ tone: 'error', text: () => this.t().products.sizes.failed });
+    } finally {
+      this.savingSizes.set(false);
+    }
+  }
+
+  /** The size in its other unit, under the size: "99.79 g" under "3.52 oz". */
+  protected otherUnit(p: Product): string | null {
+    if (!p.sizeUnit || p.sizeUnit === 'text' || !p.sizeValue) return null;
+    return sizeConversions(p.sizeValue, p.sizeUnit).split(' · ')[0] || null;
+  }
   protected readonly weight = formatWeight;
   protected conversions(lb: number): string {
     const all = convertWeight(lb, 'lb');

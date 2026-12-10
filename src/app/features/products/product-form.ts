@@ -48,6 +48,15 @@ import {
 } from '../../core/products/product';
 import { type PhotoChange, ProductsService } from '../../core/products/products.service';
 import { convertWeight, formatWeight } from '../../core/estimates/weight';
+import {
+  SIZE_KINDS,
+  type SizeKind,
+  formatAmount,
+  parseSizeValue,
+  readSize,
+  sizeConversions,
+  sizeText,
+} from '../../core/products/size';
 import { FormAlert } from '../../shared/ui/form-alert';
 import { NoticeService } from '../../shared/ui/notice.service';
 import { TextField } from '../../shared/ui/text-field';
@@ -61,8 +70,24 @@ type ProductModel = Record<ProductTextField, string> & {
   /** Box weight as typed, and the unit it was typed in. */
   weight: string;
   weightUnit: WeightUnit;
+  /** Unit of the size; with a real unit `size` holds just the number. */
+  sizeUnit: SizeKind;
   active: boolean;
 };
+
+/** Size and unit for the form: the stored ones, or read from the text of older products. */
+function sizeModel(p?: Product | null): Pick<ProductModel, 'size' | 'sizeUnit'> {
+  if (!p) return { size: '', sizeUnit: 'oz' };
+  if (p.sizeUnit && p.sizeUnit !== 'text' && p.sizeValue > 0) {
+    return { size: formatAmount(p.sizeValue).replace(/,/g, ''), sizeUnit: p.sizeUnit };
+  }
+  if (p.sizeUnit === 'text') return { size: p.size, sizeUnit: 'text' };
+  const read = readSize(p.size);
+  if (read.kind === 'one' || read.kind === 'two') {
+    return { size: String(read.value), sizeUnit: read.unit };
+  }
+  return { size: p.size, sizeUnit: p.size.trim() ? 'text' : 'oz' };
+}
 
 function toModel(p?: Product | null): ProductModel {
   const text = Object.fromEntries(PRODUCT_TEXT_FIELDS.map((f) => [f, p?.[f] ?? ''])) as Record<
@@ -76,6 +101,7 @@ function toModel(p?: Product | null): ProductModel {
     unitManual: !!p?.pricePerUnit,
     weight: weightText(p?.boxWeight ?? 0),
     weightUnit: p?.boxWeightUnit ?? 'lb',
+    ...sizeModel(p),
     active: p?.active ?? true,
   };
 }
@@ -87,11 +113,19 @@ function toData({
   unitManual,
   weight,
   weightUnit,
+  size,
+  sizeUnit,
   ...rest
 }: ProductModel): ProductData {
   const pricePerUnit = unitManual ? (parsePrice(unitPrice) ?? 0) : 0;
+  const amount = sizeUnit && sizeUnit !== 'text' ? parseSizeValue(size) : null;
+  const sized =
+    amount !== null && sizeUnit && sizeUnit !== 'text'
+      ? { size: sizeText(amount, sizeUnit), sizeValue: amount, sizeUnit }
+      : { size, sizeValue: 0, sizeUnit: size.trim() ? ('text' as const) : ('' as const) };
   return {
     ...rest,
+    ...sized,
     pricePerBox: parsePrice(price) ?? 0,
     pricePerUnit,
     boxWeight: parseWeight(weight) ?? 0,
@@ -244,6 +278,20 @@ export class ProductForm {
     this.model.update((m) => ({ ...m, unitManual: false }));
   }
 
+  // Size: a number and its unit, shown in the other units; or a measure kept as text.
+  protected readonly sizeKinds = SIZE_KINDS;
+  protected readonly sizeHint = computed(() => {
+    const { size, sizeUnit } = this.model();
+    const t = this.t().products.form;
+    if (sizeUnit === 'text' || !sizeUnit) {
+      const before = this.existing.value();
+      const read = before && !before.sizeUnit ? readSize(before.size) : null;
+      return read?.kind === 'review' && before?.size.trim() ? t.sizeReview : t.sizeTextHint;
+    }
+    const value = parseSizeValue(size);
+    return value ? '= ' + sizeConversions(value, sizeUnit) : t.sizeHint;
+  });
+
   // Box weight: typed in one unit, shown in the others with exact factors.
   protected readonly weightUnits = WEIGHT_UNITS;
   protected readonly weightConversions = computed(() => {
@@ -272,6 +320,11 @@ export class ProductForm {
       // be edited without it.
       required(path.ref, { when: () => !this.editing() || !!this.existing.value()?.ref.trim() });
       for (const f of PRODUCT_TEXT_FIELDS) maxLength(path[f], PRODUCT_MAX_LENGTH[f]);
+      validate(path.size, ({ value, valueOf }) => {
+        const unit = valueOf(path.sizeUnit);
+        if (!value().trim() || !unit || unit === 'text') return null;
+        return parseSizeValue(value()) === null ? { kind: 'sizeNumber' } : null;
+      });
       validate(path.price, ({ value }) =>
         parsePrice(value()) === null ? { kind: 'price' } : null,
       );

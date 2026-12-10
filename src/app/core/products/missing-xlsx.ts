@@ -42,6 +42,12 @@ export function missingDataSheet(
     { header: h.size, width: 20, value: (p) => p.size, flags: ['size'] },
     { header: h.pack, width: 9, value: (p) => p.pack, flags: ['pack'] },
     { header: h.pallet, width: 15, value: (p) => p.qtyPerPallet, flags: ['pallet'] },
+    {
+      header: h.boxWeight,
+      width: 18,
+      value: (p) => (p.boxWeight ? `${p.boxWeight} ${p.boxWeightUnit}` : ''),
+      flags: ['boxWeight'],
+    },
     { header: h.photo, width: 8, value: (p) => (p.photoUrl ? text.yes : ''), flags: ['photo'] },
     {
       header: h.missing,

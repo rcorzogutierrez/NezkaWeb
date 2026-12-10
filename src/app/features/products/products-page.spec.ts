@@ -21,6 +21,7 @@ const mango = testProduct({
   qtyPerPallet: '120',
   pricePerBox: 24,
   photoUrl: 'https://example.test/mango.webp',
+  boxWeight: 13,
 });
 const guava = testProduct({ id: 'guava', ref: '10', description: 'Guayaba en almíbar' });
 const old = testProduct({
@@ -70,7 +71,9 @@ describe('ProductsPage', () => {
     expect(first.textContent).toContain('$24.00');
     expect(first.textContent).not.toContain('Missing:');
     expect(second.textContent).toContain('No UPC');
-    expect(second.textContent).toContain('Missing: UPC, size, pack, cases/pallet, price, photo');
+    expect(second.textContent).toContain(
+      'Missing: UPC, size, pack, cases/pallet, price, photo, gross weight',
+    );
     expect(page.textContent).toContain('3 products');
   });
 
@@ -98,6 +101,42 @@ describe('ProductsPage', () => {
     await harness.fixture.whenStable();
     expect(names()).toEqual(['Guayaba en almíbar']);
     expect(TestBed.inject(Router).url).toBe('/products?missing=any');
+  });
+
+  it('filters the products without a gross case weight', async () => {
+    await open('/products?missing=boxWeight');
+    expect(names()).toEqual(['Guayaba en almíbar']);
+    expect(page.textContent).toContain('No gross case weight');
+  });
+
+  it('sorts out the sizes only after showing the changes', async () => {
+    await open('/products', [
+      testProduct({ id: 'a', ref: '60', description: 'Wafer', size: '3.52OZ (100GR)' }),
+      testProduct({ id: 'b', ref: '51', description: 'Bags', size: '11.5X6.5X21' }),
+      testProduct({ id: 'c', ref: '64', description: 'Mayo', size: '17.64 FL OZ (490GR)' }),
+      testProduct({
+        id: 'd',
+        ref: '9',
+        description: 'Done',
+        size: '250 g',
+        sizeValue: 250,
+        sizeUnit: 'g',
+      }),
+    ]);
+    const card = page.querySelector('[aria-labelledby=sizes-title]')!;
+    const text = card.textContent!.replace(/\s+/g, ' ');
+    expect(text).toContain('3.52OZ (100GR) → 3.52 oz');
+    expect(text).toContain('99.79 g / 100 g');
+    expect(text).toContain('11.5X6.5X21 → 11.5X6.5X21');
+    expect(text).toContain('(measure)');
+    expect(text).toContain('Volume and weight mixed');
+    expect(text).not.toContain('Done');
+    buttonByText(page, 'Save 2 sizes').click();
+    await harness.fixture.whenStable();
+    expect(products.setSizes).toHaveBeenCalledWith([
+      { id: 'a', size: '3.52 oz', sizeValue: 3.52, sizeUnit: 'oz' },
+      { id: 'b', size: '11.5X6.5X21', sizeValue: 0, sizeUnit: 'text' },
+    ]);
   });
 
   it('shows how many products the filters left, above the list', async () => {
@@ -200,9 +239,14 @@ describe('ProductsPage', () => {
   });
 
   it("loads the gross weights from the supplier's list after showing the changes", async () => {
-    await open('/products', [mango, testProduct({ ...guava, boxWeight: 31.5 })]);
+    await open('/products', [
+      testProduct({ ...mango, boxWeight: 0 }),
+      testProduct({ ...guava, boxWeight: 31.5 }),
+    ]);
     expect(page.textContent).toContain('1 product does not have the list');
-    const change = page.querySelector('details li')!.textContent!.replace(/\s+/g, ' ');
+    const change = page
+      .querySelector('[aria-labelledby=supplier-weights-title] details li')!
+      .textContent!.replace(/\s+/g, ' ');
     expect(change).toContain('no weight → 13 lb');
     expect(change).toContain('(208 oz · 5.9 kg · 5,896.7 g)');
     expect(page.textContent).toContain('SAZON COMPLETO');

@@ -534,6 +534,7 @@ export const en: Messages = {
       size: 'No size / weight',
       pack: 'No pack',
       pallet: 'No cases per pallet',
+      boxWeight: 'No gross case weight',
     },
     missingShort: {
       upc: 'UPC',
@@ -543,12 +544,39 @@ export const en: Messages = {
       size: 'size',
       pack: 'pack',
       pallet: 'cases/pallet',
+      boxWeight: 'gross weight',
     },
     exportMissing: 'Export missing data',
     exportMissingHint:
       'Saves the listed products that lack information to Excel, to ask the supplier for it.',
     exportNothing: 'None of the listed products lacks information.',
     exportFailed: 'The Excel file could not be created. Try again.',
+    sizes: {
+      title: 'Sort out the sizes',
+      intro: (n) =>
+        n === 1
+          ? '1 product gets its size as number + unit (or as a measure). Check the change before saving it.'
+          : `${n} products get their size as number + unit (or as a measure). Check the changes before saving them.`,
+      show: 'See the changes',
+      measure: 'measure',
+      matches: 'matches',
+      save: (n) => (n === 1 ? 'Save 1 size' : `Save ${n} sizes`),
+      saved: (n) =>
+        n === 1
+          ? 'The size of 1 product was sorted out.'
+          : `The sizes of ${n} products were sorted out.`,
+      failed: 'The sizes could not be saved. Try again.',
+      review: (n) =>
+        n === 1
+          ? '1 product is left as it is: check it by hand in its form.'
+          : `${n} products are left as they are: check them by hand in their form.`,
+      why: {
+        empty: 'No size',
+        pieces: 'Weight per piece × pieces',
+        mixed: 'Volume and weight mixed',
+        mismatch: 'The two units disagree',
+      },
+    },
     supplierWeights: {
       title: "Gross weights from the supplier's list",
       intro: (n) =>
@@ -588,6 +616,7 @@ export const en: Messages = {
         size: 'SIZE / WEIGHT',
         pack: 'PACK',
         pallet: 'CASES / PALLET',
+        boxWeight: 'GROSS WEIGHT / CASE',
         photo: 'PHOTO',
         missing: 'MISSING',
         notes: 'NOTES',
@@ -655,6 +684,22 @@ export const en: Messages = {
       upc: 'UPC',
       description: 'Description',
       size: 'Size / unit',
+      sizeUnit: 'Size unit',
+      sizeHint: 'The weight or volume of one unit. Pick the unit and we work out the others.',
+      sizeTextHint: 'Measure (not a weight): kept as typed, nothing worked out.',
+      sizeReview:
+        'This size needs a look (per piece, volume and weight mixed, or two units that disagree). Pick the unit or keep it as a measure.',
+      sizeUnits: {
+        g: 'g',
+        kg: 'kg',
+        oz: 'oz',
+        lb: 'lb',
+        ml: 'ml',
+        L: 'L',
+        'fl oz': 'fl oz',
+        text: 'Measure (text)',
+      },
+      sizeNumberInvalid: 'Type a number, for example 3.52, or pick "Measure (text)"',
       pack: 'Pack',
       price: 'Price per case',
       priceHint: 'In dollars, for example 24.00',

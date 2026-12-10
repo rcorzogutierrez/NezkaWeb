@@ -29,6 +29,7 @@ export function createProductsServiceMock(list: readonly Product[] = []) {
         args[0] ?? 'new-id',
     ),
     remove: vi.fn(async () => undefined),
+    setSizes: vi.fn(async (items: readonly { id: string; size: string }[]) => void items),
     setBoxWeights: vi.fn(async (items: readonly { id: string; lb: number }[]) => void items),
     list: vi.fn(async () => [...(products() ?? [])]),
     thumbs: vi.fn(async () => new Map<string, string>()),
