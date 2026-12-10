@@ -66,29 +66,24 @@ export function packUnits(line: Pick<EstimateLine, 'kind' | 'pack'>): number | n
 
 /**
  * Gross grams of one box: what the box weighs with its carton, as typed on the product from the
- * supplier's list. Produce lines are sold by weight ("50 lbs"), so the size is what they weigh.
- * Null when nobody typed it: the gross weight never falls back to the contents.
+ * supplier's list. Produce is sold by weight ("50 lbs"), so its size is what it weighs. Null
+ * when nobody typed it: the gross weight is never made up from size × pack.
  */
-export function grossBoxGrams(line: WeightLine): number | null {
+export function boxGrams(line: WeightLine): number | null {
   if (line.boxWeight && line.boxWeight > 0) {
     return line.boxWeight * GRAMS_PER_UNIT[line.boxWeightUnit ?? 'lb'];
   }
   return line.kind === 'produce' ? contentGrams(line) : null;
 }
 
-/**
- * Net grams of one box: the contents, typed on the product or else worked out from
- * size × pack. Null when neither is known. Never taken from the gross weight.
- */
-export function netBoxGrams(line: WeightLine): number | null {
-  if (line.netWeight && line.netWeight > 0) {
-    return line.netWeight * GRAMS_PER_UNIT[line.netWeightUnit ?? 'lb'];
-  }
-  return contentGrams(line);
-}
-
 export type WeightLine = Pick<EstimateLine, 'kind' | 'size' | 'pack'> &
-  Partial<Pick<EstimateLine, 'boxWeight' | 'boxWeightUnit' | 'netWeight' | 'netWeightUnit'>>;
+  Partial<Pick<EstimateLine, 'boxWeight' | 'boxWeightUnit'>>;
+
+/** Grams of a whole line (one box × boxes), or null when the line has no weight. */
+export function lineGrams(line: WeightLine & Pick<EstimateLine, 'boxes'>): number | null {
+  const grams = boxGrams(line);
+  return grams === null ? null : grams * line.boxes;
+}
 
 /** Contents of one box from size × pack, ignoring a typed box weight. */
 export function contentGrams(line: Pick<EstimateLine, 'kind' | 'size' | 'pack'>): number | null {
@@ -97,30 +92,24 @@ export function contentGrams(line: Pick<EstimateLine, 'kind' | 'size' | 'pack'>)
   return grams === null || units === null ? null : grams * units;
 }
 
-export interface WeightTotal {
+export interface WeightTotals {
   readonly kg: number;
   readonly lb: number;
-  /** Lines with boxes whose weight is unknown, so the total leaves them out. */
+  /** Lines with boxes whose weight could not be worked out, so the total leaves them out. */
   readonly missing: readonly Pick<EstimateLine, 'ref' | 'description'>[];
 }
 
-export interface WeightTotals {
-  /** With the cartons: what customs asks for. */
-  readonly gross: WeightTotal;
-  /** Contents only. */
-  readonly net: WeightTotal;
-}
-
-type TotalLine = WeightLine & Pick<EstimateLine, 'boxes' | 'ref' | 'description'>;
-
-function total(lines: readonly TotalLine[], perBox: (l: TotalLine) => number | null): WeightTotal {
+/** Gross weight (with cartons) of the goods on an estimate or invoice. */
+export function weightTotals(
+  lines: readonly (WeightLine & Pick<EstimateLine, 'boxes' | 'ref' | 'description'>)[],
+): WeightTotals {
   let grams = 0;
   const missing: Pick<EstimateLine, 'ref' | 'description'>[] = [];
   for (const line of lines) {
     if (line.boxes <= 0) continue;
-    const g = perBox(line);
+    const g = lineGrams(line);
     if (g === null) missing.push({ ref: line.ref, description: line.description });
-    else grams += g * line.boxes;
+    else grams += g;
   }
   return {
     kg: Math.round(grams / 100) / 10,
@@ -129,33 +118,17 @@ function total(lines: readonly TotalLine[], perBox: (l: TotalLine) => number | n
   };
 }
 
-/** Gross and net weight of the goods on an estimate or invoice, each on its own. */
-export function weightTotals(lines: readonly TotalLine[]): WeightTotals {
-  return { gross: total(lines, grossBoxGrams), net: total(lines, netBoxGrams) };
-}
-
 /**
- * Lines added before their product had a weight get the one the catalog has now, so a weight
- * typed today also counts on estimates and invoices made earlier. Gross and net are filled
- * separately.
+ * Lines added before their product had a box weight get the one the catalog has now, so a
+ * weight typed today also counts on estimates and invoices made earlier.
  */
 export function withCatalogWeights<L extends WeightLine & Pick<EstimateLine, 'productId'>>(
   lines: readonly L[],
-  catalog: ReadonlyMap<
-    string,
-    Pick<Product, 'boxWeight' | 'boxWeightUnit' | 'netWeight' | 'netWeightUnit'>
-  >,
+  catalog: ReadonlyMap<string, Pick<Product, 'boxWeight' | 'boxWeightUnit'>>,
 ): L[] {
   return lines.map((l) => {
-    const p = l.productId ? catalog.get(l.productId) : undefined;
-    if (!p) return l;
-    let out = l;
-    if (!l.boxWeight && p.boxWeight) {
-      out = { ...out, boxWeight: p.boxWeight, boxWeightUnit: p.boxWeightUnit };
-    }
-    if (!l.netWeight && p.netWeight) {
-      out = { ...out, netWeight: p.netWeight, netWeightUnit: p.netWeightUnit };
-    }
-    return out;
+    if (l.boxWeight || !l.productId) return l;
+    const p = catalog.get(l.productId);
+    return p?.boxWeight ? { ...l, boxWeight: p.boxWeight, boxWeightUnit: p.boxWeightUnit } : l;
   });
 }

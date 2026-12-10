@@ -15,24 +15,15 @@ export const en: Messages = {
     en: 'English',
   },
   weight: {
-    title: 'Total weight',
-    gross: 'Gross weight (with carton)',
-    grossHint: "The weight per case from the supplier's list. Customs asks for this one.",
-    net: 'Net weight (contents)',
-    netHint: "The product's net weight or, without one, size × pack.",
-    missingGross: (n) =>
+    title: 'Total gross weight (with cartons)',
+    hint: "Adds each product's gross weight per case × cases, as on the supplier's list.",
+    missing: (n) =>
       n === 1
-        ? '1 product has no gross weight and is not counted. Add its gross weight per case in Products.'
-        : `${n} products have no gross weight and are not counted. Add their gross weight per case in Products.`,
-    missingNet: (n) =>
-      n === 1
-        ? '1 product has no net weight and is not counted in the net.'
-        : `${n} products have no net weight and are not counted in the net.`,
+        ? '1 product has no gross weight per case and is not counted. Add it in Products.'
+        : `${n} products have no gross weight per case and are not counted. Add it in Products.`,
     boxWeight: 'Gross weight per case',
-    boxWeightHint: "With the carton, as on the supplier's list.",
-    netWeight: 'Net weight per case',
-    netWeightHint: 'Contents only. Optional.',
-    netWeightAuto: (w) => `Empty = size × pack: ${w}`,
+    boxWeightHint:
+      "With the carton, as on the supplier's list. Pick the unit and we work out the others.",
     unit: 'Unit',
     invalid: 'Type a number, for example 12.5',
   },
@@ -564,7 +555,18 @@ export const en: Messages = {
         n === 1
           ? "1 product does not have the list's gross weight per case. Check the change before loading it; products that already match are left as they are."
           : `${n} products do not have the list's gross weight per case. Check the changes before loading them; products that already match are left as they are.`,
-      show: 'See the changes',
+      show: 'See the products to load',
+      unmatched: (n) =>
+        n === 1
+          ? '1 row of the list did not match a product: sort it out by hand.'
+          : `${n} rows of the list did not match a product: sort them out by hand.`,
+      reasons: {
+        whichProduct: 'Not clear which product it is',
+        pack: "The list's pack is not the catalog's",
+        pallet: 'It is a whole pallet, not a case',
+        notInCatalog: 'Not in the catalog',
+        refNotFound: 'That Ref. is not in the app',
+      },
       none: 'no weight',
       load: (n) => (n === 1 ? 'Load 1 weight' : `Load ${n} weights`),
       loaded: (n) =>
