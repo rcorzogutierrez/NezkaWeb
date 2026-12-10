@@ -136,6 +136,10 @@ export function parseSizeValue(text: string): number | null {
 /** A product's size sorted out: what it becomes, and the check when it had two units. */
 export interface SizeChange<P> {
   readonly product: P;
+  /** one: only how it is written changes; two: had two units; measure: stays as it is. */
+  readonly kind: 'one' | 'two' | 'measure';
+  /** The same size in its other units, worked out ("" for measures). */
+  readonly others: string;
   readonly size: string;
   readonly sizeValue: number;
   readonly sizeUnit: SizeUnit | 'text';
@@ -166,6 +170,8 @@ export function sortOutSizes<P extends { readonly size: string; readonly sizeUni
     } else if (read.kind === 'measure') {
       changes.push({
         product,
+        kind: 'measure',
+        others: '',
         size: product.size.trim(),
         sizeValue: 0,
         sizeUnit: 'text',
@@ -174,6 +180,8 @@ export function sortOutSizes<P extends { readonly size: string; readonly sizeUni
     } else {
       changes.push({
         product,
+        kind: read.kind,
+        others: sizeConversions(read.value, read.unit),
         size: sizeText(read.value, read.unit),
         sizeValue: read.value,
         sizeUnit: read.unit,

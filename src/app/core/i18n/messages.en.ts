@@ -553,13 +553,16 @@ export const en: Messages = {
     exportFailed: 'The Excel file could not be created. Try again.',
     sizes: {
       title: 'Sort out the sizes',
-      intro: (n) =>
-        n === 1
-          ? '1 product gets its size as number + unit (or as a measure). Check the change before saving it.'
-          : `${n} products get their size as number + unit (or as a measure). Check the changes before saving them.`,
-      show: 'See the changes',
-      measure: 'measure',
-      matches: 'matches',
+      intro:
+        'Each size becomes a number with its unit and the app works out the other units. Nothing is saved until you press the button.',
+      groups: {
+        one: (n) => `${n} only change how they are written (for example 6 OZ → 6 oz)`,
+        two: (n) =>
+          `${n} had two units: the first one stays and the other is worked out (we checked they match)`,
+        measure: (n) => `${n} are measures (bags, film, cloths): they stay as they are, no weight`,
+      },
+      written: 'written',
+      worked: 'worked out',
       save: (n) => (n === 1 ? 'Save 1 size' : `Save ${n} sizes`),
       saved: (n) =>
         n === 1

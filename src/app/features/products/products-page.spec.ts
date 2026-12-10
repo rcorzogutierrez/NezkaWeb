@@ -126,9 +126,11 @@ describe('ProductsPage', () => {
     const card = page.querySelector('[aria-labelledby=sizes-title]')!;
     const text = card.textContent!.replace(/\s+/g, ' ');
     expect(text).toContain('3.52OZ (100GR) → 3.52 oz');
-    expect(text).toContain('99.79 g / 100 g');
+    expect(text).toContain('= 99.79 g · 0.22 lb');
+    expect(text).toContain('written: 100 g · worked out: 99.79 g');
+    expect(text).toContain('1 had two units');
+    expect(text).toContain('1 are measures');
     expect(text).toContain('11.5X6.5X21 → 11.5X6.5X21');
-    expect(text).toContain('(measure)');
     expect(text).toContain('Volume and weight mixed');
     expect(text).not.toContain('Done');
     buttonByText(page, 'Save 2 sizes').click();
