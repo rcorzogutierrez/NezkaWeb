@@ -321,4 +321,32 @@ describe('ProductsPage', () => {
       ]);
     });
   });
+
+  it('confirms the UPCs still marked "por confirmar", leaving out a UPC that does not add up', async () => {
+    await open('/products', [
+      testProduct({
+        id: 'mango',
+        ref: '72',
+        description: 'Coconut Mango',
+        upc: '8935374801675',
+        notes: 'MANGO\nUPC POR CONFIRMAR: 5 CODES',
+      }),
+      testProduct({
+        id: 'berry',
+        ref: '77',
+        description: 'Coconut Strawberry',
+        upc: '895374804119',
+        notes: 'UPC POR CONFIRMAR: 5 CODES',
+      }),
+      testProduct({ id: 'none', ref: '73', description: 'No UPC', notes: 'UPC por confirmar' }),
+      testProduct({ id: 'ok', ref: '1', description: 'Done', upc: '8935374801682' }),
+    ]);
+    const card = page.querySelector('[aria-labelledby=upc-confirm-title]')!;
+    expect(card.textContent).toContain('2 products already have a UPC');
+    expect(card.textContent).toContain('1 UPC looks like it has a digit too many');
+    expect(card.textContent).toContain('77 · Coconut Strawberry');
+    buttonByText(page, 'Confirm 1 UPC').click();
+    await harness.fixture.whenStable();
+    expect(products.setNotes).toHaveBeenCalledWith([{ id: 'mango', notes: 'MANGO' }]);
+  });
 });

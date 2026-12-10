@@ -588,6 +588,21 @@ export const es = {
           : `Cargamos la categoría de ${n} productos.`,
       failed: 'No pudimos cargar las categorías. Inténtalo de nuevo.',
     },
+    upcConfirm: {
+      title: 'UPC por confirmar',
+      intro: (n: number) =>
+        n === 1
+          ? '1 producto ya tiene UPC, pero su nota todavía dice "UPC por confirmar". Revisa el código y confírmalo; solo se borra esa línea de la nota.'
+          : `${n} productos ya tienen UPC, pero su nota todavía dice "UPC por confirmar". Revisa los códigos y confírmalos; solo se borra esa línea de la nota.`,
+      confirm: (n: number) => (n === 1 ? 'Confirmar 1 UPC' : `Confirmar estos ${n} UPC`),
+      show: 'Ver los productos y su UPC',
+      suspicious: (n: number) =>
+        n === 1
+          ? '1 UPC parece tener un número de más, de menos o equivocado (el último dígito no cuadra). No se confirma: ábrelo, corrígelo y guarda.'
+          : `${n} UPC parecen tener un número de más, de menos o equivocado (el último dígito no cuadra). No se confirman: ábrelos, corrígelos y guarda.`,
+      confirmed: (n: number) => (n === 1 ? 'Confirmamos 1 UPC.' : `Confirmamos ${n} UPC.`),
+      failed: 'No pudimos confirmar los UPC. Inténtalo de nuevo.',
+    },
     missingFilter: {
       upc: 'Sin UPC',
       upcToConfirm: 'UPC por confirmar',

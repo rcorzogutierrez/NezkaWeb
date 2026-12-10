@@ -577,6 +577,21 @@ export const en: Messages = {
         n === 1 ? 'Loaded the category of 1 product.' : `Loaded the category of ${n} products.`,
       failed: "We couldn't load the categories. Try again.",
     },
+    upcConfirm: {
+      title: 'UPC to be confirmed',
+      intro: (n: number) =>
+        n === 1
+          ? '1 product already has a UPC, but its notes still say "UPC por confirmar". Check the code and confirm it; only that line of the notes is removed.'
+          : `${n} products already have a UPC, but their notes still say "UPC por confirmar". Check the codes and confirm them; only that line of the notes is removed.`,
+      confirm: (n: number) => (n === 1 ? 'Confirm 1 UPC' : `Confirm these ${n} UPCs`),
+      show: 'See the products and their UPC',
+      suspicious: (n: number) =>
+        n === 1
+          ? '1 UPC looks like it has a digit too many, too few or wrong (the last digit does not add up). It is not confirmed: open it, fix it and save.'
+          : `${n} UPCs look like they have a digit too many, too few or wrong (the last digit does not add up). They are not confirmed: open them, fix them and save.`,
+      confirmed: (n: number) => (n === 1 ? 'Confirmed 1 UPC.' : `Confirmed ${n} UPCs.`),
+      failed: 'We could not confirm the UPCs. Try again.',
+    },
     missingFilter: {
       upc: 'No UPC',
       upcToConfirm: 'UPC to confirm',
