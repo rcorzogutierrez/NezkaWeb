@@ -36,7 +36,7 @@ export function missingDataSheet(
       header: h.upc,
       width: 17,
       value: (p) => p.upc,
-      flags: ['upc', 'upcToConfirm'],
+      flags: ['upc'],
       style: 'text',
     },
     { header: h.size, width: 20, value: (p) => p.size, flags: ['size'] },

@@ -121,7 +121,7 @@ export class CatalogPage {
     const gaps = new Map<string, MissingInfo[]>();
     for (const p of this.candidates()) {
       const lacks = missingInfo(p).filter((m) =>
-        m === 'price' ? price : m !== 'upcToConfirm' && m !== 'boxWeight' && other,
+        m === 'price' ? price : m !== 'boxWeight' && other,
       );
       if (lacks.length) gaps.set(p.id, lacks);
     }

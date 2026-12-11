@@ -594,7 +594,6 @@ export const en: Messages = {
     },
     missingFilter: {
       upc: 'No UPC',
-      upcToConfirm: 'UPC to confirm',
       photo: 'No photo',
       price: 'No price',
       size: 'No size / weight',
@@ -604,7 +603,6 @@ export const en: Messages = {
     },
     missingShort: {
       upc: 'UPC',
-      upcToConfirm: 'UPC to confirm',
       photo: 'photo',
       price: 'price',
       size: 'size',

@@ -44,7 +44,7 @@ describe('missingDataSheet', () => {
     expect(row.map((c) => c?.style)).toEqual([
       'cell',
       'cell',
-      'textHighlight',
+      'text',
       'highlight',
       'highlight',
       'highlight',
@@ -54,7 +54,7 @@ describe('missingDataSheet', () => {
       'wrap',
     ]);
     expect(row[2]?.value).toBe('00123');
-    expect(row[8]?.value).toBe('tamaño, pack, cajas/pallet, UPC por confirmar, foto, peso bruto');
+    expect(row[8]?.value).toBe('tamaño, pack, cajas/pallet, foto, peso bruto');
     expect(JSON.stringify(sheet)).not.toContain('31.5');
     expect(missingDataFileName('2026-11-24')).toBe('Productos_datos_faltantes_2026-11-24.xlsx');
   });
