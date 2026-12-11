@@ -109,7 +109,7 @@ export function priceListItems(
   return all.filter((p) => p.active && (includeUnpriced || p.price !== null));
 }
 
-/** `Price_List_Elpidio_Jr_2026-12-07.pdf`, or `.png` for the WhatsApp picture. */
-export function priceListFileName(date: string, ext: 'pdf' | 'png' = 'pdf'): string {
-  return `Price_List_Elpidio_Jr_${date}.${ext}`;
+/** `Price_List_Elpidio_Jr_2026-12-07.pdf`. */
+export function priceListFileName(date: string): string {
+  return `Price_List_Elpidio_Jr_${date}.pdf`;
 }

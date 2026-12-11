@@ -15,14 +15,12 @@ import {
   LucideCheck,
   LucideCopy,
   LucideExternalLink,
-  LucideImage,
   LucideFileDown,
   LucideLoaderCircle,
   LucideMail,
   LucideMessageCircle,
   LucidePencil,
   LucideShare2,
-  LucideType,
 } from '@lucide/angular';
 import { todayIso } from '../../core/estimates/estimate';
 import { I18nService } from '../../core/i18n/i18n.service';
@@ -41,8 +39,8 @@ import { FormAlert } from '../../shared/ui/form-alert';
 import { DEFAULT_PAGE_SIZE, Paginator, pageSlice } from '../../shared/ui/paginator';
 
 /**
- * Download or share today's price list of fresh produce: as a PDF, as one compact picture for
- * WhatsApp, or as emoji text split in short WhatsApp messages.
+ * Download or share today's price list of fresh produce: as a PDF, or as emoji text for WhatsApp
+ * that always goes whole, so customers see every item.
  */
 @Component({
   selector: 'app-price-list-page',
@@ -51,14 +49,12 @@ import { DEFAULT_PAGE_SIZE, Paginator, pageSlice } from '../../shared/ui/paginat
     LucideCheck,
     LucideCopy,
     LucideExternalLink,
-    LucideImage,
     LucideFileDown,
     LucideLoaderCircle,
     LucideMail,
     LucideMessageCircle,
     LucidePencil,
     LucideShare2,
-    LucideType,
     FormAlert,
     Paginator,
   ],
@@ -85,7 +81,7 @@ export class PriceListPage {
       ? 0
       : priceListItems(this.items() ?? [], true).length - this.chosen().length,
   );
-  /** The page of the preview shown; the PDF, picture and text always hold every item. */
+  /** The page of the preview shown; the PDF and text always hold every item. */
   protected readonly previewPage = signal(1);
   protected readonly previewSize = signal<number>(DEFAULT_PAGE_SIZE);
   /** The chosen items of the preview page, by group. */
@@ -102,8 +98,6 @@ export class PriceListPage {
   protected readonly money = formatMoney;
 
   protected readonly busy = signal(false);
-  /** What is being made while `busy`, for the spinner on the right button. */
-  protected readonly making = signal<'pdf' | 'png'>('pdf');
   protected readonly failed = signal(false);
 
   /** Like the catalog: 'ready' when the phone wants a second tap, 'links' where files can't be shared. */
@@ -122,29 +116,24 @@ export class PriceListPage {
     emailLink(this.t().produce.list.shareSubject, this.t().produce.list.shareText),
   );
 
-  /** The WhatsApp text: a heading, then one short message per group. */
-  protected readonly messages = computed(() => whatsappMessages(this.chosen(), todayIso()));
-  protected readonly showText = signal(false);
-  /** Which message (or 'all') was just copied, to say so on its button. */
-  protected readonly copied = linkedSignal<unknown[], number | 'all' | null>({
-    source: () => [this.messages()],
-    computation: () => null,
+  /** The WhatsApp text: a heading, then each group, a blank line between them. */
+  protected readonly text = computed(() =>
+    whatsappMessages(this.chosen(), todayIso()).join('\n\n'),
+  );
+  /** True right after the text was copied, to say so on the button. */
+  protected readonly copied = linkedSignal<unknown[], boolean>({
+    source: () => [this.text()],
+    computation: () => false,
   });
   protected readonly copyFailed = signal(false);
-  private readonly textHeading = viewChild<ElementRef<HTMLElement>>('textHeading');
 
-  private async build(kind: 'pdf' | 'png' = 'pdf'): Promise<File | null> {
+  private async build(): Promise<File | null> {
     const items = this.chosen();
     if (!items.length || this.busy()) return null;
     const date = todayIso();
-    this.making.set(kind);
     this.busy.set(true);
     this.failed.set(false);
     try {
-      if (kind === 'png') {
-        const blob = await this.pdf.priceListImage(items, date);
-        return new File([blob], priceListFileName(date, 'png'), { type: 'image/png' });
-      }
       const blob = await this.pdf.priceList(items, date);
       return new File([blob], priceListFileName(date), { type: 'application/pdf' });
     } catch {
@@ -174,36 +163,24 @@ export class PriceListPage {
     if (file) await this.offer(file);
   }
 
-  /** Makes the compact picture and opens the share menu, where WhatsApp shows it as a photo. */
-  protected async shareImage(): Promise<void> {
-    const file = await this.build('png');
-    if (file) await this.offer(file, this.t().produce.list.imageShareText);
-  }
-
-  protected toggleText(): void {
-    this.showText.update((v) => !v);
-    if (this.showText()) this.focusLater(this.textHeading);
-  }
-
-  /** Copies one message, or all of them in one text (a blank line between messages). */
-  protected async copy(index: number | 'all'): Promise<void> {
+  /** Copies the whole WhatsApp text. */
+  protected async copy(): Promise<void> {
     this.copyFailed.set(false);
-    const text = index === 'all' ? this.messages().join('\n\n') : this.messages()[index];
     try {
-      await this.document.defaultView?.navigator.clipboard.writeText(text);
-      this.copied.set(index);
+      await this.document.defaultView?.navigator.clipboard.writeText(this.text());
+      this.copied.set(true);
     } catch {
-      this.copied.set(null);
+      this.copied.set(false);
       this.copyFailed.set(true);
     }
   }
 
   /**
-   * Sends one message, or all of them, straight to the phone's share menu (WhatsApp included).
+   * Sends the whole text straight to the phone's share menu (WhatsApp included).
    * Where the browser has no share menu (most computers), WhatsApp opens with the text typed in.
    */
-  protected async shareText(index: number | 'all'): Promise<void> {
-    const text = index === 'all' ? this.messages().join('\n\n') : this.messages()[index];
+  protected async shareText(): Promise<void> {
+    const text = this.text();
     const win = this.document.defaultView;
     const nav = win?.navigator;
     if (nav && typeof nav.share === 'function') {

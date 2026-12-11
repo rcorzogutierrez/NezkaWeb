@@ -17,7 +17,6 @@ import { PriceListPage } from './price-list-page';
 describe('PriceListPage', () => {
   const pdf = {
     priceList: vi.fn(async () => new Blob(['%PDF'])),
-    priceListImage: vi.fn(async () => new Blob(['PNG'])),
     download: vi.fn(),
     open: vi.fn(),
   };
@@ -89,30 +88,18 @@ describe('PriceListPage', () => {
     expect(items).toHaveLength(30);
   });
 
-  it('makes the WhatsApp picture and downloads it where files cannot be shared', async () => {
-    buttonByText(page, 'Share picture').click();
-    await settle();
-    await settle();
-    expect(pdf.priceListImage).toHaveBeenCalled();
-    expect(pdf.download).toHaveBeenCalledWith(
-      expect.any(File),
-      expect.stringMatching(/^Price_List_Elpidio_Jr_\d{4}-\d{2}-\d{2}\.png$/),
-    );
+  it('has no picture button and no buttons per message, only Share all and Copy all', () => {
+    expect(page.textContent).not.toContain('Share picture');
+    expect(page.textContent).not.toContain('Hide text');
+    expect(page.textContent).not.toContain('Message 1 of');
+    expect(page.querySelector('[aria-label^="Copy message"]')).toBeNull();
+    expect(page.querySelector('[aria-label^="Share message"]')).toBeNull();
   });
 
-  it('shows the WhatsApp text in short messages, each with its copy button', async () => {
+  it('shows the whole WhatsApp text and copies or shares it in one go', async () => {
     const writeText = vi.fn(async () => undefined);
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
-    buttonByText(page, 'Text for WhatsApp').click();
-    await settle();
-    expect(page.textContent).toContain('Message 1 of 2');
     expect(page.textContent).toContain('*VEGETABLES*');
-    const copy = page.querySelector<HTMLButtonElement>('[aria-label="Copy message 2 of 2"]')!;
-    copy.click();
-    await settle();
-    await settle();
-    expect(writeText).toHaveBeenCalledWith(expect.stringContaining('🧅 Leek case *$33.00*'));
-    expect(copy.textContent).toContain('Copied');
 
     buttonByText(page, 'Copy all').click();
     await settle();
@@ -120,13 +107,11 @@ describe('PriceListPage', () => {
     const all = String((writeText.mock.lastCall as unknown[] | undefined)?.[0]);
     expect(all).toContain('ELPIDIO JR. PRODUCE CO.');
     expect(all).toContain('\n\n🥦 *VEGETABLES*');
+    expect(all).toContain('🧅 Leek case *$33.00*');
     expect(page.textContent).toContain('All copied');
 
     const share = vi.fn(async () => undefined);
     Object.defineProperty(navigator, 'share', { value: share, configurable: true });
-    page.querySelector<HTMLButtonElement>('[aria-label="Share message 2 of 2"]')!.click();
-    await settle();
-    expect(share).toHaveBeenCalledWith({ text: expect.stringContaining('🧅 Leek case *$33.00*') });
     buttonByText(page, 'Share all').click();
     await settle();
     expect(share).toHaveBeenLastCalledWith({
