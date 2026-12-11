@@ -100,22 +100,6 @@ export class PdfService {
     return lazy.priceListPdf({ items, date }, brand);
   }
 
-  /** The price list as one compact picture for WhatsApp (PNG). */
-  async priceListImage(items: readonly Produce[], date: string): Promise<Blob> {
-    const [lazy, logo] = await Promise.all([
-      import('./price-list-image'),
-      loadImage(this.document, new URL('brand/logo.webp', this.document.baseURI).href).catch(
-        () => null,
-      ),
-    ]);
-    return lazy.drawPriceListImage(this.document, {
-      items,
-      date,
-      logo,
-      logoSize: logo ? { width: logo.naturalWidth, height: logo.naturalHeight } : undefined,
-    });
-  }
-
   /** Saves the file with its name, as the browser's download. */
   download(blob: Blob, fileName: string): void {
     const url = URL.createObjectURL(blob);
