@@ -22,8 +22,6 @@ import {
   type MissingInfo,
   type Product,
   formatMoney,
-  matchesProductSearch,
-  missingInfo,
   unitPrice,
 } from '../../core/products/product';
 import { ProductsService } from '../../core/products/products.service';
@@ -40,23 +38,21 @@ import {
   pendingSupplierWeights,
   unmatchedSupplierRows,
 } from '../../core/products/supplier-weights';
+import {
+  type MissingFilter,
+  STATUS_FILTERS,
+  type StatusFilter,
+  filterProducts,
+  listQueryParams,
+  readMissing,
+  readStatus,
+} from '../../core/products/list-filter';
 import { pendingUpcConfirmations } from '../../core/products/upc-confirm';
 import { fold } from '../../core/clients/client';
 import { FormAlert } from '../../shared/ui/form-alert';
 import { type Notice, NoticeService } from '../../shared/ui/notice.service';
-import {
-  DEFAULT_PAGE_SIZE,
-  Paginator,
-  pageOf,
-  pageSizeOf,
-  pageSlice,
-} from '../../shared/ui/paginator';
+import { Paginator, pageOf, pageSizeOf, pageSlice } from '../../shared/ui/paginator';
 import { StatusBadge } from '../../shared/ui/status-badge';
-
-type StatusFilter = 'all' | 'active' | 'inactive';
-const STATUS_FILTERS: readonly StatusFilter[] = ['all', 'active', 'inactive'];
-/** `any` lists products missing something; a MissingInfo lists those missing that one item. */
-type MissingFilter = '' | 'any' | MissingInfo;
 
 /** The catalog with photos, search, status and missing-data filters and pages (all kept in the URL). */
 @Component({
@@ -97,14 +93,8 @@ export class ProductsPage {
   protected readonly statusFilters = STATUS_FILTERS;
   protected readonly missingOptions = MISSING_INFO;
   protected readonly search = linkedSignal(() => this.q() ?? '');
-  protected readonly statusFilter = linkedSignal<StatusFilter>(() => {
-    const s = this.status() as StatusFilter;
-    return STATUS_FILTERS.includes(s) ? s : 'all';
-  });
-  protected readonly missingFilter = linkedSignal<MissingFilter>(() => {
-    const m = this.missing() ?? '';
-    return m === 'any' || MISSING_INFO.includes(m as MissingInfo) ? (m as MissingFilter) : '';
-  });
+  protected readonly statusFilter = linkedSignal<StatusFilter>(() => readStatus(this.status()));
+  protected readonly missingFilter = linkedSignal<MissingFilter>(() => readMissing(this.missing()));
   /** '' is every category, `none` the products without one, else a category name. */
   protected readonly categoryFilter = linkedSignal(() => this.category()?.trim() ?? '');
   protected readonly noCategory = NO_CATEGORY;
@@ -153,21 +143,19 @@ export class ProductsPage {
     ];
   });
 
-  protected readonly shown = computed(() => {
-    const status = this.statusFilter();
-    const missing = this.missingFilter();
-    const category = this.categoryFilter();
-    const search = this.search();
-    return (this.products() ?? [])
-      .map((p) => ({ product: p, missing: missingInfo(p) }))
-      .filter(
-        ({ product, missing: lacks }) =>
-          (status === 'all' || product.active === (status === 'active')) &&
-          (missing === '' || (missing === 'any' ? lacks.length > 0 : lacks.includes(missing))) &&
-          matchesCategory(product, category) &&
-          matchesProductSearch(product, search),
-      );
-  });
+  private readonly filter = computed(() => ({
+    q: this.search(),
+    status: this.statusFilter(),
+    missing: this.missingFilter(),
+    category: this.categoryFilter(),
+  }));
+
+  protected readonly shown = computed(() => filterProducts(this.products() ?? [], this.filter()));
+
+  /** Carried to a product's form, so Previous / Next and "Back" follow this same list. */
+  protected readonly linkParams = computed(() =>
+    listQueryParams(this.filter(), this.pageNumber(), this.pageSize()),
+  );
 
   /** Only the rows of the current page are drawn; filters, counts and exports use them all. */
   protected readonly pageRows = computed(() =>
@@ -378,19 +366,6 @@ export class ProductsPage {
   }
 
   private syncUrl(): void {
-    const q = this.search().trim();
-    const status = this.statusFilter();
-    const missing = this.missingFilter();
-    void this.router.navigate([], {
-      queryParams: {
-        q: q || null,
-        status: status === 'all' ? null : status,
-        missing: missing || null,
-        category: this.categoryFilter() || null,
-        page: this.pageNumber() > 1 ? this.pageNumber() : null,
-        size: this.pageSize() === DEFAULT_PAGE_SIZE ? null : this.pageSize(),
-      },
-      replaceUrl: true,
-    });
+    void this.router.navigate([], { queryParams: this.linkParams(), replaceUrl: true });
   }
 }

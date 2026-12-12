@@ -1,10 +1,49 @@
-<a
-  routerLink="/products"
-  class="link inline-flex items-center gap-1.5 text-sm font-semibold pointer-coarse:min-h-11"
->
-  <svg lucideArrowLeft class="size-4" aria-hidden="true"></svg>
-  {{ t().products.form.back }}
-</a>
+<div class="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+  <a
+    routerLink="/products"
+    [queryParams]="backParams()"
+    class="link inline-flex items-center gap-1.5 text-sm font-semibold pointer-coarse:min-h-11"
+  >
+    <svg lucideArrowLeft class="size-4" aria-hidden="true"></svg>
+    {{ t().products.form.back }}
+  </a>
+
+  @if (neighbours(); as n) {
+    <!-- Desktop: next to "Back"; phones get the same buttons fixed at the bottom. -->
+    <nav
+      class="flex items-center gap-2 max-md:hidden"
+      [attr.aria-label]="t().products.form.stepNav"
+      [attr.title]="t().products.form.keysHint"
+    >
+      <button
+        type="button"
+        class="btn-secondary px-3 py-2 text-sm"
+        [disabled]="!n.previous"
+        [attr.aria-label]="
+          n.previous ? t().products.form.previousNamed(n.previous.description) : null
+        "
+        (click)="step(-1)"
+      >
+        <svg lucideChevronLeft class="size-4" aria-hidden="true"></svg>
+        {{ t().products.form.previous }}
+      </button>
+      <span class="min-w-20 text-center text-sm font-medium text-ink-muted tabular-nums">
+        <span aria-hidden="true">{{ t().products.form.position(n.index + 1, n.total) }}</span>
+        <span class="sr-only">{{ t().products.form.positionLong(n.index + 1, n.total) }}</span>
+      </span>
+      <button
+        type="button"
+        class="btn-secondary px-3 py-2 text-sm"
+        [disabled]="!n.next"
+        [attr.aria-label]="n.next ? t().products.form.nextNamed(n.next.description) : null"
+        (click)="step(1)"
+      >
+        {{ t().products.form.next }}
+        <svg lucideChevronRight class="size-4" aria-hidden="true"></svg>
+      </button>
+    </nav>
+  }
+</div>
 
 <header class="mt-4 max-w-2xl">
   <h1 class="text-[1.75rem] leading-tight font-bold tracking-tight text-ink">
@@ -16,6 +55,12 @@
   </h1>
   <p class="mt-1.5 text-base leading-relaxed text-ink-muted">{{ t().products.form.intro }}</p>
 </header>
+
+@if (notice(); as n) {
+  <div aria-live="polite" class="mt-6 max-w-2xl">
+    <app-form-alert [tone]="n.tone">{{ n.text() }}</app-form-alert>
+  </div>
+}
 
 @if (loading()) {
   <p class="mt-8 flex items-center gap-2.5 text-ink-muted" role="status">
@@ -353,7 +398,9 @@
             {{ t().products.form.submit }}
           }
         </button>
-        <a routerLink="/products" class="btn-secondary">{{ t().products.form.cancel }}</a>
+        <a routerLink="/products" [queryParams]="backParams()" class="btn-secondary">{{
+          t().products.form.cancel
+        }}</a>
         @if (editing() && isAdmin()) {
           <button type="button" class="btn-danger-ghost ml-auto" (click)="askDelete()">
             <svg lucideTrash2 class="size-4" aria-hidden="true"></svg>
@@ -552,4 +599,68 @@
       </button>
     </div>
   }
+</dialog>
+
+@if (neighbours(); as n) {
+  <!-- Phones: Previous / Next always at hand, fixed at the bottom of the screen. -->
+  <div class="h-20 md:hidden" aria-hidden="true"></div>
+  <nav
+    class="fixed inset-x-0 bottom-0 z-20 flex items-center gap-2 border-t border-line bg-white/95 px-3 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-panel backdrop-blur md:hidden"
+    [attr.aria-label]="t().products.form.stepNav"
+  >
+    <button
+      type="button"
+      class="btn-secondary flex-1 px-3"
+      [disabled]="!n.previous"
+      [attr.aria-label]="
+        n.previous ? t().products.form.previousNamed(n.previous.description) : null
+      "
+      (click)="step(-1)"
+    >
+      <svg lucideChevronLeft class="size-5" aria-hidden="true"></svg>
+      {{ t().products.form.previous }}
+    </button>
+    <span class="shrink-0 px-1 text-center text-sm font-medium text-ink-muted tabular-nums">
+      <span aria-hidden="true">{{ t().products.form.position(n.index + 1, n.total) }}</span>
+      <span class="sr-only">{{ t().products.form.positionLong(n.index + 1, n.total) }}</span>
+    </span>
+    <button
+      type="button"
+      class="btn-secondary flex-1 px-3"
+      [disabled]="!n.next"
+      [attr.aria-label]="n.next ? t().products.form.nextNamed(n.next.description) : null"
+      (click)="step(1)"
+    >
+      {{ t().products.form.next }}
+      <svg lucideChevronRight class="size-5" aria-hidden="true"></svg>
+    </button>
+  </nav>
+}
+
+<dialog
+  #unsavedDialog
+  aria-labelledby="unsaved-title"
+  aria-describedby="unsaved-body"
+  class="m-auto h-fit w-[min(30rem,calc(100vw-2rem))] rounded-2xl bg-white p-0 text-ink shadow-panel backdrop:bg-brand-900/40"
+  (close)="pendingMove.set(null)"
+>
+  <div class="p-6">
+    <h2 id="unsaved-title" class="text-lg font-bold text-ink">
+      {{ t().products.form.unsavedTitle }}
+    </h2>
+    <p id="unsaved-body" class="mt-2 text-[0.9375rem] leading-relaxed text-ink-muted">
+      {{ t().products.form.unsavedBody(savedName()) }}
+    </p>
+  </div>
+  <div class="flex flex-wrap justify-end gap-3 border-t border-line bg-canvas/60 px-6 py-4">
+    <button type="button" class="btn-secondary mr-auto" (click)="keepEditing()" autofocus>
+      {{ t().products.form.keepEditing }}
+    </button>
+    <button type="button" class="btn-secondary" (click)="discardAndGo()">
+      {{ t().products.form.discardAndGo }}
+    </button>
+    <button type="button" class="btn-primary" (click)="saveAndGo()">
+      {{ t().products.form.saveAndGo }}
+    </button>
+  </div>
 </dialog>

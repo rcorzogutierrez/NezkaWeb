@@ -14,10 +14,20 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
-import { FormField, FormRoot, form, maxLength, required, validate } from '@angular/forms/signals';
+import {
+  FormField,
+  FormRoot,
+  form,
+  maxLength,
+  required,
+  submit,
+  validate,
+} from '@angular/forms/signals';
 import { Router, RouterLink } from '@angular/router';
 import {
   LucideArrowLeft,
+  LucideChevronLeft,
+  LucideChevronRight,
   LucideImagePlus,
   LucideLoaderCircle,
   LucideTrash2,
@@ -52,6 +62,7 @@ import {
 } from '../../core/products/product';
 import { type PhotoChange, ProductsService } from '../../core/products/products.service';
 import { canonicalCategory, categoryNames } from '../../core/products/category';
+import { filterProducts, listQueryParams, readListFilter } from '../../core/products/list-filter';
 import { convertWeight, formatWeight } from '../../core/estimates/weight';
 import {
   SIZE_KINDS,
@@ -64,6 +75,7 @@ import {
 } from '../../core/products/size';
 import { FormAlert } from '../../shared/ui/form-alert';
 import { NoticeService } from '../../shared/ui/notice.service';
+import { pageSizeOf } from '../../shared/ui/paginator';
 import { TextField } from '../../shared/ui/text-field';
 
 /** What the form edits: like ProductData, but the price is the text typed. */
@@ -159,6 +171,8 @@ const duplicateKey = (m: Pick<ProductModel, 'ref' | 'upc'>) =>
     FormRoot,
     RouterLink,
     LucideArrowLeft,
+    LucideChevronLeft,
+    LucideChevronRight,
     LucideImagePlus,
     LucideLoaderCircle,
     LucideTrash2,
@@ -168,6 +182,7 @@ const duplicateKey = (m: Pick<ProductModel, 'ref' | 'upc'>) =>
     TextField,
   ],
   templateUrl: './product-form.html',
+  host: { '(document:keydown)': 'onKey($event)' },
 })
 export class ProductForm {
   private readonly products = inject(ProductsService);
@@ -179,6 +194,12 @@ export class ProductForm {
 
   /** Route parameter; absent on `/products/new`. */
   readonly id = input<string>();
+  /** The product list's search, filters and page size, carried in the URL from the list. */
+  readonly q = input<string>();
+  readonly status = input<string>();
+  readonly missing = input<string>();
+  readonly category = input<string>();
+  readonly size = input<string>();
 
   private readonly existing = resource({
     params: () => this.id(),
@@ -194,6 +215,8 @@ export class ProductForm {
     this.existing.error() ? errorKey(this.existing.error()) : null,
   );
   protected readonly savedName = computed(() => this.existing.value()?.description ?? '');
+  /** A message from the product saved just before (Save and continue). */
+  protected readonly notice = signal(inject(NoticeService).take());
 
   private readonly model = linkedSignal<ProductModel>(() => toModel(this.existing.value()));
 
@@ -244,7 +267,7 @@ export class ProductForm {
   });
 
   constructor() {
-    inject(UnsavedChanges).watch(() => this.productForm().dirty() || this.photo().kind !== 'keep');
+    inject(UnsavedChanges).watch(() => this.dirty());
     inject(DestroyRef).onDestroy(() => this.setNewPhotoUrl(null));
     // An automatic price per unit shows the calculation and follows price and pack.
     effect(() => {
@@ -418,11 +441,115 @@ export class ProductForm {
             tone: 'success',
             text: () => (id ? this.t().products.updated(name) : this.t().products.created(name)),
           });
-          await this.router.navigateByUrl('/products');
+          const then = this.saveThen();
+          await (then ? this.openProduct(then) : this.backToList());
         },
       },
     },
   );
+
+  // Previous / Next: the neighbours in the product list as it was filtered and sorted.
+  private readonly listFilter = computed(() =>
+    readListFilter({
+      q: this.q(),
+      status: this.status(),
+      missing: this.missing(),
+      category: this.category(),
+    }),
+  );
+  protected readonly neighbours = computed(() => {
+    const id = this.id();
+    const all = this.allProducts();
+    if (!id || !all) return null;
+    const list = filterProducts(all, this.listFilter()).map((r) => r.product);
+    const index = list.findIndex((p) => p.id === id);
+    if (index < 0) return null;
+    return {
+      index,
+      total: list.length,
+      previous: list[index - 1] ?? null,
+      next: list[index + 1] ?? null,
+    };
+  });
+  /** Where "Back to products" goes: the same filters, on the page that holds this product. */
+  private readonly listParams = computed(() => {
+    const size = pageSizeOf(this.size());
+    const index = this.neighbours()?.index ?? 0;
+    return listQueryParams(this.listFilter(), Math.floor(index / size) + 1, size);
+  });
+  protected readonly backParams = this.listParams;
+  /** Same filters on the next product's form; the page is worked out again there. */
+  private readonly formParams = computed(() => ({ ...this.listParams(), page: null }));
+
+  private readonly unsavedDialog = viewChild<ElementRef<HTMLDialogElement>>('unsavedDialog');
+  /** The product to open once the person answers the unsaved-changes question. */
+  protected readonly pendingMove = signal<Product | null>(null);
+  /** Set by "Save and continue": the product to open after saving. */
+  private readonly saveThen = signal<Product | null>(null);
+  private readonly dirty = computed(
+    () => this.productForm().dirty() || this.photo().kind !== 'keep',
+  );
+
+  protected step(direction: -1 | 1): void {
+    const n = this.neighbours();
+    const target = direction === -1 ? n?.previous : n?.next;
+    if (!target || this.productForm().submitting()) return;
+    if (!this.dirty()) {
+      void this.openProduct(target);
+      return;
+    }
+    this.pendingMove.set(target);
+    this.unsavedDialog()?.nativeElement.showModal();
+  }
+
+  protected keepEditing(): void {
+    this.unsavedDialog()?.nativeElement.close();
+  }
+
+  protected discardAndGo(): void {
+    const target = this.pendingMove();
+    this.unsavedDialog()?.nativeElement.close();
+    if (!target) return;
+    this.discard();
+    void this.openProduct(target);
+  }
+
+  protected async saveAndGo(): Promise<void> {
+    const target = this.pendingMove();
+    this.unsavedDialog()?.nativeElement.close();
+    if (!target) return;
+    this.saveThen.set(target);
+    try {
+      await submit(this.productForm);
+    } finally {
+      // If the form had errors or a warning, the person stays here and sees them.
+      this.saveThen.set(null);
+    }
+  }
+
+  /** ← → move between products when the focus is not in a field and no dialog is open. */
+  protected onKey(event: KeyboardEvent): void {
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.defaultPrevented)
+      return;
+    const target = event.target instanceof Element ? event.target : null;
+    if (
+      target?.closest('input, select, textarea, [contenteditable], dialog') ||
+      document.querySelector('dialog[open]')
+    )
+      return;
+    if (!this.neighbours()) return;
+    event.preventDefault();
+    this.step(event.key === 'ArrowLeft' ? -1 : 1);
+  }
+
+  private openProduct(p: Product): Promise<boolean> {
+    return this.router.navigate(['/products', p.id], { queryParams: this.formParams() });
+  }
+
+  private backToList(): Promise<boolean> {
+    return this.router.navigate(['/products'], { queryParams: this.listParams() });
+  }
 
   // A new product whose reference already exists: both side by side, and the person decides.
   private readonly compareDialog = viewChild<ElementRef<HTMLDialogElement>>('compareDialog');
@@ -463,7 +590,7 @@ export class ProductForm {
     this.discard();
     const name = c.existing.description;
     this.notices.show({ tone: 'success', text: () => this.t().products.form.keptExisting(name) });
-    await this.router.navigateByUrl('/products');
+    await this.backToList();
   }
 
   /**
@@ -492,7 +619,7 @@ export class ProductForm {
     this.discard();
     const name = c.incoming.description.trim() || c.existing.description;
     this.notices.show({ tone: 'success', text: () => this.t().products.form.replaced(name) });
-    await this.router.navigateByUrl('/products');
+    await this.backToList();
   }
 
   /** Nothing left to save: leaving the page must not ask about unsaved changes. */
@@ -548,7 +675,7 @@ export class ProductForm {
     this.closeDelete();
     const name = product.description;
     this.notices.show({ tone: 'success', text: () => this.t().products.deleted(name) });
-    await this.router.navigateByUrl('/products');
+    await this.backToList();
   }
 }
 
