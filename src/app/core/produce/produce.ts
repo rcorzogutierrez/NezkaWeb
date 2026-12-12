@@ -43,6 +43,11 @@ export interface Produce extends Readonly<ProduceData> {
   readonly id: string;
   /** When the price last changed. */
   readonly priceUpdatedAt?: Timestamp | null;
+  /**
+   * The price before the last change (null: it had none). Undefined on items whose price has not
+   * changed since the history started.
+   */
+  readonly previousPrice?: number | null;
 }
 
 export const PRODUCE_COLLECTION = 'produce';
@@ -52,6 +57,10 @@ export const PRODUCE_MAX = { code: 20, name: 120, unit: 40 } as const;
 
 export function isProduceCategory(value: unknown): value is ProduceCategory {
   return typeof value === 'string' && (PRODUCE_CATEGORIES as readonly string[]).includes(value);
+}
+
+function positiveOrNull(value: unknown): number | null {
+  return typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : null;
 }
 
 export function toProduce(id: string, data: Record<string, unknown>): Produce {
@@ -65,6 +74,7 @@ export function toProduce(id: string, data: Record<string, unknown>): Produce {
     price: typeof price === 'number' && Number.isFinite(price) && price > 0 ? price : null,
     active: data['active'] !== false,
     priceUpdatedAt: (data['priceUpdatedAt'] as Timestamp | null | undefined) ?? null,
+    ...('previousPrice' in data ? { previousPrice: positiveOrNull(data['previousPrice']) } : {}),
   };
 }
 
@@ -112,4 +122,87 @@ export function priceListItems(
 /** `Price_List_Elpidio_Jr_2026-12-07.pdf`. */
 export function priceListFileName(date: string): string {
   return `Price_List_Elpidio_Jr_${date}.pdf`;
+}
+
+/** How the Prices table can be sorted. */
+export const PRODUCE_SORTS = ['priced', 'group', 'recent', 'stale', 'price'] as const;
+export type ProduceSort = (typeof PRODUCE_SORTS)[number];
+
+export function isProduceSort(value: unknown): value is ProduceSort {
+  return typeof value === 'string' && (PRODUCE_SORTS as readonly string[]).includes(value);
+}
+
+/** Sorts that keep the group titles (the others are one list across groups). */
+export function sortKeepsGroups(sort: ProduceSort): boolean {
+  return sort === 'priced' || sort === 'group';
+}
+
+function changedMs(p: Produce): number | null {
+  return p.price === null ? null : (p.priceUpdatedAt?.toMillis?.() ?? null);
+}
+
+/** Nulls last, whatever the direction. */
+function nullsLast(a: number | null, b: number | null, direction: 1 | -1): number {
+  if (a === b) return 0;
+  if (a === null) return 1;
+  if (b === null) return -1;
+  return (a - b) * direction;
+}
+
+/** A sort function for the Prices table; every sort ends with group, name and unit. */
+export function produceSorter(sort: ProduceSort): (a: Produce, b: Produce) => number {
+  const groupOf = (p: Produce) => PRODUCE_CATEGORIES.indexOf(p.category);
+  switch (sort) {
+    case 'group':
+      return compareProduce;
+    case 'priced':
+      return (a, b) =>
+        groupOf(a) - groupOf(b) ||
+        Number(a.price === null) - Number(b.price === null) ||
+        compareProduce(a, b);
+    case 'recent':
+      return (a, b) => nullsLast(changedMs(a), changedMs(b), -1) || compareProduce(a, b);
+    case 'stale':
+      return (a, b) => nullsLast(changedMs(a), changedMs(b), 1) || compareProduce(a, b);
+    case 'price':
+      return (a, b) => nullsLast(a.price, b.price, -1) || compareProduce(a, b);
+  }
+}
+
+/** Filter by price. */
+export type PriceFilter = 'all' | 'priced' | 'unpriced';
+
+/** Quick filters, which add up (an item must meet all those on). */
+export const PRODUCE_CHECKS = ['stale', 'week', 'noUnit', 'inactive'] as const;
+export type ProduceCheck = (typeof PRODUCE_CHECKS)[number];
+
+const DAY_MS = 86_400_000;
+/** A price this many days old or more counts as old. */
+export const STALE_DAYS = 30;
+
+/** Days since the price last changed, or null without a price or a date. */
+export function priceAgeDays(p: Produce, now: number): number | null {
+  const ms = changedMs(p);
+  return ms === null ? null : Math.floor((now - ms) / DAY_MS);
+}
+
+export function meetsCheck(p: Produce, check: ProduceCheck, now: number): boolean {
+  switch (check) {
+    case 'stale': {
+      const age = priceAgeDays(p, now);
+      return p.active && age !== null && age >= STALE_DAYS;
+    }
+    case 'week': {
+      const age = priceAgeDays(p, now);
+      return age !== null && age < 7;
+    }
+    case 'noUnit':
+      return !p.unit.trim();
+    case 'inactive':
+      return !p.active;
+  }
+}
+
+export function meetsPriceFilter(p: Produce, filter: PriceFilter): boolean {
+  return filter === 'all' || (filter === 'priced') === (p.price !== null);
 }

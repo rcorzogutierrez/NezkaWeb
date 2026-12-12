@@ -69,6 +69,7 @@ describe('Shell', () => {
       'Catalog',
       'Prices',
       'Price list',
+      'Price history',
     ]);
     const current = [...page.querySelectorAll('nav a[aria-current=page]')];
     expect(current.map((a) => a.textContent?.trim())).toEqual(['Clients']);
@@ -110,6 +111,7 @@ describe('Shell', () => {
       'Catálogo',
       'Precios',
       'Lista de precios',
+      'Historial de precios',
     ]);
   });
 

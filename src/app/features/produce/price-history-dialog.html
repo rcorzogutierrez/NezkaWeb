@@ -1,0 +1,148 @@
+@let p = item();
+<!-- A click on the backdrop closes it; keyboard users have Esc and the close button. -->
+<!-- eslint-disable-next-line @angular-eslint/template/click-events-have-key-events, @angular-eslint/template/interactive-supports-focus -->
+<dialog
+  #dialog
+  aria-labelledby="price-history-title"
+  class="m-0 h-dvh max-h-none w-dvw max-w-none flex-col overflow-hidden bg-white p-0 text-ink backdrop:bg-brand-900/45 open:flex md:ml-auto md:w-[28rem] md:shadow-panel"
+  (close)="closed.emit()"
+  (click)="onDialogClick($event)"
+>
+  <header class="flex shrink-0 items-start gap-2 border-b border-line px-2 py-2 md:px-6 md:py-5">
+    <button
+      type="button"
+      class="btn-icon text-ink md:hidden"
+      [attr.aria-label]="t().produce.priceHistory.back"
+      (click)="close()"
+    >
+      <svg lucideArrowLeft class="size-6" aria-hidden="true"></svg>
+    </button>
+    <div class="min-w-0 flex-1 max-md:py-1.5">
+      <p class="text-xs font-bold tracking-wide text-ink-muted uppercase">
+        {{ t().produce.priceHistory.eyebrow }}
+      </p>
+      <h2 id="price-history-title" class="mt-0.5 text-2xl leading-tight font-bold tracking-tight">
+        {{ p.name }}
+      </h2>
+      <p class="text-[0.9375rem] text-ink-muted">
+        @if (p.unit) {
+          {{ p.unit }} ·
+        }
+        {{ t().produce.categories[p.category] }}
+      </p>
+    </div>
+    <button
+      type="button"
+      class="btn-icon text-ink max-md:hidden"
+      [attr.aria-label]="t().produce.priceHistory.close"
+      (click)="close()"
+    >
+      <svg lucideX class="size-5" aria-hidden="true"></svg>
+    </button>
+  </header>
+
+  <div class="flex-1 overflow-y-auto px-4 py-5 md:px-6">
+    <dl class="flex flex-wrap items-end gap-x-6 gap-y-2">
+      <div>
+        <dt class="text-sm text-ink-muted">{{ t().produce.priceHistory.now }}</dt>
+        <dd class="text-[1.625rem] leading-tight font-bold tabular-nums">{{ money(p.price) }}</dd>
+      </div>
+      @if (changes().length) {
+        <div>
+          <dt class="text-sm text-ink-muted">{{ t().produce.priceHistory.low }}</dt>
+          <dd class="text-lg font-bold tabular-nums">{{ money(stats().low) }}</dd>
+        </div>
+        <div>
+          <dt class="text-sm text-ink-muted">{{ t().produce.priceHistory.high }}</dt>
+          <dd class="text-lg font-bold tabular-nums">{{ money(stats().high) }}</dd>
+        </div>
+        <div>
+          <dt class="text-sm text-ink-muted">{{ t().produce.priceHistory.count }}</dt>
+          <dd class="text-lg font-bold tabular-nums">{{ changes().length }}</dd>
+        </div>
+      }
+    </dl>
+
+    @if (history.isLoading()) {
+      <p class="mt-6 flex items-center gap-2.5 text-ink-muted" role="status">
+        <svg lucideLoaderCircle class="size-4 animate-spin" aria-hidden="true"></svg>
+        {{ t().produce.priceHistory.loading }}
+      </p>
+    } @else if (history.error()) {
+      <app-form-alert class="mt-6 block">{{ t().produce.priceHistory.failed }}</app-form-alert>
+    } @else if (changes().length === 0) {
+      <p class="mt-6 rounded-lg bg-canvas px-4 py-3 text-[0.9375rem] text-ink-muted">
+        {{ t().produce.priceHistory.empty }}
+      </p>
+    } @else {
+      @if (chart(); as c) {
+        <svg
+          class="mt-5 h-24 w-full overflow-visible"
+          [attr.viewBox]="chartBox"
+          preserveAspectRatio="none"
+          role="img"
+          [attr.aria-label]="c.label"
+        >
+          <polyline
+            [attr.points]="c.line"
+            fill="none"
+            class="stroke-brand-600"
+            stroke-width="2.5"
+            stroke-linejoin="round"
+            stroke-linecap="round"
+            vector-effect="non-scaling-stroke"
+          />
+        </svg>
+      }
+      <ol class="mt-3">
+        @for (c of changes(); track c.id) {
+          <li class="flex items-center justify-between gap-3 border-b border-line py-3">
+            <div class="min-w-0">
+              <p class="text-[1.0625rem] font-bold tabular-nums">
+                {{ money(c.before) }} <span aria-hidden="true">→</span>
+                <span class="sr-only">,</span> {{ money(c.after) }}
+              </p>
+              <p class="text-sm text-ink-muted">
+                {{ when(c) }}
+                @if (c.byName) {
+                  · {{ c.byName }}
+                }
+              </p>
+            </div>
+            <p class="shrink-0 text-right text-sm font-semibold tabular-nums">
+              @switch (kind(c)) {
+                @case ('up') {
+                  <span class="text-danger-700"
+                    ><span aria-hidden="true">▲ </span
+                    ><span class="sr-only">{{ t().produce.up }} </span>{{ difference(c) }}</span
+                  >
+                }
+                @case ('down') {
+                  <span class="text-success-700"
+                    ><span aria-hidden="true">▼ </span
+                    ><span class="sr-only">{{ t().produce.down }} </span>{{ difference(c) }}</span
+                  >
+                }
+                @case ('first') {
+                  <span class="font-medium text-ink-muted">{{ t().produce.firstPrice }}</span>
+                }
+                @case ('cleared') {
+                  <span class="font-medium text-ink-muted">{{
+                    t().produce.priceHistory.cleared
+                  }}</span>
+                }
+              }
+            </p>
+          </li>
+        }
+      </ol>
+    }
+    <p class="mt-4 text-sm text-ink-muted">{{ t().produce.priceHistory.note }}</p>
+    <a
+      routerLink="/price-history"
+      class="link mt-3 inline-flex min-h-11 items-center font-semibold"
+    >
+      {{ t().produce.priceHistory.seeAll }}
+    </a>
+  </div>
+</dialog>

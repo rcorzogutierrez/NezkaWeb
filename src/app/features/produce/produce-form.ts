@@ -1,7 +1,8 @@
 import {
   Component,
-  type ElementRef,
+  ElementRef,
   computed,
+  effect,
   inject,
   input,
   linkedSignal,
@@ -80,6 +81,8 @@ export class ProduceForm {
 
   /** Route parameter; absent on `/produce/new`. */
   readonly id = input<string>();
+  /** `?focus=unit`: opened from "+ Agregar" on the Prices page, the cursor goes to Presentación. */
+  readonly focus = input<string>();
 
   private readonly existing = resource({
     params: () => this.id(),
@@ -137,8 +140,17 @@ export class ProduceForm {
     },
   );
 
+  private readonly unitField = viewChild('unitField', { read: ElementRef });
+
   constructor() {
     inject(UnsavedChanges).watch(() => this.produceForm().dirty());
+    let focused = false;
+    effect(() => {
+      const host = this.unitField()?.nativeElement as HTMLElement | undefined;
+      if (focused || this.focus() !== 'unit' || !host || this.loading()) return;
+      focused = true;
+      host.querySelector('input')?.focus();
+    });
   }
 
   // Deleting, behind a confirmation dialog (administrators only).

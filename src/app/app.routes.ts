@@ -151,6 +151,12 @@ export const routes: Routes = [
           import('./features/produce/price-list-page').then((m) => m.PriceListPage),
       },
       {
+        path: 'price-history',
+        title: 'nav.priceHistory',
+        loadComponent: () =>
+          import('./features/produce/price-history-page').then((m) => m.PriceHistoryPage),
+      },
+      {
         path: 'website',
         canMatch: [adminGuard],
         title: 'nav.website',

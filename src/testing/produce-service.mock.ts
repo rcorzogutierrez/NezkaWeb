@@ -1,5 +1,6 @@
 import { signal } from '@angular/core';
 import { vi } from 'vitest';
+import type { PriceChange } from '../app/core/produce/price-history';
 import type { Produce, ProduceData } from '../app/core/produce/produce';
 import { type ProduceChange, ProduceService } from '../app/core/produce/produce.service';
 
@@ -17,8 +18,27 @@ export function testProduce(overrides: Partial<Produce> = {}): Produce {
   };
 }
 
+export function testPriceChange(overrides: Partial<PriceChange> = {}): PriceChange {
+  return {
+    id: 'h1',
+    produceId: 'leek',
+    name: 'Leek',
+    unit: 'case',
+    category: 'vegetables',
+    before: 30,
+    after: 33,
+    at: null,
+    by: 'ana',
+    byName: 'Ana',
+    ...overrides,
+  };
+}
+
 /** ProduceService without Firebase: a fixed list and spies. */
-export function createProduceServiceMock(list: readonly Produce[] = []) {
+export function createProduceServiceMock(
+  list: readonly Produce[] = [],
+  history: readonly PriceChange[] = [],
+) {
   const items = signal<readonly Produce[] | undefined>(list);
   return {
     items,
@@ -32,6 +52,10 @@ export function createProduceServiceMock(list: readonly Produce[] = []) {
     >(async () => undefined),
     seed: vi.fn<(items: readonly ProduceData[]) => Promise<void>>(async () => undefined),
     remove: vi.fn(async () => undefined),
+    historyOf: vi.fn(async (id: string) => history.filter((c) => c.produceId === id)),
+    historySince: vi.fn<(start: Date | null) => Promise<readonly PriceChange[]>>(
+      async () => history,
+    ),
   };
 }
 

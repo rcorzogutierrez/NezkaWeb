@@ -1,7 +1,15 @@
 import { DestroyRef, Service, type WritableSignal, inject, signal } from '@angular/core';
 import { onAuthStateChanged } from 'firebase/auth';
+import { AuthService } from '../auth/auth.service';
 import { FIREBASE_AUTH } from '../firebase/firebase.providers';
 import { FirestoreLoader } from '../firebase/firestore.loader';
+import {
+  PRICE_HISTORY_COLLECTION,
+  PRICE_HISTORY_MAX_BY_NAME,
+  type PriceChange,
+  compareChanges,
+  toPriceChange,
+} from './price-history';
 import {
   PRODUCE_COLLECTION,
   type Produce,
@@ -15,6 +23,10 @@ import {
 const KEEP_ALIVE_MS = 5 * 60_000;
 /** Firestore takes at most 500 writes in one batch. */
 const BATCH_LIMIT = 450;
+/** Each price change on the Prices page writes the item and a history entry. */
+const CHANGES_PER_BATCH = 200;
+/** Most entries the history page reads at once. */
+const HISTORY_LIMIT = 2000;
 
 interface LiveList {
   readonly uid: string | undefined;
@@ -38,6 +50,7 @@ export interface ProduceChange {
 export class ProduceService {
   private readonly auth = inject(FIREBASE_AUTH);
   private readonly firestore = inject(FirestoreLoader);
+  private readonly session = inject(AuthService);
 
   /**
    * One live listener shared by the Prices and Price list pages, like the products one: it costs
@@ -106,22 +119,24 @@ export class ProduceService {
     return snap.exists() ? toProduce(snap.id, snap.data()) : null;
   }
 
-  /** Creates or updates one item. Returns its id. */
+  /** Creates or updates one item, and records its price change. Returns its id. */
   async save(id: string | undefined, data: ProduceData, before?: Produce): Promise<string> {
-    const { db, collection, doc, setDoc, updateDoc, serverTimestamp } = await this.firestore.load();
+    const { db, collection, doc, writeBatch, serverTimestamp } = await this.firestore.load();
     const ref = id ? doc(db, PRODUCE_COLLECTION, id) : doc(collection(db, PRODUCE_COLLECTION));
     const uid = this.auth.currentUser?.uid ?? null;
     const values = normalizeProduce(data);
     const stamp = { updatedAt: serverTimestamp(), updatedBy: uid };
+    const oldPrice = id ? (before?.price ?? null) : null;
+    const priceChanged = oldPrice !== values.price;
+    const batch = writeBatch(db);
     if (id) {
-      const priceChanged = before?.price !== values.price;
-      await updateDoc(ref, {
+      batch.update(ref, {
         ...values,
         ...stamp,
-        ...(priceChanged ? { priceUpdatedAt: serverTimestamp() } : {}),
+        ...(priceChanged ? { priceUpdatedAt: serverTimestamp(), previousPrice: oldPrice } : {}),
       });
     } else {
-      await setDoc(ref, {
+      batch.set(ref, {
         ...values,
         ...stamp,
         priceUpdatedAt: values.price === null ? null : serverTimestamp(),
@@ -129,30 +144,91 @@ export class ProduceService {
         createdBy: uid,
       });
     }
+    if (priceChanged) {
+      batch.set(doc(collection(db, PRICE_HISTORY_COLLECTION)), {
+        ...this.historyEntry(ref.id, values, oldPrice, values.price),
+        at: serverTimestamp(),
+      });
+    }
+    await batch.commit();
     return ref.id;
+  }
+
+  /** What a history entry holds besides its time. */
+  private historyEntry(
+    produceId: string,
+    item: Pick<ProduceData, 'name' | 'unit' | 'category'>,
+    before: number | null,
+    after: number | null,
+  ) {
+    return {
+      produceId,
+      name: item.name,
+      unit: item.unit,
+      category: item.category,
+      before,
+      after,
+      by: this.auth.currentUser?.uid ?? null,
+      byName: (this.session.user()?.name ?? '').slice(0, PRICE_HISTORY_MAX_BY_NAME),
+    };
   }
 
   /** Saves the prices and availability typed on the Prices page, all together. */
   async saveChanges(changes: readonly ProduceChange[], current: readonly Produce[]): Promise<void> {
-    const { db, doc, writeBatch, serverTimestamp } = await this.firestore.load();
+    const { db, collection, doc, writeBatch, serverTimestamp } = await this.firestore.load();
     const uid = this.auth.currentUser?.uid ?? null;
     const byId = new Map(current.map((p) => [p.id, p]));
-    for (let i = 0; i < changes.length; i += BATCH_LIMIT) {
+    for (let i = 0; i < changes.length; i += CHANGES_PER_BATCH) {
       const batch = writeBatch(db);
-      for (const change of changes.slice(i, i + BATCH_LIMIT)) {
+      for (const change of changes.slice(i, i + CHANGES_PER_BATCH)) {
         const before = byId.get(change.id);
         const price =
           change.price === null || change.price <= 0 ? null : Math.round(change.price * 100) / 100;
+        const oldPrice = before?.price ?? null;
+        const priceChanged = !!before && oldPrice !== price;
         batch.update(doc(db, PRODUCE_COLLECTION, change.id), {
           price,
           active: change.active,
           updatedAt: serverTimestamp(),
           updatedBy: uid,
-          ...(before?.price !== price ? { priceUpdatedAt: serverTimestamp() } : {}),
+          ...(priceChanged ? { priceUpdatedAt: serverTimestamp(), previousPrice: oldPrice } : {}),
         });
+        if (priceChanged) {
+          batch.set(doc(collection(db, PRICE_HISTORY_COLLECTION)), {
+            ...this.historyEntry(change.id, before, oldPrice, price),
+            at: serverTimestamp(),
+          });
+        }
       }
       await batch.commit();
     }
+  }
+
+  /** Every price change of one item, newest first. */
+  async historyOf(produceId: string): Promise<readonly PriceChange[]> {
+    const { db, collection, getDocs, query, where } = await this.firestore.load();
+    const snap = await getDocs(
+      query(collection(db, PRICE_HISTORY_COLLECTION), where('produceId', '==', produceId)),
+    );
+    return snap.docs.map((d) => toPriceChange(d.id, d.data())).sort(compareChanges);
+  }
+
+  /** Price changes since a day (all of them with null), newest first. */
+  async historySince(start: Date | null): Promise<readonly PriceChange[]> {
+    const { db, collection, getDocs, query, where, orderBy, limit, Timestamp } =
+      await this.firestore.load();
+    const base = collection(db, PRICE_HISTORY_COLLECTION);
+    const snap = await getDocs(
+      start
+        ? query(
+            base,
+            where('at', '>=', Timestamp.fromDate(start)),
+            orderBy('at', 'desc'),
+            limit(HISTORY_LIMIT),
+          )
+        : query(base, orderBy('at', 'desc'), limit(HISTORY_LIMIT)),
+    );
+    return snap.docs.map((d) => toPriceChange(d.id, d.data()));
   }
 
   /** Loads the starting list into an empty collection. */
