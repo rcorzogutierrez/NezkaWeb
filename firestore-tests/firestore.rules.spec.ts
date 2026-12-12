@@ -582,6 +582,146 @@ describe('produce price history', () => {
   });
 });
 
+describe('produce inventory', () => {
+  const move = (uid: string, name: string, extra: Record<string, unknown> = {}) => ({
+    produceId: 'a1',
+    name: 'Banana',
+    unit: '40 lbs',
+    category: 'fruits',
+    kind: 'in',
+    qty: 20,
+    after: 26,
+    day: '2026-12-12',
+    ref: 'R-4471',
+    party: 'Pedro',
+    cost: 16.5,
+    entryId: 'e1',
+    at: serverTimestamp(),
+    by: uid,
+    byName: name,
+    ...extra,
+  });
+  const stock = (uid: string, extra: Record<string, unknown> = {}) => ({
+    qty: 26,
+    min: 15,
+    lastInAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+    updatedBy: uid,
+    ...extra,
+  });
+  const line = (uid: string, extra: Record<string, unknown> = {}) => ({
+    type: 'Invoice',
+    num: '121301',
+    item: 'L24',
+    qty: 6,
+    produceId: 'a1',
+    at: serverTimestamp(),
+    by: uid,
+    ...extra,
+  });
+  const report = (uid: string, name: string, extra: Record<string, unknown> = {}) => ({
+    fileName: 'Sales by Item Detail.xlsx',
+    from: '2026-12-11',
+    to: '2026-12-11',
+    invoices: 18,
+    lines: 41,
+    boxes: 142,
+    firstNum: '121301',
+    lastNum: '121318',
+    at: serverTimestamp(),
+    by: uid,
+    byName: name,
+    ...extra,
+  });
+
+  beforeEach(async () => {
+    await seed({
+      'users/ana': profile('Ana', 'admin'),
+      'users/beto': profile('Beto', 'user'),
+      'users/carla': profile('Carla', 'user', { active: false }),
+      'produceStock/a1': { qty: 6, min: 15, lastInAt: null, updatedAt: null, updatedBy: 'ana' },
+      'inventoryMoves/m1': { ...move('ana', 'Ana'), at: null },
+      'qbSalesLines/old': { ...line('ana'), at: null },
+    });
+  });
+
+  it('active users write stock and movements together, many at once', async () => {
+    const db = as('beto');
+    await assertSucceeds(
+      runTransaction(db, async (tx) => {
+        await tx.get(doc(db, 'produceStock/a1'));
+        for (let i = 1; i <= 60; i++) {
+          tx.set(doc(db, `produceStock/s${i}`), stock('beto', { qty: -i, min: null }));
+          tx.set(doc(db, `inventoryMoves/n${i}`), move('beto', 'Beto', { kind: 'sale', qty: -i }));
+          tx.set(doc(db, `qbSalesLines/l${i}`), line('beto', { num: String(i) }));
+        }
+      }),
+    );
+  });
+
+  it('active users read it; people without access do not', async () => {
+    for (const path of ['produceStock/a1', 'inventoryMoves/m1', 'qbSalesLines/old']) {
+      await assertSucceeds(getDoc(doc(as('beto'), path)));
+      await assertFails(getDoc(doc(as('carla'), path)));
+      await assertFails(getDoc(doc(anonymous(), path)));
+    }
+  });
+
+  it('stock must be a number, stamped by whoever writes it', async () => {
+    const db = as('beto');
+    await assertSucceeds(setDoc(doc(db, 'produceStock/a1'), stock('beto')));
+    await assertFails(setDoc(doc(db, 'produceStock/a1'), stock('ana')));
+    await assertFails(setDoc(doc(db, 'produceStock/a1'), stock('beto', { qty: '3' })));
+    await assertFails(setDoc(doc(db, 'produceStock/a1'), stock('beto', { min: -1 })));
+    await assertFails(setDoc(doc(db, 'produceStock/a1'), stock('beto', { extra: 1 })));
+    await assertFails(setDoc(doc(as('carla'), 'produceStock/a1'), stock('carla')));
+    await assertFails(deleteDoc(doc(db, 'produceStock/a1')));
+    await assertSucceeds(deleteDoc(doc(as('ana'), 'produceStock/a1')));
+  });
+
+  it('movements say truly who and when, and nobody edits or deletes them', async () => {
+    const db = as('beto');
+    await assertFails(setDoc(doc(db, 'inventoryMoves/x'), move('ana', 'Beto')));
+    await assertFails(setDoc(doc(db, 'inventoryMoves/x'), move('beto', 'Ana')));
+    await assertFails(setDoc(doc(db, 'inventoryMoves/x'), move('beto', 'Beto', { qty: 0 })));
+    await assertFails(setDoc(doc(db, 'inventoryMoves/x'), move('beto', 'Beto', { kind: 'magic' })));
+    await assertFails(setDoc(doc(db, 'inventoryMoves/x'), move('beto', 'Beto', { at: null })));
+    await assertFails(setDoc(doc(db, 'inventoryMoves/x'), move('beto', 'Beto', { day: '12/12' })));
+    await assertSucceeds(
+      setDoc(doc(db, 'inventoryMoves/x'), move('beto', 'Beto', { cost: null, day: '' })),
+    );
+    await assertFails(updateDoc(doc(as('ana'), 'inventoryMoves/m1'), { qty: 1 }));
+    await assertFails(deleteDoc(doc(as('ana'), 'inventoryMoves/m1')));
+  });
+
+  it('a QuickBooks line is applied once and never changed', async () => {
+    const db = as('beto');
+    await assertSucceeds(setDoc(doc(db, 'qbSalesLines/new'), line('beto')));
+    await assertFails(setDoc(doc(db, 'qbSalesLines/old'), line('beto')));
+    await assertFails(deleteDoc(doc(as('ana'), 'qbSalesLines/old')));
+    await assertFails(setDoc(doc(db, 'qbSalesLines/y'), line('ana')));
+  });
+
+  it('pairings and imports are kept by active users, truthfully', async () => {
+    const db = as('beto');
+    const pairing = (produceId: string | null) => ({
+      item: 'L24',
+      produceId,
+      updatedAt: serverTimestamp(),
+      updatedBy: 'beto',
+    });
+    await assertSucceeds(setDoc(doc(db, 'qbItemMap/l24'), pairing('a1')));
+    await assertSucceeds(setDoc(doc(db, 'qbItemMap/mayo'), pairing(null)));
+    await assertFails(setDoc(doc(as('carla'), 'qbItemMap/l24'), pairing('a1')));
+    await assertSucceeds(setDoc(doc(db, 'inventoryImports/i1'), report('beto', 'Beto')));
+    await assertFails(setDoc(doc(db, 'inventoryImports/i2'), report('beto', 'Ana')));
+    await assertFails(
+      setDoc(doc(db, 'inventoryImports/i3'), report('beto', 'Beto', { lines: 1.5 })),
+    );
+    await assertFails(updateDoc(doc(as('ana'), 'inventoryImports/i1'), { lines: 1 }));
+  });
+});
+
 describe('public showcase', () => {
   const showcase = (extra: Record<string, unknown> = {}) => ({
     items: [

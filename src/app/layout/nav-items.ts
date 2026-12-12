@@ -10,6 +10,7 @@ import {
   LucideReceiptText,
   LucideUserCog,
   LucideUsers,
+  LucideWarehouse,
   type LucideIcon,
 } from '@lucide/angular';
 import type { Messages } from '../core/i18n/messages.es';
@@ -52,6 +53,7 @@ export const NAV_GROUPS: readonly NavGroup[] = [
     label: 'produce',
     items: [
       { path: '/produce', label: 'producePrices', icon: LucideCarrot },
+      { path: '/inventory', label: 'inventory', icon: LucideWarehouse },
       { path: '/price-list', label: 'priceList', icon: LucideReceiptText },
       { path: '/price-history', label: 'priceHistory', icon: LucideHistory },
     ],

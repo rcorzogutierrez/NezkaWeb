@@ -68,6 +68,7 @@ describe('Shell', () => {
       'Products',
       'Catalog',
       'Prices',
+      'Inventory',
       'Price list',
       'Price history',
     ]);
@@ -110,6 +111,7 @@ describe('Shell', () => {
       'Productos',
       'Catálogo',
       'Precios',
+      'Inventario',
       'Lista de precios',
       'Historial de precios',
     ]);

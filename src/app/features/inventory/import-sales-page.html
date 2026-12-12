@@ -1,0 +1,370 @@
+<a
+  routerLink="/inventory"
+  class="link inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold"
+>
+  <svg lucideArrowLeft class="size-4" aria-hidden="true"></svg>
+  {{ t().inventory.title }}
+</a>
+<h1 class="mt-1 text-[1.75rem] leading-tight font-bold tracking-tight text-ink">
+  {{ t().inventory.importSales }}
+</h1>
+
+<ol
+  class="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm"
+  [attr.aria-label]="t().inventory.stepsLabel"
+>
+  @for (s of ['upload', 'review', 'done']; track s; let i = $index) {
+    @let state =
+      step() === s
+        ? 'on'
+        : (step() === 'review' && i === 0) || (step() === 'done' && i < 2)
+          ? 'done'
+          : 'next';
+    <li class="flex items-center gap-2" [attr.aria-current]="state === 'on' ? 'step' : null">
+      <span
+        class="grid size-6 place-items-center rounded-full text-xs font-bold"
+        [class]="
+          state === 'on'
+            ? 'bg-brand-600 text-white'
+            : state === 'done'
+              ? 'bg-success-700 text-white'
+              : 'bg-line text-ink-muted'
+        "
+      >
+        @if (state === 'done') {
+          <svg lucideCheck class="size-3.5" aria-hidden="true"></svg>
+        } @else {
+          {{ i + 1 }}
+        }
+      </span>
+      <span [class]="state === 'on' ? 'font-semibold text-ink' : 'text-ink-muted'">{{
+        t().inventory.steps[i]
+      }}</span>
+      @if (i < 2) {
+        <span class="text-line-strong" aria-hidden="true">—</span>
+      }
+    </li>
+  }
+</ol>
+
+<div aria-live="polite" class="mt-4 empty:hidden">
+  @if (error(); as key) {
+    <app-form-alert>{{ t().errors[key] }}</app-form-alert>
+  }
+</div>
+
+@switch (step()) {
+  @case ('upload') {
+    <div class="mt-5 grid max-w-5xl gap-4 lg:grid-cols-2">
+      <section class="rounded-2xl border border-line bg-white p-5 sm:p-6" aria-labelledby="qb-how">
+        <h2 id="qb-how" class="text-base font-semibold">{{ t().inventory.howTitle }}</h2>
+        <ol class="mt-3 list-decimal space-y-2 pl-5 text-[0.9375rem] leading-relaxed">
+          <li>
+            <strong>Reports</strong> › <strong>Sales</strong> ›
+            <strong>Sales by Item Detail</strong>
+          </li>
+          <li>
+            {{ t().inventory.howDates }}
+            @if (fromDay()) {
+              <strong>{{ t().inventory.howFrom(fromDay()) }}</strong>
+            }
+          </li>
+          <li>
+            {{ t().inventory.howExcelBefore }} <strong>Excel</strong> ›
+            <strong>Create New Worksheet</strong> {{ t().inventory.howExcelAfter }}
+          </li>
+        </ol>
+        <div class="mt-4 flex gap-2.5 rounded-lg bg-brand-50 px-3.5 py-3 text-sm text-brand-900">
+          <svg lucideInfo class="mt-px size-4 shrink-0" aria-hidden="true"></svg>
+          <p>{{ t().inventory.howNote }}</p>
+        </div>
+      </section>
+
+      <label
+        class="flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed px-6 py-10 text-center transition-colors has-focus-visible:ring-3 has-focus-visible:ring-brand-600/30"
+        [class]="dragging() ? 'border-brand-600 bg-brand-50' : 'border-brand-200 bg-white'"
+        (dragover)="onDragOver($event)"
+        (dragleave)="dragging.set(false)"
+        (drop)="onDrop($event)"
+      >
+        <span class="grid size-14 place-items-center rounded-full bg-brand-50 text-brand-600">
+          @if (reading()) {
+            <svg lucideLoaderCircle class="size-7 animate-spin" aria-hidden="true"></svg>
+          } @else {
+            <svg lucideFileSpreadsheet class="size-7" aria-hidden="true"></svg>
+          }
+        </span>
+        <span class="mt-3 text-base font-semibold">{{
+          reading() ? t().inventory.reading : t().inventory.dropHere
+        }}</span>
+        <span class="mt-1 text-sm text-ink-muted">{{ t().inventory.fileTypes }}</span>
+        <span class="btn-primary pointer-events-none mt-4">
+          <svg lucideUpload class="size-[1.125rem]" aria-hidden="true"></svg>
+          {{ t().inventory.chooseFile }}
+        </span>
+        <input
+          type="file"
+          class="sr-only"
+          accept=".xlsx,.xlsm,.csv,.txt"
+          [disabled]="reading()"
+          (change)="onFile($event)"
+        />
+        <span class="mt-4 text-sm text-ink-muted">
+          @if (lastText()) {
+            {{ t().inventory.lastImportWas(lastText()) }}
+          } @else if (!lastImport.isLoading()) {
+            {{ t().inventory.noImportYet }}
+          }
+        </span>
+      </label>
+    </div>
+    <div aria-live="polite" class="mt-4 max-w-5xl empty:hidden">
+      @if (fileError(); as code) {
+        <app-form-alert>{{ t().inventory.fileErrors[code] }}</app-form-alert>
+      }
+    </div>
+  }
+
+  @case ('review') {
+    @let c = counts();
+    @let s = summary();
+    <div class="mt-5 grid items-start gap-4 lg:grid-cols-[1fr_20rem]">
+      <section class="min-w-0 rounded-2xl border border-line bg-white">
+        <div class="border-b border-line px-4 py-4 sm:px-5">
+          <div class="flex flex-wrap items-start justify-between gap-3">
+            <div class="min-w-0">
+              <p class="truncate font-semibold">{{ fileName() }}</p>
+              <p class="text-sm text-ink-muted">{{ fileSummary() }}</p>
+            </div>
+            <button type="button" class="btn-secondary h-10 px-3.5 text-sm" (click)="restart()">
+              <svg lucideUpload class="size-4" aria-hidden="true"></svg>
+              {{ t().inventory.otherFile }}
+            </button>
+          </div>
+          <div
+            class="mt-3 flex flex-wrap gap-2"
+            role="group"
+            [attr.aria-label]="t().inventory.showLabel"
+          >
+            @for (f of filters; track f) {
+              @if (f === 'all' || c[f] > 0) {
+                <button
+                  type="button"
+                  class="inline-flex h-9 items-center gap-1.5 rounded-lg border px-3 text-sm font-semibold transition-colors aria-pressed:border-brand-600 aria-pressed:bg-brand-600 aria-pressed:text-white pointer-coarse:h-11"
+                  [class]="
+                    f === 'need'
+                      ? 'border-amber-300 bg-amber-50 text-amber-900'
+                      : f === 'done'
+                        ? 'border-danger-600/30 bg-danger-50 text-danger-700'
+                        : 'border-line-strong bg-white text-ink'
+                  "
+                  [attr.aria-pressed]="filter() === f"
+                  (click)="filter.set(f)"
+                >
+                  {{ t().inventory.importFilters[f] }}
+                  <span class="font-medium tabular-nums opacity-80">{{ c[f] }}</span>
+                </button>
+              }
+            }
+          </div>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-[0.9375rem]">
+            <caption class="sr-only">
+              {{
+                t().inventory.importCaption
+              }}
+            </caption>
+            <thead class="border-b border-line text-xs font-semibold text-ink-muted max-md:sr-only">
+              <tr>
+                <th scope="col" class="px-4 py-3 sm:px-5">{{ t().inventory.colQbItem }}</th>
+                <th scope="col" class="px-3 py-3 max-md:hidden">{{ t().inventory.colInvoices }}</th>
+                <th scope="col" class="px-3 py-3 text-right">{{ t().inventory.boxes }}</th>
+                <th scope="col" class="px-3 py-3">{{ t().inventory.colInApp }}</th>
+                <th scope="col" class="px-4 py-3 max-md:hidden sm:px-5">
+                  <span class="sr-only">{{ t().inventory.colStatus }}</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (r of shown(); track r.group.key; let ri = $index) {
+                @let g = r.group;
+                <tr
+                  class="border-b border-line align-middle last:border-b-0 max-md:grid max-md:grid-cols-[1fr_auto] max-md:gap-x-3 max-md:gap-y-2 max-md:px-4 max-md:py-3"
+                  [class.bg-amber-50]="r.status === 'need'"
+                  [class.opacity-70]="r.status === 'done'"
+                >
+                  <th scope="row" class="px-4 py-3 font-normal max-md:p-0 sm:px-5">
+                    <span class="font-semibold text-ink">{{ g.item }}</span>
+                    <span class="block text-sm text-ink-muted">
+                      <span class="md:hidden">{{ invoices(g) }}</span>
+                      @if (customers(g); as who) {
+                        <span class="max-md:before:content-['_·_']">{{ who }}</span>
+                      }
+                    </span>
+                  </th>
+                  <td class="px-3 py-3 text-sm text-ink-muted tabular-nums max-md:hidden">
+                    {{ invoices(g) }}
+                  </td>
+                  <td class="px-3 py-3 text-right font-bold tabular-nums max-md:p-0">
+                    @if (r.status === 'done') {
+                      <span class="font-normal text-ink-muted">—</span>
+                    } @else if (g.qty < 0) {
+                      <span class="text-success-700">+{{ boxes(g.qty) }}</span>
+                    } @else {
+                      <span class="text-danger-700">−{{ boxes(g.qty) }}</span>
+                    }
+                  </td>
+                  <td class="px-3 py-3 max-md:col-span-2 max-md:p-0 md:w-72">
+                    @if (r.status === 'done') {
+                      <span class="text-sm text-ink-muted">{{ t().inventory.alreadyApplied }}</span>
+                    } @else {
+                      <label class="sr-only" [for]="'pair-' + ri">{{
+                        t().inventory.pairOf(g.item)
+                      }}</label>
+                      <select
+                        class="field-select"
+                        [id]="'pair-' + ri"
+                        [class.border-amber-700]="r.status === 'need'"
+                        [class.border-2]="r.status === 'need'"
+                        (change)="choose(r, $any($event.target).value)"
+                      >
+                        <option value="" [selected]="r.choice === ''">
+                          {{ t().inventory.choose }}
+                        </option>
+                        <option value="skip" [selected]="r.choice === 'skip'">
+                          {{ t().inventory.notProduce }}
+                        </option>
+                        @for (o of options(); track o.category) {
+                          <optgroup [label]="t().produce.categories[o.category]">
+                            @for (p of o.items; track p.id) {
+                              <option [value]="p.id" [selected]="r.choice === p.id">
+                                {{ itemLabel(p) }}
+                              </option>
+                            }
+                          </optgroup>
+                        }
+                      </select>
+                    }
+                  </td>
+                  <td class="px-4 py-3 max-md:col-span-2 max-md:p-0 sm:px-5">
+                    <span
+                      class="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold whitespace-nowrap"
+                      [class]="
+                        r.status === 'need'
+                          ? 'bg-amber-100 text-amber-900'
+                          : r.status === 'done'
+                            ? 'bg-danger-50 text-danger-700'
+                            : r.status === 'skip'
+                              ? 'bg-canvas text-ink-muted'
+                              : r.status === 'remembered'
+                                ? 'bg-success-50 text-success-700'
+                                : 'bg-brand-50 text-brand-800'
+                      "
+                    >
+                      @switch (r.status) {
+                        @case ('need') {
+                          <svg lucideCircleHelp class="size-3.5" aria-hidden="true"></svg>
+                        }
+                        @case ('done') {
+                          <svg lucideCopy class="size-3.5" aria-hidden="true"></svg>
+                        }
+                        @case ('remembered') {
+                          <svg lucideLink class="size-3.5" aria-hidden="true"></svg>
+                        }
+                        @case ('skip') {}
+                        @default {
+                          <svg lucideSparkles class="size-3.5" aria-hidden="true"></svg>
+                        }
+                      }
+                      {{ t().inventory.pairStatus[r.status] }}
+                    </span>
+                  </td>
+                </tr>
+              } @empty {
+                <tr>
+                  <td colspan="5" class="px-5 py-10 text-center text-ink-muted">
+                    {{ t().produce.noMatches }}
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <aside
+        class="rounded-2xl border border-line bg-white p-5 max-lg:sticky max-lg:bottom-0 max-lg:z-10 max-lg:shadow-panel lg:sticky lg:top-4"
+        aria-labelledby="import-summary"
+      >
+        <h2 id="import-summary" class="text-base font-semibold max-lg:sr-only">
+          {{ t().inventory.summaryTitle }}
+        </h2>
+        <dl class="mt-3 space-y-1.5 text-[0.9375rem] max-lg:hidden">
+          <div class="flex justify-between gap-3">
+            <dt class="text-ink-muted">{{ t().inventory.willTake }}</dt>
+            <dd class="font-bold tabular-nums">{{ t().inventory.boxesN(boxes(s.boxes)) }}</dd>
+          </div>
+          <div class="flex justify-between gap-3">
+            <dt class="text-ink-muted">{{ t().inventory.ofProducts }}</dt>
+            <dd class="font-bold tabular-nums">{{ s.products }}</dd>
+          </div>
+          <div class="flex justify-between gap-3">
+            <dt class="text-ink-muted">{{ t().inventory.wouldRunOut }}</dt>
+            <dd class="font-bold tabular-nums" [class.text-danger-700]="s.out > 0">{{ s.out }}</dd>
+          </div>
+        </dl>
+        @if (c.need > 0) {
+          <p
+            class="mt-4 flex gap-2.5 rounded-lg border border-amber-300 bg-amber-50 px-3.5 py-3 text-sm text-amber-900 max-lg:hidden"
+          >
+            <svg lucideTriangleAlert class="mt-px size-4 shrink-0" aria-hidden="true"></svg>
+            {{ t().inventory.needWarning(c.need) }}
+          </p>
+        }
+        <button
+          type="button"
+          class="btn-primary w-full bg-success-700 hover:bg-success-700/90 lg:mt-4"
+          [disabled]="saving() || s.boxes === 0"
+          (click)="apply()"
+        >
+          @if (saving()) {
+            <svg lucideLoaderCircle class="size-4 animate-spin" aria-hidden="true"></svg>
+          } @else {
+            <svg lucideCheck class="size-[1.125rem]" aria-hidden="true"></svg>
+          }
+          {{ t().inventory.applyN(boxes(s.boxes)) }}
+        </button>
+        <p class="mt-3 text-sm leading-relaxed text-ink-muted max-lg:hidden">
+          {{ t().inventory.applyNote }}
+        </p>
+      </aside>
+    </div>
+  }
+
+  @case ('done') {
+    @if (result(); as r) {
+      <section class="mt-5 max-w-xl rounded-2xl border border-line bg-white px-6 py-10 text-center">
+        <span
+          class="mx-auto grid size-12 place-items-center rounded-full bg-success-50 text-success-700"
+        >
+          <svg lucideCircleCheck class="size-6" aria-hidden="true"></svg>
+        </span>
+        <h2 class="mt-4 text-lg font-semibold" role="status">
+          {{ t().inventory.appliedTitle(boxes(r.boxes)) }}
+        </h2>
+        <p class="mt-1.5 text-[0.9375rem] text-ink-muted">
+          {{ t().inventory.appliedBody(r.lines) }}
+        </p>
+        <div class="mt-6 flex flex-wrap justify-center gap-3">
+          <a routerLink="/inventory" class="btn-primary">{{ t().inventory.seeStock }}</a>
+          <a routerLink="/inventory/moves" class="btn-secondary">{{ t().inventory.moves }}</a>
+          <button type="button" class="btn-ghost h-11" (click)="restart()">
+            {{ t().inventory.importAnother }}
+          </button>
+        </div>
+      </section>
+    }
+  }
+}

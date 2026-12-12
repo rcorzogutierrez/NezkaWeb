@@ -241,6 +241,120 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
+    // Inventory of the fresh produce, in boxes. The stock of each item keeps the running total;
+    // every change is also a movement that nobody edits or deletes. Every active user receives
+    // goods, imports sales and counts, so they all read and write it. Movements say truly who
+    // and when; the boxes are not cross-checked against the stock (a transaction writes both).
+    function validQty(value) {
+      return value is number && value > -100000 && value < 100000;
+    }
+
+    match /produceStock/{itemId} {
+      allow read: if isActive();
+      allow create, update: if isActive()
+        && request.resource.data.keys().hasOnly(['qty', 'min', 'lastInAt', 'updatedAt',
+          'updatedBy'])
+        && request.resource.data.keys().hasAll(['qty', 'min', 'lastInAt', 'updatedAt',
+          'updatedBy'])
+        && validQty(request.resource.data.qty)
+        && (request.resource.data.min == null
+          || (request.resource.data.min is number && request.resource.data.min >= 0
+            && request.resource.data.min < 100000))
+        && (request.resource.data.lastInAt == null || request.resource.data.lastInAt is timestamp)
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.updatedBy == request.auth.uid;
+      allow delete: if isAdmin();
+    }
+
+    function validMove(data) {
+      return data.keys().hasOnly(['produceId', 'name', 'unit', 'category', 'kind', 'qty', 'after',
+          'day', 'ref', 'party', 'cost', 'entryId', 'at', 'by', 'byName'])
+        && data.keys().hasAll(['produceId', 'name', 'unit', 'category', 'kind', 'qty', 'after',
+          'day', 'ref', 'party', 'cost', 'entryId', 'at', 'by', 'byName'])
+        && data.produceId is string && data.produceId.size() > 0 && data.produceId.size() <= 100
+        && data.name is string && data.name.size() > 0 && data.name.size() <= 120
+        && shortText(data, 'unit', 40)
+        && data.category in ['fruits', 'vegetables', 'greens', 'herbs', 'roots', 'other']
+        && data.kind in ['in', 'sale', 'return', 'loss', 'gift', 'other', 'count']
+        && validQty(data.qty) && data.qty != 0
+        && validQty(data.after)
+        && (data.day == '' || (data.day is string && data.day.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')))
+        && shortText(data, 'ref', 200)
+        && shortText(data, 'party', 120)
+        && (data.cost == null || (data.cost is number && data.cost >= 0 && data.cost < 1000000))
+        && data.entryId is string && data.entryId.size() > 0 && data.entryId.size() <= 100
+        && data.at == request.time
+        && data.by == request.auth.uid
+        && data.byName == get(profilePath(request.auth.uid)).data.name;
+    }
+
+    match /inventoryMoves/{moveId} {
+      allow read: if isActive();
+      allow create: if isActive() && validMove(request.resource.data);
+      allow update, delete: if false;
+    }
+
+    // QuickBooks item -> produce item chosen on an import (null: not Produce), for next time.
+    match /qbItemMap/{itemKey} {
+      allow read: if isActive();
+      allow create, update: if isActive()
+        && request.resource.data.keys().hasOnly(['item', 'produceId', 'updatedAt', 'updatedBy'])
+        && request.resource.data.keys().hasAll(['item', 'produceId', 'updatedAt', 'updatedBy'])
+        && request.resource.data.item is string && request.resource.data.item.size() > 0
+        && request.resource.data.item.size() <= 200
+        && (request.resource.data.produceId == null
+          || (request.resource.data.produceId is string
+            && request.resource.data.produceId.size() > 0
+            && request.resource.data.produceId.size() <= 100))
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.updatedBy == request.auth.uid;
+      allow delete: if isAdmin();
+    }
+
+    // A QuickBooks sales line already taken out of the stock: its id is the line itself, and
+    // it is never edited or deleted, so the same invoice line is never applied twice.
+    match /qbSalesLines/{lineKey} {
+      allow read: if isActive();
+      allow create: if isActive()
+        && request.resource.data.keys().hasOnly(['type', 'num', 'item', 'qty', 'produceId', 'at',
+          'by'])
+        && request.resource.data.keys().hasAll(['type', 'num', 'item', 'qty', 'produceId', 'at',
+          'by'])
+        && shortText(request.resource.data, 'type', 40)
+        && shortText(request.resource.data, 'num', 40)
+        && request.resource.data.item is string && request.resource.data.item.size() > 0
+        && request.resource.data.item.size() <= 200
+        && validQty(request.resource.data.qty)
+        && request.resource.data.produceId is string
+        && request.resource.data.produceId.size() > 0
+        && request.resource.data.produceId.size() <= 100
+        && request.resource.data.at == request.time
+        && request.resource.data.by == request.auth.uid;
+      allow update, delete: if false;
+    }
+
+    // One QuickBooks sales report applied: what the home and inventory screens show as "last".
+    match /inventoryImports/{importId} {
+      allow read: if isActive();
+      allow create: if isActive()
+        && request.resource.data.keys().hasOnly(['fileName', 'from', 'to', 'invoices', 'lines',
+          'boxes', 'firstNum', 'lastNum', 'at', 'by', 'byName'])
+        && request.resource.data.keys().hasAll(['fileName', 'from', 'to', 'invoices', 'lines',
+          'boxes', 'firstNum', 'lastNum', 'at', 'by', 'byName'])
+        && shortText(request.resource.data, 'fileName', 120)
+        && shortText(request.resource.data, 'from', 10)
+        && shortText(request.resource.data, 'to', 10)
+        && request.resource.data.invoices is int && request.resource.data.invoices >= 0
+        && request.resource.data.lines is int && request.resource.data.lines >= 0
+        && validQty(request.resource.data.boxes)
+        && shortText(request.resource.data, 'firstNum', 40)
+        && shortText(request.resource.data, 'lastNum', 40)
+        && request.resource.data.at == request.time
+        && request.resource.data.by == request.auth.uid
+        && request.resource.data.byName == get(profilePath(request.auth.uid)).data.name;
+      allow update, delete: if false;
+    }
+
     // Public showcase for the website (elpidiojrproduce.us): the ONLY document anyone can read
     // without signing in. The app copies into it just ref, description, size, pack, photo URL
     // and, if chosen, the price per box (see core/website/showcase.ts). Rules cannot loop over
