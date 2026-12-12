@@ -93,7 +93,13 @@ export const routes: Routes = [
               import('./features/products/products-page').then((m) => m.ProductsPage),
           },
           { path: 'new', title: 'products.form.newTitle', loadComponent: productForm },
-          { path: ':id', title: 'products.form.editTitle', loadComponent: productForm },
+          {
+            path: ':id',
+            title: 'products.form.editTitle',
+            loadComponent: productForm,
+            // Previous / Next opens each product in a new, clean form.
+            data: { freshPerParam: true },
+          },
         ],
       },
       {

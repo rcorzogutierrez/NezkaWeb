@@ -517,6 +517,7 @@
                 <td class="px-3 py-2 max-lg:col-start-2 max-lg:p-0">
                   <a
                     [routerLink]="p.id"
+                    [queryParams]="linkParams()"
                     class="font-semibold text-ink decoration-brand-200 decoration-[0.09em] underline-offset-[0.2em] hover:text-brand-700 hover:underline max-lg:after:absolute max-lg:after:inset-0"
                     ><span class="text-ink-muted lg:hidden">{{ p.ref }}. </span
                     >{{ p.description }}</a
@@ -574,6 +575,7 @@
                 <td class="px-3 py-2 max-lg:hidden">
                   <a
                     [routerLink]="p.id"
+                    [queryParams]="linkParams()"
                     class="btn-icon"
                     [attr.aria-label]="t().products.editNamed(p.description)"
                     [attr.title]="t().products.edit"
