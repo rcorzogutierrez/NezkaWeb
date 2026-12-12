@@ -6,7 +6,7 @@
     <h1 class="mt-1 text-[1.75rem] leading-tight font-bold tracking-tight text-ink">
       {{ t().inventory.title }}
     </h1>
-    <p class="mt-1.5 text-base text-ink-muted">{{ t().inventory.intro }}</p>
+    <p class="mt-1.5 text-base text-ink-muted max-sm:hidden">{{ t().inventory.intro }}</p>
   </div>
   <div class="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap sm:items-center">
     <a routerLink="moves" class="btn-secondary px-4 max-sm:order-3">
@@ -55,32 +55,19 @@
   </section>
 } @else {
   @let c = counts();
-  <dl class="mt-6 grid grid-cols-2 gap-3 max-sm:hidden lg:grid-cols-4">
-    <div class="rounded-2xl border border-line bg-white px-4 py-3.5">
-      <dt class="text-sm text-ink-muted">{{ t().inventory.kpiInStock }}</dt>
-      <dd class="mt-1 text-2xl font-bold text-ink tabular-nums">{{ c.inStock }}</dd>
-    </div>
-    <div class="rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3.5">
-      <dt class="text-sm text-amber-900">{{ t().inventory.kpiLow }}</dt>
-      <dd class="mt-1 text-2xl font-bold text-ink tabular-nums">{{ c.low }}</dd>
-    </div>
-    <div class="rounded-2xl border border-danger-600/30 bg-danger-50 px-4 py-3.5">
-      <dt class="text-sm text-danger-700">{{ t().inventory.kpiOut }}</dt>
-      <dd class="mt-1 text-2xl font-bold text-ink tabular-nums">{{ c.out }}</dd>
-    </div>
-    <div class="rounded-2xl border border-line bg-white px-4 py-3.5 max-lg:col-span-2">
-      <dt class="text-sm text-ink-muted">{{ t().inventory.kpiLastImport }}</dt>
-      <dd class="mt-1 text-base leading-snug font-bold text-ink">
-        @if (importText()) {
-          {{ importText() }}
-        } @else if (lastImport.isLoading()) {
-          …
-        } @else {
-          <a routerLink="import" class="link font-semibold">{{ t().inventory.noImportYet }}</a>
-        }
-      </dd>
-    </div>
-  </dl>
+  <p class="mt-6 text-[0.9375rem] text-ink-muted max-sm:hidden">
+    {{ t().inventory.kpiInStock }}:
+    <span class="font-bold text-ink tabular-nums">{{ c.inStock }}</span>
+    <span aria-hidden="true" class="mx-1.5">·</span>
+    {{ t().inventory.kpiLastImport }}:
+    @if (importText()) {
+      <span class="font-semibold text-ink">{{ importText() }}</span>
+    } @else if (lastImport.isLoading()) {
+      …
+    } @else {
+      <a routerLink="import" class="link font-semibold">{{ t().inventory.noImportYet }}</a>
+    }
+  </p>
 
   @if (c.tracked === 0) {
     <app-form-alert tone="info" class="mt-4 block">{{ t().inventory.firstSteps }}</app-form-alert>

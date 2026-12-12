@@ -5,12 +5,12 @@
   <svg lucideArrowLeft class="size-4" aria-hidden="true"></svg>
   {{ t().inventory.title }}
 </a>
-<header class="mt-1 flex flex-wrap items-end justify-between gap-4">
+<header class="mt-1 flex items-center justify-between gap-4 sm:flex-wrap sm:items-end">
   <div class="max-w-2xl">
     <h1 class="text-[1.75rem] leading-tight font-bold tracking-tight text-ink">
       {{ t().inventory.moves }}
     </h1>
-    <p class="mt-1.5 text-base text-ink-muted">{{ t().inventory.movesIntro }}</p>
+    <p class="mt-1.5 text-base text-ink-muted max-sm:hidden">{{ t().inventory.movesIntro }}</p>
   </div>
   <button
     type="button"
@@ -23,7 +23,8 @@
     } @else {
       <svg lucideDownload class="size-[1.125rem]" aria-hidden="true"></svg>
     }
-    {{ t().produce.historyPage.download }}
+    <span class="max-sm:hidden">{{ t().produce.historyPage.download }}</span>
+    <span class="sm:hidden">{{ t().produce.historyPage.downloadShort }}</span>
   </button>
 </header>
 

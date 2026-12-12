@@ -66,8 +66,9 @@ describe('InventoryPage', () => {
     await open();
     expect(names()).toEqual(['Mango Tommy', 'Banana 40', 'Leek case', 'Celery']);
     expect(page.textContent).toContain('Low stock');
-    const kpis = [...page.querySelectorAll('dd')].map((d) => d.textContent?.trim());
-    expect(kpis.slice(0, 3)).toEqual(['2', '1', '1']);
+    expect(page.textContent).toContain('Items in stock: 2');
+    expect(buttonByText(page, 'Low stock 1')).toBeTruthy();
+    expect(buttonByText(page, 'Out 1')).toBeTruthy();
     expect(page.textContent).toContain('Not tracked');
   });
 
