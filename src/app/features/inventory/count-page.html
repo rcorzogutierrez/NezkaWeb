@@ -218,13 +218,13 @@
           <div class="flex justify-between gap-2">
             <dt class="text-ink-muted">{{ t().inventory.missingBoxes }}</dt>
             <dd class="font-bold text-danger-700 tabular-nums">
-              {{ s.missing ? signed(s.missing) : '0' }}
+              {{ abs(s.missing) }}
             </dd>
           </div>
           <div class="flex justify-between gap-2">
             <dt class="text-ink-muted">{{ t().inventory.extraBoxes }}</dt>
             <dd class="font-bold text-success-700 tabular-nums">
-              {{ s.extra ? signed(s.extra) : '0' }}
+              {{ abs(s.extra) }}
             </dd>
           </div>
         }

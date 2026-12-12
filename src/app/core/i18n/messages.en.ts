@@ -412,6 +412,7 @@ export const en: Messages = {
       colChange: 'Change',
       colBy: 'Who',
       download: 'Download Excel',
+      downloadShort: 'Excel',
       sheetTitle: 'Price history · Elpidio Jr. Produce',
       empty: 'No price changes in these dates.',
       emptyHint: 'Changes are saved since the history was turned on.',
@@ -499,8 +500,6 @@ export const en: Messages = {
     noProduceTitle: 'There are no Produce items yet',
     noProduceBody: 'The inventory uses the items in Prices. Add them there first.',
     kpiInStock: 'Items in stock',
-    kpiLow: 'Low stock',
-    kpiOut: 'Out of stock',
     kpiLastImport: 'Last sales imported',
     noImportYet: 'No sales imported yet',
     firstSteps:
