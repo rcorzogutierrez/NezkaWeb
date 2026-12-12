@@ -20,7 +20,9 @@
     novalidate
     (submit)="$event.preventDefault(); save()"
   >
-    <div class="grid gap-4 border-b border-line px-4 py-5 sm:grid-cols-[11rem_1fr_14rem] sm:px-6">
+    <div
+      class="grid grid-cols-2 items-end gap-x-3 gap-y-3 border-b border-line px-4 py-4 sm:grid-cols-[11rem_1fr_14rem] sm:gap-x-4 sm:px-6 sm:py-5"
+    >
       <div>
         <label for="receive-day" class="block text-sm font-semibold">{{
           t().inventory.date
@@ -33,7 +35,7 @@
           (input)="day.set($any($event.target).value)"
         />
       </div>
-      <div>
+      <div class="max-sm:order-last max-sm:col-span-2">
         <label for="receive-supplier" class="block text-sm font-semibold"
           >{{ t().inventory.supplier }}
           <span class="font-normal text-ink-muted">{{ t().inventory.optional }}</span></label
@@ -95,7 +97,10 @@
                 class="border-b border-line align-middle max-md:flex max-md:flex-wrap max-md:items-center max-md:gap-x-3 max-md:py-3"
                 [attr.data-line]="l.item.id"
               >
-                <th scope="row" class="py-2.5 pr-3 font-normal max-md:flex-1 max-md:py-0">
+                <th
+                  scope="row"
+                  class="py-2.5 pr-3 font-normal max-md:flex-1 max-md:basis-[70%] max-md:py-0"
+                >
                   <span class="font-semibold text-ink">{{ l.item.name }}</span>
                   @if (l.item.unit) {
                     <span class="text-ink-muted"> {{ l.item.unit }}</span>
@@ -104,7 +109,7 @@
                     t().inventory.haveN(have(l.item))
                   }}</span>
                 </th>
-                <td class="px-3 py-2.5 max-md:order-3 max-md:px-0 max-md:py-0">
+                <td class="px-3 py-2.5 max-md:order-3 max-md:mt-2 max-md:px-0 max-md:py-0">
                   <app-qty-stepper
                     [value]="l.qty"
                     (valueChange)="setQty(l, $event)"
@@ -112,7 +117,9 @@
                     [min]="0"
                   />
                 </td>
-                <td class="px-3 py-2.5 max-md:order-4 max-md:w-32 max-md:px-0 max-md:py-0">
+                <td
+                  class="px-3 py-2.5 max-md:order-4 max-md:mt-2 max-md:min-w-0 max-md:flex-1 max-md:px-0 max-md:py-0"
+                >
                   <div class="relative">
                     <span
                       class="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-ink-muted"
@@ -123,7 +130,7 @@
                       type="text"
                       inputmode="decimal"
                       autocomplete="off"
-                      class="cell-input h-11 w-32 pl-6 aria-invalid:border-danger-600"
+                      class="cell-input h-11 w-32 pl-6 aria-invalid:border-danger-600 max-md:w-full"
                       [placeholder]="t().inventory.costPlaceholder"
                       [attr.aria-label]="t().inventory.costOf(label(l.item))"
                       [attr.aria-invalid]="(isBad(l) && !!l.cost.trim()) || null"

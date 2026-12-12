@@ -1,4 +1,4 @@
-import { Component, computed, inject, resource, signal } from '@angular/core';
+import { Component, computed, inject, linkedSignal, resource, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import {
   LucideArrowLeft,
@@ -35,6 +35,7 @@ import { PRODUCE_CATEGORIES, type Produce } from '../../core/produce/produce';
 import { ProduceService } from '../../core/produce/produce.service';
 import { UnsavedChanges } from '../../core/session/unsaved-changes.service';
 import { FormAlert } from '../../shared/ui/form-alert';
+import { DEFAULT_PAGE_SIZE, Paginator, pageSlice } from '../../shared/ui/paginator';
 import { importSpan, shortDay } from './inventory-text';
 
 /** What is chosen for an item: an item id, "skip" (not Produce) or '' (not chosen yet). */
@@ -75,6 +76,7 @@ type FileError = 'oldExcel' | 'unreadable' | 'noQtyColumn' | 'noLines';
     LucideTriangleAlert,
     LucideUpload,
     FormAlert,
+    Paginator,
   ],
   templateUrl: './import-sales-page.html',
 })
@@ -160,6 +162,16 @@ export class ImportSalesPage {
 
   protected readonly shown = computed(() =>
     this.rows().filter((r) => this.inFilter(r, this.filter())),
+  );
+
+  /** Back to page 1 with another filter or file; choosing an item keeps the page. */
+  protected readonly pageNumber = linkedSignal({
+    source: () => [this.filter(), this.lines()] as const,
+    computation: () => 1,
+  });
+  protected readonly pageSize = signal<number>(DEFAULT_PAGE_SIZE);
+  protected readonly page = computed(() =>
+    pageSlice(this.shown(), this.pageNumber(), this.pageSize()),
   );
 
   private inFilter(r: Row, f: Filter): boolean {

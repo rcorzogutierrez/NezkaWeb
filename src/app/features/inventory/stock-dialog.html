@@ -19,10 +19,7 @@
       <svg lucideArrowLeft class="size-6" aria-hidden="true"></svg>
     </button>
     <div class="min-w-0 flex-1 max-md:py-1.5">
-      <p class="text-xs font-bold tracking-wide text-ink-muted uppercase">
-        {{ t().inventory.title }}
-      </p>
-      <h2 id="stock-dialog-title" class="mt-0.5 text-2xl leading-tight font-bold tracking-tight">
+      <h2 id="stock-dialog-title" class="text-2xl leading-tight font-bold tracking-tight">
         {{ p.name }}
       </h2>
       <p class="text-[0.9375rem] text-ink-muted">
@@ -42,29 +39,32 @@
     </button>
   </header>
 
-  <div class="flex-1 overflow-y-auto px-4 py-5 md:px-6">
-    <div class="flex flex-wrap items-center justify-between gap-3">
-      <p>
+  <div class="flex-1 overflow-y-auto px-4 py-4 md:px-6 md:py-5">
+    <div class="flex items-center gap-3">
+      <p class="min-w-0 flex-1">
         <span class="text-sm text-ink-muted">{{ t().inventory.onHand }}</span>
-        <span class="block text-[1.75rem] leading-tight font-bold tabular-nums"
-          >{{ text(qty()) }}
-          <span class="text-base font-semibold text-ink-muted">{{
-            t().inventory.boxesWord(qty())
-          }}</span></span
-        >
+        <span class="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+          <span class="text-[1.75rem] leading-tight font-bold tabular-nums"
+            >{{ text(qty()) }}
+            <span class="text-base font-semibold text-ink-muted">{{
+              t().inventory.boxesWord(qty())
+            }}</span></span
+          >
+          @if (r.level !== 'none') {
+            <app-stock-level [level]="r.level" />
+          }
+        </span>
       </p>
-      @if (r.level !== 'none') {
-        <app-stock-level [level]="r.level" />
-      }
+      <a
+        routerLink="/inventory/receive"
+        [queryParams]="{ add: p.id }"
+        class="btn-secondary shrink-0 px-3.5"
+        [attr.aria-label]="t().inventory.receiveThis"
+      >
+        <svg lucidePackagePlus class="size-[1.125rem]" aria-hidden="true"></svg>
+        {{ t().inventory.receiveShort }}
+      </a>
     </div>
-    <a
-      routerLink="/inventory/receive"
-      [queryParams]="{ add: p.id }"
-      class="btn-secondary mt-3 w-full"
-    >
-      <svg lucidePackagePlus class="size-[1.125rem]" aria-hidden="true"></svg>
-      {{ t().inventory.receiveThis }}
-    </a>
 
     <div aria-live="polite" class="mt-4 empty:hidden">
       @if (error(); as key) {
@@ -72,15 +72,11 @@
       }
     </div>
 
-    <form
-      class="mt-5 rounded-xl border border-line p-4"
-      (submit)="$event.preventDefault(); saveMin()"
-    >
+    <form class="mt-4 border-t border-line pt-4" (submit)="$event.preventDefault(); saveMin()">
       <label for="stock-min" class="block text-[0.9375rem] font-semibold">{{
         t().inventory.minLabel
       }}</label>
-      <p id="stock-min-hint" class="mt-0.5 text-sm text-ink-muted">{{ t().inventory.minHint }}</p>
-      <div class="mt-2 flex gap-2">
+      <div class="mt-1.5 flex gap-2">
         <input
           id="stock-min"
           type="text"
@@ -100,16 +96,13 @@
           {{ t().inventory.saveMin }}
         </button>
       </div>
+      <p id="stock-min-hint" class="mt-1.5 text-sm text-ink-muted">{{ t().inventory.minHint }}</p>
     </form>
 
-    <form
-      class="mt-4 rounded-xl border border-line p-4"
-      (submit)="$event.preventDefault(); saveAdjust()"
-    >
+    <form class="mt-4 border-t border-line pt-4" (submit)="$event.preventDefault(); saveAdjust()">
       <h3 class="text-[0.9375rem] font-semibold">{{ t().inventory.adjustTitle }}</h3>
-      <p class="mt-0.5 text-sm text-ink-muted">{{ t().inventory.adjustHint }}</p>
-      <fieldset class="mt-3 min-w-0">
-        <legend class="mb-1.5 text-sm font-semibold">{{ t().inventory.whatHappened }}</legend>
+      <fieldset class="mt-2 min-w-0">
+        <legend class="sr-only">{{ t().inventory.whatHappened }}</legend>
         <div class="flex overflow-hidden rounded-lg border border-line-strong">
           @for (k of kinds; track k) {
             <label
@@ -152,41 +145,35 @@
           </label>
         </fieldset>
       }
-      <p class="mt-3 mb-1.5 text-sm font-semibold" id="adjust-qty-label">
-        {{
-          kind() === 'other' && direction() === 'in'
-            ? t().inventory.boxesIn
-            : t().inventory.boxesOut
-        }}
-      </p>
-      <app-qty-stepper
-        [(value)]="amount"
-        [label]="
-          kind() === 'other' && direction() === 'in'
-            ? t().inventory.boxesIn
-            : t().inventory.boxesOut
-        "
-        [min]="0"
-      />
+      @let boxesLabel =
+        kind() === 'other' && direction() === 'in' ? t().inventory.boxesIn : t().inventory.boxesOut;
+      <div class="mt-3 flex items-end gap-3">
+        <div class="shrink-0">
+          <p class="mb-1.5 text-sm font-semibold" aria-hidden="true">{{ boxesLabel }}</p>
+          <app-qty-stepper [(value)]="amount" [label]="boxesLabel" [min]="0" />
+        </div>
+        <div class="min-w-0 flex-1">
+          <label for="adjust-note" class="block truncate text-sm font-semibold"
+            >{{ t().inventory.note }}
+            <span class="font-normal text-ink-muted">{{ t().inventory.optional }}</span></label
+          >
+          <input
+            id="adjust-note"
+            type="text"
+            maxlength="200"
+            class="field-select mt-1.5"
+            [placeholder]="t().inventory.notePlaceholder"
+            [value]="note()"
+            (input)="note.set($any($event.target).value)"
+          />
+        </div>
+      </div>
       @if (showInvalid() && (amountInvalid() || !delta())) {
         <p class="mt-1.5 text-sm font-medium text-danger-700" role="alert">
           {{ t().inventory.typeBoxes }}
         </p>
       }
-      <label for="adjust-note" class="mt-3 block text-sm font-semibold"
-        >{{ t().inventory.note }}
-        <span class="font-normal text-ink-muted">{{ t().inventory.optional }}</span></label
-      >
-      <input
-        id="adjust-note"
-        type="text"
-        maxlength="200"
-        class="field-select mt-1.5"
-        [placeholder]="t().inventory.notePlaceholder"
-        [value]="note()"
-        (input)="note.set($any($event.target).value)"
-      />
-      <button type="submit" class="btn-primary mt-4 w-full" [disabled]="saving()">
+      <button type="submit" class="btn-primary mt-3 w-full" [disabled]="saving()">
         @if (saving()) {
           <svg lucideLoaderCircle class="size-4 animate-spin" aria-hidden="true"></svg>
         }
