@@ -93,7 +93,7 @@ describe('InventoryPage', () => {
     min.value = '10';
     min.dispatchEvent(new Event('input'));
     await settle();
-    buttonByText(dialog, 'Save minimum').click();
+    (min.form?.querySelector('button[type="submit"]') as HTMLButtonElement).click();
     await vi.waitFor(() =>
       expect(inventory.setMin).toHaveBeenCalledWith(expect.objectContaining({ id: 'banana' }), 10),
     );

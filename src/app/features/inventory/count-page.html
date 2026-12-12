@@ -78,107 +78,119 @@
           {{ t().produce.noMatches }}
         </p>
       } @else {
-        <table class="w-full text-left text-[0.9375rem]">
-          <caption class="sr-only">
-            {{
-              t().inventory.countCaption
-            }}
-          </caption>
-          <thead class="border-b border-line text-xs font-semibold text-ink-muted max-md:sr-only">
-            <tr>
-              <th scope="col" class="px-4 py-3 sm:px-5">{{ t().produce.colName }}</th>
-              <th scope="col" class="px-3 py-3 text-right max-md:hidden">
-                {{ t().inventory.appSays }}
-              </th>
-              <th scope="col" class="px-3 py-3">{{ t().inventory.iCounted }}</th>
-              <th scope="col" class="px-3 py-3 text-right">{{ t().inventory.difference }}</th>
-              <th scope="col" class="px-4 py-3 sm:px-5">{{ t().inventory.why }}</th>
-            </tr>
-          </thead>
-          <tbody>
-            @for (
-              row of rows();
-              track row.kind === 'group' ? 'g-' + row.category : row.row.item.id
-            ) {
-              @if (row.kind === 'group') {
-                <tr>
-                  <th
-                    colspan="5"
-                    scope="colgroup"
-                    class="bg-brand-50 px-4 py-2 text-xs font-bold tracking-wide text-brand-900 uppercase sm:px-5"
+        <div #list tabindex="-1" class="scroll-mt-4 outline-hidden">
+          <table class="w-full text-left text-[0.9375rem]">
+            <caption class="sr-only">
+              {{
+                t().inventory.countCaption
+              }}
+            </caption>
+            <thead class="border-b border-line text-xs font-semibold text-ink-muted max-md:sr-only">
+              <tr>
+                <th scope="col" class="px-4 py-3 sm:px-5">{{ t().produce.colName }}</th>
+                <th scope="col" class="px-3 py-3 text-right max-md:hidden">
+                  {{ t().inventory.appSays }}
+                </th>
+                <th scope="col" class="px-3 py-3">{{ t().inventory.iCounted }}</th>
+                <th scope="col" class="px-3 py-3 text-right">{{ t().inventory.difference }}</th>
+                <th scope="col" class="px-4 py-3 sm:px-5">{{ t().inventory.why }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (
+                row of rows();
+                track row.kind === 'group' ? 'g-' + row.category : row.row.item.id
+              ) {
+                @if (row.kind === 'group') {
+                  <tr>
+                    <th
+                      colspan="5"
+                      scope="colgroup"
+                      class="bg-brand-50 px-4 py-2 text-xs font-bold tracking-wide text-brand-900 uppercase sm:px-5"
+                    >
+                      {{ t().produce.categories[row.category] }}
+                    </th>
+                  </tr>
+                } @else {
+                  @let r = row.row;
+                  @let d = diff(r);
+                  <tr
+                    class="border-b border-line align-middle last:border-b-0 max-md:grid max-md:grid-cols-[1fr_auto] max-md:items-center max-md:gap-x-3 max-md:gap-y-1.5 max-md:px-4 max-md:py-2.5"
                   >
-                    {{ t().produce.categories[row.category] }}
-                  </th>
-                </tr>
-              } @else {
-                @let r = row.row;
-                @let d = diff(r);
-                <tr
-                  class="border-b border-line align-middle last:border-b-0 max-md:grid max-md:grid-cols-[1fr_auto] max-md:items-center max-md:gap-x-3 max-md:gap-y-2 max-md:px-4 max-md:py-3"
-                >
-                  <th scope="row" class="px-4 py-2.5 font-normal max-md:p-0 sm:px-5">
-                    <span class="font-semibold text-ink">{{ r.item.name }}</span>
-                    @if (r.item.unit) {
-                      <span class="text-ink-muted"> {{ r.item.unit }}</span>
-                    }
-                    <span class="block text-sm text-ink-muted md:hidden">{{
-                      t().inventory.appSaysN(app(r))
-                    }}</span>
-                  </th>
-                  <td class="px-3 py-2.5 text-right tabular-nums max-md:hidden">{{ app(r) }}</td>
-                  <td class="px-3 py-2.5 max-md:row-span-1 max-md:p-0">
-                    <app-qty-stepper
-                      [value]="value(r.item.id)"
-                      (valueChange)="setCount(r.item.id, $event)"
-                      [label]="t().inventory.countedOf(label(r))"
-                      [placeholder]="'?'"
-                      [min]="0"
-                    />
-                  </td>
-                  <td
-                    class="px-3 py-2.5 text-right font-bold whitespace-nowrap tabular-nums max-md:p-0 max-md:text-left"
-                  >
-                    @if (d === null) {
-                      <span class="sr-only">{{ t().inventory.notCountedYet }}</span>
-                    } @else if (initial(r)) {
-                      <span
-                        class="rounded-full bg-brand-50 px-2.5 py-1 text-xs font-semibold text-brand-800"
-                        >{{ t().inventory.initialBadge }}</span
-                      >
-                    } @else if (d === 0) {
-                      <span
-                        class="rounded-full bg-success-50 px-2.5 py-1 text-xs font-semibold text-success-700"
-                        >{{ t().inventory.matchesCount }}</span
-                      >
-                    } @else if (d < 0) {
-                      <span class="text-danger-700">{{ t().inventory.missingN(abs(d)) }}</span>
-                    } @else {
-                      <span class="text-success-700">{{ t().inventory.extraN(abs(d)) }}</span>
-                    }
-                  </td>
-                  <td class="px-4 py-2.5 max-md:p-0 max-md:text-right sm:px-5">
-                    @if (d !== null && d < 0 && !initial(r)) {
-                      <label class="sr-only" [for]="'reason-' + r.item.id">{{
-                        t().inventory.whyOf(label(r))
-                      }}</label>
-                      <select
-                        class="field-select h-10 w-auto min-w-36 text-sm"
-                        [id]="'reason-' + r.item.id"
-                        (change)="setReason(r.item.id, $any($event.target).value)"
-                      >
-                        @for (o of reasonOptions; track o) {
-                          <option [value]="o" [selected]="reason(r.item.id) === o">
-                            {{ t().inventory.reasons[o] }}
-                          </option>
-                        }
-                      </select>
-                    }
-                  </td>
-                </tr>
+                    <th scope="row" class="px-4 py-1.5 font-normal max-md:p-0 sm:px-5">
+                      <span class="font-semibold text-ink">{{ r.item.name }}</span>
+                      @if (r.item.unit) {
+                        <span class="text-ink-muted"> {{ r.item.unit }}</span>
+                      }
+                      <span class="block text-sm text-ink-muted md:hidden">{{
+                        t().inventory.appSaysN(app(r))
+                      }}</span>
+                    </th>
+                    <td class="px-3 py-1.5 text-right tabular-nums max-md:hidden">{{ app(r) }}</td>
+                    <td class="px-3 py-1.5 max-md:row-span-1 max-md:p-0">
+                      <app-qty-stepper
+                        [value]="value(r.item.id)"
+                        (valueChange)="setCount(r.item.id, $event)"
+                        [label]="t().inventory.countedOf(label(r))"
+                        [placeholder]="'?'"
+                        [min]="0"
+                      />
+                    </td>
+                    <td
+                      class="px-3 py-1.5 text-right font-bold whitespace-nowrap tabular-nums max-md:p-0 max-md:text-left"
+                      [class.max-md:hidden]="d === null"
+                    >
+                      @if (d === null) {
+                        <span class="sr-only">{{ t().inventory.notCountedYet }}</span>
+                      } @else if (initial(r)) {
+                        <span
+                          class="rounded-full bg-brand-50 px-2.5 py-1 text-xs font-semibold text-brand-800"
+                          >{{ t().inventory.initialBadge }}</span
+                        >
+                      } @else if (d === 0) {
+                        <span
+                          class="rounded-full bg-success-50 px-2.5 py-1 text-xs font-semibold text-success-700"
+                          >{{ t().inventory.matchesCount }}</span
+                        >
+                      } @else if (d < 0) {
+                        <span class="text-danger-700">{{ t().inventory.missingN(abs(d)) }}</span>
+                      } @else {
+                        <span class="text-success-700">{{ t().inventory.extraN(abs(d)) }}</span>
+                      }
+                    </td>
+                    <td
+                      class="px-4 py-1.5 max-md:p-0 max-md:text-right sm:px-5"
+                      [class.max-md:hidden]="d === null || d >= 0 || initial(r)"
+                    >
+                      @if (d !== null && d < 0 && !initial(r)) {
+                        <label class="sr-only" [for]="'reason-' + r.item.id">{{
+                          t().inventory.whyOf(label(r))
+                        }}</label>
+                        <select
+                          class="field-select h-10 w-auto min-w-36 text-sm"
+                          [id]="'reason-' + r.item.id"
+                          (change)="setReason(r.item.id, $any($event.target).value)"
+                        >
+                          @for (o of reasonOptions; track o) {
+                            <option [value]="o" [selected]="reason(r.item.id) === o">
+                              {{ t().inventory.reasons[o] }}
+                            </option>
+                          }
+                        </select>
+                      }
+                    </td>
+                  </tr>
+                }
               }
-            }
-          </tbody>
-        </table>
+            </tbody>
+          </table>
+        </div>
+        <app-paginator
+          [total]="shown().length"
+          [(page)]="pageNumber"
+          [(size)]="pageSize"
+          [focusTarget]="list"
+        />
       }
     </section>
 

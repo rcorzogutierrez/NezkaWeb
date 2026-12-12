@@ -1,4 +1,4 @@
-import { Component, computed, effect, inject, signal } from '@angular/core';
+import { Component, computed, effect, inject, linkedSignal, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { LucideArrowLeft, LucideCheck, LucideLoaderCircle, LucideSearch } from '@lucide/angular';
 import { type ErrorKey, errorKey } from '../../core/auth/auth-errors';
@@ -18,6 +18,7 @@ import { type ProduceCategory, matchesProduceSearch } from '../../core/produce/p
 import { ProduceService } from '../../core/produce/produce.service';
 import { FormAlert } from '../../shared/ui/form-alert';
 import { NoticeService } from '../../shared/ui/notice.service';
+import { DEFAULT_PAGE_SIZE, Paginator, pageSlice } from '../../shared/ui/paginator';
 import { QtyStepper } from './qty-stepper';
 import { signedQty } from './inventory-text';
 
@@ -58,6 +59,7 @@ type Row =
     LucideSearch,
     FormAlert,
     QtyStepper,
+    Paginator,
   ],
   templateUrl: './count-page.html',
 })
@@ -152,9 +154,10 @@ export class CountPage {
       }).length,
   );
 
-  protected readonly rows = computed(() => {
+  /** Items that pass the search and filter, in group order. */
+  protected readonly shown = computed(() => {
     const f = this.filter();
-    const shown = this.all()
+    return this.all()
       .filter((r) => {
         if (!matchesProduceSearch(r.item, this.search())) return false;
         const d = this.diff(r);
@@ -163,9 +166,19 @@ export class CountPage {
         return true;
       })
       .sort(stockSorter('group'));
+  });
+
+  /** Back to page 1 when the search or the filter changes (not while typing counts). */
+  protected readonly pageNumber = linkedSignal({
+    source: () => [this.search(), this.filter()] as const,
+    computation: () => 1,
+  });
+  protected readonly pageSize = signal<number>(DEFAULT_PAGE_SIZE);
+
+  protected readonly rows = computed(() => {
     const rows: Row[] = [];
     let last: ProduceCategory | null = null;
-    for (const row of shown) {
+    for (const row of pageSlice(this.shown(), this.pageNumber(), this.pageSize())) {
       if (row.item.category !== last) rows.push({ kind: 'group', category: row.item.category });
       rows.push({ kind: 'item', row });
       last = row.item.category;
