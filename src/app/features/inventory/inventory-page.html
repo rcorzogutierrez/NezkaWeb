@@ -241,7 +241,7 @@
                       class="text-lg font-bold tabular-nums"
                       [class.text-danger-700]="r.level === 'out'"
                       [class.text-ink]="r.level !== 'out'"
-                      [class.text-ink-subtle]="r.level === 'none'"
+                      [class.text-ink-muted]="r.level === 'none'"
                       >{{ qty(r) }}</span
                     >
                     @if (r.stock) {
@@ -274,7 +274,7 @@
                     @if (r.level !== 'none') {
                       <app-stock-level [level]="r.level" />
                     } @else {
-                      <span class="text-sm text-ink-subtle">{{ t().inventory.notTracked }}</span>
+                      <span class="text-sm text-ink-muted">{{ t().inventory.notTracked }}</span>
                     }
                   </td>
                   <td class="px-3 py-2.5 text-ink-muted max-lg:hidden">{{ lastIn(r) }}</td>

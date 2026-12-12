@@ -199,7 +199,7 @@
                   <tr
                     class="border-b border-line align-middle last:border-b-0"
                     [class.bg-brand-50/40]="isChanged(p)"
-                    [class.opacity-70]="!activeValue(p)"
+                    [class.bg-canvas]="!activeValue(p) && !isChanged(p)"
                   >
                     <th scope="row" class="px-4 py-2 font-semibold sm:px-5">
                       @if (p.code) {
@@ -393,7 +393,7 @@
         (click)="toggleCheck(c)"
       >
         {{ t().produce.checks[c] }}
-        <span class="font-medium text-ink-subtle tabular-nums">{{ checkCounts()[c] }}</span>
+        <span class="font-medium tabular-nums">{{ checkCounts()[c] }}</span>
       </button>
     }
   </div>
