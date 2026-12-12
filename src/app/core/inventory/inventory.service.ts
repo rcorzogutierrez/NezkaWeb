@@ -67,6 +67,8 @@ export interface CountLine {
   readonly item: Produce;
   readonly counted: number;
   readonly reason: CountReason;
+  /** Text of its movement, when not the count's ("Inventario inicial"). */
+  readonly note?: string;
 }
 
 /** One sales line to take out, already paired with its item. */
@@ -203,7 +205,7 @@ export class InventoryService {
         qty: l.counted,
         kind: l.reason,
         day: todayIso(),
-        ref: note.slice(0, INVENTORY_MAX.note),
+        ref: (l.note ?? note).slice(0, INVENTORY_MAX.note),
         party: '',
         cost: null,
         setTo: true,
@@ -222,6 +224,7 @@ export class InventoryService {
         qty: now?.qty ?? 0,
         min: min === null ? null : roundQty(min),
         lastInAt: now?.lastInAt ?? null,
+        countedAt: now?.countedAt ?? null,
         updatedAt: serverTimestamp(),
         updatedBy: this.auth.currentUser?.uid ?? null,
       });
@@ -320,18 +323,25 @@ export class InventoryService {
         let total = 0;
         const touched = new Set<string>();
         const changed = new Set<string>();
+        const counted = new Set<string>();
         for (const c of chunk) {
           if (c.sale && skip.has(c.sale)) continue;
           const now = stock.get(c.item.id) ?? null;
           const before = now?.qty ?? 0;
           const after = roundQty(c.setTo ? c.qty : before + c.qty);
           const delta = roundQty(after - before);
+          if (c.setTo) {
+            // A count that matches still says the item was counted.
+            counted.add(c.item.id);
+            changed.add(c.item.id);
+          }
           if (delta === 0) continue;
           stock.set(c.item.id, {
             id: c.item.id,
             qty: after,
             min: now?.min ?? null,
             lastInAt: now?.lastInAt ?? null,
+            countedAt: now?.countedAt ?? null,
           });
           changed.add(c.item.id);
           if (c.arrival) touched.add(c.item.id);
@@ -354,11 +364,12 @@ export class InventoryService {
           total -= delta;
         }
         for (const id of changed) {
-          const s = stock.get(id)!;
+          const s = stock.get(id);
           tx.set(refs.get(id)!, {
-            qty: s.qty,
-            min: s.min,
-            lastInAt: touched.has(id) ? serverTimestamp() : s.lastInAt,
+            qty: s?.qty ?? 0,
+            min: s?.min ?? null,
+            lastInAt: touched.has(id) ? serverTimestamp() : (s?.lastInAt ?? null),
+            countedAt: counted.has(id) ? serverTimestamp() : (s?.countedAt ?? null),
             updatedAt: serverTimestamp(),
             updatedBy: who.by,
           });

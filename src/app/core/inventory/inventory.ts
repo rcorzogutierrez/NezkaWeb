@@ -39,6 +39,8 @@ export interface Stock {
   readonly min: number | null;
   /** When goods last came in. */
   readonly lastInAt: Timestamp | null;
+  /** When it was last counted; null: never counted, the first count is the starting stock. */
+  readonly countedAt: Timestamp | null;
 }
 
 /**
@@ -117,6 +119,7 @@ export function toStock(id: string, data: Record<string, unknown>): Stock {
     qty: num(data['qty']),
     min: typeof min === 'number' && Number.isFinite(min) && min >= 0 ? min : null,
     lastInAt: (data['lastInAt'] as Timestamp | null | undefined) ?? null,
+    countedAt: (data['countedAt'] as Timestamp | null | undefined) ?? null,
   };
 }
 

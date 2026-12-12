@@ -674,6 +674,11 @@ describe('produce inventory', () => {
     await assertFails(setDoc(doc(db, 'produceStock/a1'), stock('beto', { qty: '3' })));
     await assertFails(setDoc(doc(db, 'produceStock/a1'), stock('beto', { min: -1 })));
     await assertFails(setDoc(doc(db, 'produceStock/a1'), stock('beto', { extra: 1 })));
+    await assertSucceeds(
+      setDoc(doc(db, 'produceStock/a1'), stock('beto', { countedAt: serverTimestamp() })),
+    );
+    await assertSucceeds(setDoc(doc(db, 'produceStock/a1'), stock('beto', { countedAt: null })));
+    await assertFails(setDoc(doc(db, 'produceStock/a1'), stock('beto', { countedAt: 'hoy' })));
     await assertFails(setDoc(doc(as('carla'), 'produceStock/a1'), stock('carla')));
     await assertFails(deleteDoc(doc(db, 'produceStock/a1')));
     await assertSucceeds(deleteDoc(doc(as('ana'), 'produceStock/a1')));

@@ -8,7 +8,9 @@ import {
   parseNumber,
   parseSalesRows,
   reportSpan,
+  suggestItems,
 } from './qb-sales';
+import { readRows } from '../clients/quickbooks-import';
 
 /** "Sales by Item Detail" as QuickBooks Desktop exports it: items are headings, not a column. */
 const DESKTOP: string[][] = [
@@ -147,5 +149,83 @@ describe('groupByItem and reportSpan', () => {
       firstNum: '121297',
       lastNum: '121304',
     });
+  });
+});
+
+/** The real report Rafa got from QuickBooks Desktop on 12/12/2026 (CSV, Windows-1252). */
+const REAL_REPORT = [
+  ',"Type","Date","Num","Memo","Name","Qty","Sales Price","Amount","Balance"',
+  '"Other Charges",,,,,,,,,""',
+  '"BRC. (BROCCOLI CROWN.)",,,,,,,,,""',
+  ',"Invoice","12/12/2026","121313","BROCCOLI CROWN.","BEST PRODUCE CORP.",4,22.00,88.00,88.00',
+  '"Total BRC. (BROCCOLI CROWN.)",,,,,,4,,88.00,88.00',
+  '"CS (CELERY SLEEVE)",,,,,,,,,""',
+  ',"Invoice","12/12/2026","121315","CELERY SLEEVE","NATIONAL PRODUCE",3,33.00,99.00,99.00',
+  '"Total CS (CELERY SLEEVE)",,,,,,3,,99.00,99.00',
+  '"GRO (GREEN ONION)",,,,,,,,,""',
+  ',"Invoice","12/12/2026","121314","GREEN ONION","LUIS FIVE STAR",40,23.00,920.00,920.00',
+  '"Total GRO (GREEN ONION)",,,,,,40,,920.00,920.00',
+  '"LRH (LETTUCE ROMAINE HEART)",,,,,,,,,""',
+  ',"Invoice","12/12/2026","121314","LETTUCE ROMAINE HEART","LUIS FIVE STAR",29,26.00,754.00,754.00',
+  '"Total LRH (LETTUCE ROMAINE HEART)",,,,,,29,,754.00,754.00',
+  '"MAL (MALANGA)",,,,,,,,,""',
+  ',"Invoice","12/12/2026","121315","MALANGA ISLEÑA","NATIONAL PRODUCE",10,20.50,205.00,205.00',
+  '"Total MAL (MALANGA)",,,,,,10,,205.00,205.00',
+  '"Total Other Charges",,,,,,86,,2066.00,2066.00',
+  '"TOTAL",,,,,,86,,2066.00,2066.00',
+].join('\r\n');
+
+/** Windows-1252 bytes of a text that only has Latin-1 letters. */
+function cp1252(text: string): Uint8Array<ArrayBuffer> {
+  return Uint8Array.from([...text].map((c) => c.charCodeAt(0)));
+}
+
+describe('the real QuickBooks Desktop report', () => {
+  const produce = [
+    testProduce({ id: 'broccoli', name: 'Broccoli Crown', unit: '', category: 'vegetables' }),
+    testProduce({ id: 'broccoli14', name: 'Broccoli Regular', unit: '14 ct' }),
+    testProduce({ id: 'celery', name: 'Celery', unit: '', category: 'vegetables' }),
+    testProduce({ id: 'onion', name: 'Green Onion', unit: '', category: 'vegetables' }),
+    testProduce({ id: 'romaine', name: 'Lettuce Romaine', unit: '', category: 'greens' }),
+    testProduce({ id: 'hearts', name: 'Romaine Hearts', unit: '12x3', category: 'greens' }),
+    testProduce({ id: 'malanga', name: 'Malanga', unit: '', category: 'roots' }),
+  ];
+
+  async function lines() {
+    const file = new File([cp1252(REAL_REPORT)], 'report-sales1212.csv', { type: 'text/csv' });
+    return parseSalesRows(await readRows(file));
+  }
+
+  it('reads each item heading "CODE (NAME)" and leaves out "Other Charges" and the totals', async () => {
+    const read = await lines();
+    expect(read.map((l) => [l.item, l.num, l.qty, l.date])).toEqual([
+      ['BRC. (BROCCOLI CROWN.)', '121313', 4, '2026-12-12'],
+      ['CS (CELERY SLEEVE)', '121315', 3, '2026-12-12'],
+      ['GRO (GREEN ONION)', '121314', 40, '2026-12-12'],
+      ['LRH (LETTUCE ROMAINE HEART)', '121314', 29, '2026-12-12'],
+      ['MAL (MALANGA)', '121315', 10, '2026-12-12'],
+    ]);
+    expect(read[1].customer).toBe('NATIONAL PRODUCE');
+  });
+
+  it('pairs by the code (with or without its period) and by the name in brackets', async () => {
+    const read = await lines();
+    const coded = produce.map((p) =>
+      p.id === 'celery' ? { ...p, code: 'CS' } : p.id === 'broccoli' ? { ...p, code: 'BRC' } : p,
+    );
+    const match = (item: string, list = produce) => matchItem(item, list, new Map());
+    expect(match(read[0].item, coded)).toMatchObject({ produceId: 'broccoli', source: 'code' });
+    expect(match(read[1].item, coded)).toMatchObject({ produceId: 'celery', source: 'code' });
+    expect(match(read[0].item)).toMatchObject({ produceId: 'broccoli', source: 'name' });
+    expect(match(read[2].item).produceId).toBe('onion');
+    expect(match(read[4].item).produceId).toBe('malanga');
+    // Not sure: left to choose, with the closest items first.
+    expect(match(read[1].item).source).toBe('none');
+    expect(match(read[3].item).source).toBe('none');
+    expect(suggestItems(read[1].item, produce)[0].id).toBe('celery');
+    expect(suggestItems(read[3].item, produce).map((p) => p.id)).toEqual(
+      expect.arrayContaining(['hearts', 'romaine']),
+    );
+    expect(suggestItems('NZK-17 (MAYONESA)', produce)).toEqual([]);
   });
 });

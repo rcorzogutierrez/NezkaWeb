@@ -11,7 +11,7 @@ import type { ItemMap, SalesLine } from '../app/core/inventory/qb-sales';
 import type { Produce } from '../app/core/produce/produce';
 
 export function testStock(overrides: Partial<Stock> = {}): Stock {
-  return { id: 'leek', qty: 7, min: null, lastInAt: null, ...overrides };
+  return { id: 'leek', qty: 7, min: null, lastInAt: null, countedAt: null, ...overrides };
 }
 
 export function testMove(overrides: Partial<Move> = {}): Move {
