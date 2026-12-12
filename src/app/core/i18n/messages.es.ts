@@ -420,6 +420,7 @@ export const es = {
       colChange: 'Cambio',
       colBy: 'Quién',
       download: 'Descargar Excel',
+      downloadShort: 'Excel',
       sheetTitle: 'Historial de precios · Elpidio Jr. Produce',
       empty: 'No hay cambios de precio en estas fechas.',
       emptyHint: 'Los cambios se guardan desde que se activó el historial.',
@@ -505,8 +506,6 @@ export const es = {
     noProduceTitle: 'Todavía no hay productos de Produce',
     noProduceBody: 'El inventario usa los productos de Precios. Agrégalos allí primero.',
     kpiInStock: 'Productos con existencia',
-    kpiLow: 'Poco stock',
-    kpiOut: 'Agotados',
     kpiLastImport: 'Última venta importada',
     noImportYet: 'Todavía no se han importado ventas',
     firstSteps:
