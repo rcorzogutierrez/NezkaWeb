@@ -26,6 +26,7 @@ import { ProductsService } from '../../core/products/products.service';
 import { UsersService } from '../../core/users/users.service';
 import { FormAlert } from '../../shared/ui/form-alert';
 import { EstimateStatusBadge } from '../estimates/estimate-status-badge';
+import { InventoryCard } from './inventory-card';
 
 /**
  * The page after signing in: greeting, quick actions, the figures that matter today, recent
@@ -50,6 +51,7 @@ import { EstimateStatusBadge } from '../estimates/estimate-status-badge';
     LucideUserPlus,
     FormAlert,
     EstimateStatusBadge,
+    InventoryCard,
   ],
   templateUrl: './home-page.html',
 })

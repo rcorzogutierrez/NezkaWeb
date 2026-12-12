@@ -1,0 +1,193 @@
+<a
+  routerLink="/inventory"
+  class="link inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold"
+>
+  <svg lucideArrowLeft class="size-4" aria-hidden="true"></svg>
+  {{ t().inventory.title }}
+</a>
+<header class="mt-1 flex flex-wrap items-end justify-between gap-4">
+  <div class="max-w-2xl">
+    <h1 class="text-[1.75rem] leading-tight font-bold tracking-tight text-ink">
+      {{ t().inventory.moves }}
+    </h1>
+    <p class="mt-1.5 text-base text-ink-muted">{{ t().inventory.movesIntro }}</p>
+  </div>
+  <button
+    type="button"
+    class="btn-secondary"
+    [disabled]="exporting() || shown().length === 0"
+    (click)="download()"
+  >
+    @if (exporting()) {
+      <svg lucideLoaderCircle class="size-4 animate-spin" aria-hidden="true"></svg>
+    } @else {
+      <svg lucideDownload class="size-[1.125rem]" aria-hidden="true"></svg>
+    }
+    {{ t().produce.historyPage.download }}
+  </button>
+</header>
+
+<div aria-live="polite" class="mt-4 empty:hidden">
+  @if (exportFailed()) {
+    <app-form-alert>{{ t().errors.unknown }}</app-form-alert>
+  }
+</div>
+
+<section class="mt-5 rounded-2xl border border-line bg-white">
+  <div class="space-y-3 border-b border-line px-4 py-3.5 sm:px-5" role="search">
+    <div class="flex flex-wrap items-center gap-3">
+      <div class="relative min-w-0 flex-1 basis-64">
+        <label for="moves-search" class="sr-only">{{ t().produce.search }}</label>
+        <svg
+          lucideSearch
+          class="pointer-events-none absolute top-1/2 left-3.5 size-[1.125rem] -translate-y-1/2 text-ink-subtle"
+          aria-hidden="true"
+        ></svg>
+        <input
+          id="moves-search"
+          type="search"
+          autocomplete="off"
+          spellcheck="false"
+          class="block h-11 w-full rounded-lg border border-line-strong bg-white pr-3.5 pl-10 text-[0.9375rem] text-ink outline-hidden placeholder:text-ink-muted focus:border-brand-600 focus:ring-3 focus:ring-brand-600/20"
+          [placeholder]="t().inventory.movesSearch"
+          [value]="search()"
+          (input)="search.set($any($event.target).value)"
+        />
+      </div>
+      <div
+        class="inline-flex overflow-hidden rounded-lg border border-line-strong max-sm:basis-full"
+        role="group"
+        [attr.aria-label]="t().produce.historyPage.rangeLabel"
+      >
+        @for (r of ranges; track r) {
+          <button
+            type="button"
+            class="h-11 flex-1 border-r border-line px-3 text-sm font-semibold whitespace-nowrap text-ink-muted transition-colors last:border-r-0 hover:bg-canvas focus-visible:relative focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-brand-600 aria-pressed:bg-brand-50 aria-pressed:text-brand-900"
+            [attr.aria-pressed]="rangeOn() === r"
+            (click)="rangeOn.set(r)"
+          >
+            {{ t().inventory.ranges[r] }}
+          </button>
+        }
+      </div>
+    </div>
+    <fieldset class="relative -mx-1 flex min-w-0 gap-1.5 overflow-x-auto px-1 pb-1">
+      <legend class="sr-only">{{ t().inventory.colKind }}</legend>
+      @for (f of filters; track f) {
+        <label
+          class="flex h-9 shrink-0 cursor-pointer items-center rounded-full border border-line-strong bg-white px-3.5 text-sm font-semibold whitespace-nowrap text-ink transition-colors select-none hover:bg-canvas has-checked:border-brand-600 has-checked:bg-brand-600 has-checked:text-white has-focus-visible:ring-2 has-focus-visible:ring-brand-600 has-focus-visible:ring-offset-2 pointer-coarse:h-11"
+        >
+          <input
+            type="radio"
+            name="moves-filter"
+            class="sr-only"
+            [checked]="filter() === f"
+            (change)="filter.set(f)"
+          />
+          {{ t().inventory.movesFilters[f] }}
+        </label>
+      }
+    </fieldset>
+  </div>
+
+  @if (moves.isLoading()) {
+    <p class="flex items-center gap-2.5 px-5 py-10 text-ink-muted" role="status">
+      <svg lucideLoaderCircle class="size-4 animate-spin" aria-hidden="true"></svg>
+      {{ t().home.loading }}
+    </p>
+  } @else if (moves.error()) {
+    <app-form-alert class="m-5 block">{{ t().inventory.movesFailed }}</app-form-alert>
+  } @else if (shown().length === 0) {
+    <div class="px-6 py-12 text-center" role="status">
+      <p class="text-[0.9375rem] font-semibold text-ink">{{ t().inventory.noMoves }}</p>
+      <p class="mt-1 text-sm text-ink-muted">{{ t().inventory.noMovesHint }}</p>
+    </div>
+  } @else {
+    <div #list tabindex="-1" class="scroll-mt-4 overflow-x-auto outline-hidden">
+      <table class="w-full text-left text-[0.9375rem]">
+        <caption class="sr-only">
+          {{
+            t().inventory.movesCaption
+          }}
+        </caption>
+        <thead class="border-b border-line text-xs font-semibold text-ink-muted max-md:sr-only">
+          <tr>
+            <th scope="col" class="px-4 py-3 max-md:hidden sm:px-5">{{ t().inventory.colWhen }}</th>
+            <th scope="col" class="px-3 py-3 max-md:hidden">{{ t().inventory.colKind }}</th>
+            <th scope="col" class="px-4 py-3 md:px-3">{{ t().produce.colName }}</th>
+            <th scope="col" class="px-3 py-3 text-right">{{ t().inventory.boxes }}</th>
+            <th scope="col" class="px-3 py-3 text-right max-md:hidden">
+              {{ t().inventory.colLeft }}
+            </th>
+            <th scope="col" class="px-3 py-3 max-lg:hidden">{{ t().inventory.colRef }}</th>
+            <th scope="col" class="px-4 py-3 max-lg:hidden sm:px-5">{{ t().inventory.colBy }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (m of rows(); track m.id) {
+            <tr class="border-b border-line align-middle last:border-b-0">
+              <td
+                class="px-4 py-2.5 text-sm whitespace-nowrap text-ink-muted max-md:hidden sm:px-5"
+              >
+                {{ when(m) }}
+              </td>
+              <td class="px-3 py-2.5 max-md:hidden"><app-move-kind [kind]="m.kind" /></td>
+              <th scope="row" class="px-4 py-2.5 font-normal md:px-3">
+                <span class="font-semibold text-ink">{{ m.name }}</span>
+                @if (m.unit) {
+                  <span class="text-ink-muted"> {{ m.unit }}</span>
+                }
+                <span
+                  class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-ink-muted md:hidden"
+                >
+                  <app-move-kind [kind]="m.kind" />
+                  {{ when(m) }}
+                  @if (m.byName) {
+                    · {{ m.byName }}
+                  }
+                </span>
+                @if (m.ref || m.party) {
+                  <span class="block text-sm text-ink-muted lg:hidden">
+                    {{ m.ref }}
+                    @if (m.ref && m.party) {
+                      ·
+                    }
+                    {{ m.party }}
+                  </span>
+                }
+              </th>
+              <td class="px-3 py-2.5 text-right whitespace-nowrap tabular-nums">
+                <span
+                  class="font-bold"
+                  [class.text-success-700]="m.qty > 0"
+                  [class.text-danger-700]="m.qty < 0"
+                  >{{ signed(m) }}</span
+                >
+                <span class="block text-sm text-ink-muted md:hidden">{{
+                  t().inventory.leftN(after(m))
+                }}</span>
+              </td>
+              <td class="px-3 py-2.5 text-right text-ink-muted tabular-nums max-md:hidden">
+                {{ after(m) }}
+              </td>
+              <td class="px-3 py-2.5 text-sm text-ink-muted max-lg:hidden">
+                {{ m.ref }}
+                @if (m.ref && m.party) {
+                  ·
+                }
+                {{ m.party }}
+              </td>
+              <td class="px-4 py-2.5 text-ink-muted max-lg:hidden sm:px-5">{{ m.byName }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <app-paginator
+      [total]="shown().length"
+      [(page)]="pageNumber"
+      [(size)]="pageSize"
+      [focusTarget]="list"
+    />
+  }
+</section>

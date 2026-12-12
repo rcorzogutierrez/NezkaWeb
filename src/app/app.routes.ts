@@ -145,6 +145,39 @@ export const routes: Routes = [
         ],
       },
       {
+        path: 'inventory',
+        children: [
+          {
+            path: '',
+            title: 'nav.inventory',
+            loadComponent: () =>
+              import('./features/inventory/inventory-page').then((m) => m.InventoryPage),
+          },
+          {
+            path: 'receive',
+            title: 'inventory.receive',
+            loadComponent: () =>
+              import('./features/inventory/receive-page').then((m) => m.ReceivePage),
+          },
+          {
+            path: 'import',
+            title: 'inventory.importSales',
+            loadComponent: () =>
+              import('./features/inventory/import-sales-page').then((m) => m.ImportSalesPage),
+          },
+          {
+            path: 'count',
+            title: 'inventory.countAll',
+            loadComponent: () => import('./features/inventory/count-page').then((m) => m.CountPage),
+          },
+          {
+            path: 'moves',
+            title: 'inventory.moves',
+            loadComponent: () => import('./features/inventory/moves-page').then((m) => m.MovesPage),
+          },
+        ],
+      },
+      {
         path: 'price-list',
         title: 'nav.priceList',
         loadComponent: () =>

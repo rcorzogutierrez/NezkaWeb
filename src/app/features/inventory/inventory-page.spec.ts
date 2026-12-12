@@ -1,0 +1,115 @@
+import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
+import { vi } from 'vitest';
+import { buttonByText } from '../../../testing/dom';
+import {
+  type InventoryServiceMock,
+  createInventoryServiceMock,
+  provideInventoryServiceMock,
+  testMove,
+  testStock,
+} from '../../../testing/inventory-service.mock';
+import {
+  createProduceServiceMock,
+  provideProduceServiceMock,
+  testProduce,
+} from '../../../testing/produce-service.mock';
+import { useLanguage } from '../../../testing/setup';
+import { InventoryPage } from './inventory-page';
+
+describe('InventoryPage', () => {
+  let harness: RouterTestingHarness;
+  let page: HTMLElement;
+  let inventory: InventoryServiceMock;
+
+  async function open() {
+    inventory = createInventoryServiceMock(
+      [
+        testStock({ id: 'mango', qty: 0, min: 6 }),
+        testStock({ id: 'banana', qty: 6, min: 15 }),
+        testStock({ id: 'leek', qty: 7 }),
+      ],
+      [testMove({ produceId: 'banana', name: 'Banana', qty: 20, after: 26 })],
+    );
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([{ path: 'inventory', component: InventoryPage }]),
+        provideProduceServiceMock(
+          createProduceServiceMock([
+            testProduce(),
+            testProduce({ id: 'mango', name: 'Mango Tommy', unit: '9 ct', category: 'fruits' }),
+            testProduce({ id: 'banana', name: 'Banana', unit: '40 lbs', category: 'fruits' }),
+            testProduce({ id: 'celery', name: 'Celery', unit: '', category: 'vegetables' }),
+          ]),
+        ),
+        provideInventoryServiceMock(inventory),
+      ],
+    });
+    useLanguage('en');
+    harness = await RouterTestingHarness.create('/inventory');
+    await settle();
+    page = harness.routeNativeElement as HTMLElement;
+  }
+
+  async function settle() {
+    harness.detectChanges();
+    await harness.fixture.whenStable();
+  }
+
+  const names = () =>
+    [...page.querySelectorAll('tbody th[scope="row"] button')].map((b) =>
+      b.textContent?.trim().split(/\s+/).slice(0, 2).join(' '),
+    );
+
+  it('shows the boxes of each item, what is missing first, with counts', async () => {
+    await open();
+    expect(names()).toEqual(['Mango Tommy', 'Banana 40', 'Leek case', 'Celery']);
+    expect(page.textContent).toContain('Low stock');
+    const kpis = [...page.querySelectorAll('dd')].map((d) => d.textContent?.trim());
+    expect(kpis.slice(0, 3)).toEqual(['2', '1', '1']);
+    expect(page.textContent).toContain('Not tracked');
+  });
+
+  it('filters what is out', async () => {
+    await open();
+    (page.querySelector('[aria-pressed]') as HTMLButtonElement).click();
+    await settle();
+    expect(names()).toEqual(['Banana 40']);
+    buttonByText(page, 'Out 1').click();
+    await settle();
+    expect(names()).toEqual(['Mango Tommy']);
+  });
+
+  it('opens an item to set its minimum and record a loss', async () => {
+    await open();
+    (page.querySelector('[aria-label="See stock of Banana 40 lbs"]') as HTMLElement).click();
+    await settle();
+    const dialog = document.querySelector('dialog') as HTMLElement;
+    expect(dialog.textContent).toContain('Banana');
+    await vi.waitFor(() => expect(inventory.movesOf).toHaveBeenCalledWith('banana'));
+
+    const min = dialog.querySelector('#stock-min') as HTMLInputElement;
+    min.value = '10';
+    min.dispatchEvent(new Event('input'));
+    await settle();
+    buttonByText(dialog, 'Save minimum').click();
+    await vi.waitFor(() =>
+      expect(inventory.setMin).toHaveBeenCalledWith(expect.objectContaining({ id: 'banana' }), 10),
+    );
+
+    const boxes = dialog.querySelector('input[aria-label="Cases going out"]') as HTMLInputElement;
+    boxes.value = '2';
+    boxes.dispatchEvent(new Event('input'));
+    await settle();
+    buttonByText(dialog, 'Save: 4 left').click();
+    await vi.waitFor(() =>
+      expect(inventory.adjust).toHaveBeenCalledWith(
+        expect.objectContaining({ id: 'banana' }),
+        'loss',
+        -2,
+        '',
+      ),
+    );
+  });
+});
