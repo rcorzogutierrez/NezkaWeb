@@ -1,4 +1,5 @@
 import { Component } from '@angular/core';
+import type { Timestamp } from 'firebase/firestore';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, withComponentInputBinding } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
@@ -40,10 +41,14 @@ describe('inventory pages', () => {
     input.dispatchEvent(new Event('input'));
   }
 
-  async function open(url: string) {
+  async function open(url: string, counted = true) {
     localStorage.clear();
+    const countedAt = counted ? ({ toDate: () => new Date(2026, 11, 1) } as Timestamp) : null;
     inventory = createInventoryServiceMock(
-      [testStock({ id: 'leek', qty: 7 }), testStock({ id: 'banana', qty: 6 })],
+      [
+        testStock({ id: 'leek', qty: 7, countedAt }),
+        testStock({ id: 'banana', qty: 6, countedAt }),
+      ],
       [
         testMove(),
         testMove({
@@ -136,6 +141,31 @@ describe('inventory pages', () => {
     const [lines] = inventory.count.mock.calls[0];
     expect(lines.map((l) => [l.item.id, l.counted, l.reason])).toEqual([['banana', 4, 'loss']]);
     expect(localStorage.getItem('nezka.inventoryCount')).toBeNull();
+  });
+
+  it('takes the first count as the starting stock, without over or short', async () => {
+    await open('/inventory/count', false);
+    expect(page.textContent).toContain('First count');
+    typeIn(
+      page.querySelector('input[aria-label="Cases counted of Banana 40 lbs"]') as HTMLInputElement,
+      '9',
+    );
+    typeIn(
+      page.querySelector('input[aria-label="Cases counted of Leek case"]') as HTMLInputElement,
+      '7',
+    );
+    await settle();
+    const text = page.textContent ?? '';
+    expect(text).toContain('Starting');
+    expect(text).not.toContain('extra');
+    expect(page.querySelector('select[id="reason-banana"]')).toBeNull();
+    buttonByText(page, 'Finish').click();
+    await vi.waitFor(() => expect(inventory.count).toHaveBeenCalled());
+    const [lines] = inventory.count.mock.calls[0];
+    expect(lines.map((l) => [l.item.id, l.counted, l.reason, l.note])).toEqual([
+      ['leek', 7, 'count', 'Starting stock'],
+      ['banana', 9, 'count', 'Starting stock'],
+    ]);
   });
 
   it('lists movements and filters them by kind', async () => {

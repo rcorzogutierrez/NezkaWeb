@@ -29,6 +29,7 @@ import {
   matchItem,
   parseSalesRows,
   reportSpan,
+  suggestItems,
 } from '../../core/inventory/qb-sales';
 import { PRODUCE_CATEGORIES, type Produce } from '../../core/produce/produce';
 import { ProduceService } from '../../core/produce/produce.service';
@@ -47,6 +48,8 @@ interface Row {
   readonly group: ItemGroup;
   readonly choice: Choice;
   readonly status: RowStatus;
+  /** Items with a similar name, shown first in the list while nothing is chosen. */
+  readonly similar: readonly Produce[];
 }
 
 type FileError = 'oldExcel' | 'unreadable' | 'noQtyColumn' | 'noLines';
@@ -136,7 +139,8 @@ export class ImportSalesPage {
       else if (!choice) status = 'need';
       else if (typed !== undefined && typed !== auto.choice) status = 'chosen';
       else status = auto.source === 'none' ? 'chosen' : auto.source;
-      return { group, choice, status };
+      const similar = status === 'need' ? suggestItems(group.item, this.items()) : [];
+      return { group, choice, status, similar };
     }),
   );
 
@@ -284,6 +288,16 @@ export class ImportSalesPage {
 
   protected choose(r: Row, value: string): void {
     this.chosen.update((m) => new Map(m).set(r.group.key, value));
+  }
+
+  /** Marks every item still to choose as not in the inventory (Nezka, resold): not taken out. */
+  protected skipRest(): void {
+    const need = this.rows().filter((r) => r.status === 'need');
+    this.chosen.update((m) => {
+      const next = new Map(m);
+      for (const r of need) next.set(r.group.key, SKIP);
+      return next;
+    });
   }
 
   protected restart(): void {

@@ -84,7 +84,7 @@ describe('ImportSalesPage', () => {
     await settle();
     const text = page.textContent ?? '';
     expect(text).toContain('Same code');
-    expect(text).toContain('Not Produce');
+    expect(text).toContain('Not subtracted');
     expect(text).toContain('Skipped: already subtracted');
     expect(text).toContain('Subtract 6 cases');
     expect(text).toContain('Would run out');
@@ -111,5 +111,18 @@ describe('ImportSalesPage', () => {
     ]);
     await settle();
     expect(page.textContent).toContain('Done: 9 cases subtracted');
+  });
+
+  it('suggests similar items and marks the rest as not in inventory, remembered', async () => {
+    await open();
+    const similar = page.querySelector('optgroup[label="Similar"]');
+    expect(similar?.textContent).toContain('Tomato');
+    buttonByText(page, 'Do not subtract the 1 left').click();
+    await settle();
+    expect(page.textContent).not.toContain('Choose the item');
+    buttonByText(page, 'Subtract 6 cases').click();
+    await vi.waitFor(() => expect(inventory.importSales).toHaveBeenCalled());
+    const pairings = inventory.importSales.mock.calls[0][3];
+    expect(pairings.get('tomato roma')).toEqual({ item: 'Tomato Roma', produceId: null });
   });
 });

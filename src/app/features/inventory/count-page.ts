@@ -108,15 +108,28 @@ export class CountPage {
     return roundQty(n - (r.stock?.qty ?? 0));
   }
 
+  /** Never counted: what is counted now is its starting stock, not a difference. */
+  protected initial(r: StockRow): boolean {
+    return !r.stock?.countedAt;
+  }
+
+  /** Nothing has been counted yet: this count loads the starting stock. */
+  protected readonly firstCount = computed(() => this.all().every((r) => this.initial(r)));
+
   protected readonly stats = computed(() => {
     let counted = 0;
     let missing = 0;
     let extra = 0;
     let diffs = 0;
+    let initial = 0;
     for (const r of this.all()) {
       const d = this.diff(r);
       if (d === null) continue;
       counted++;
+      if (this.initial(r)) {
+        initial += this.counted(r.item.id) ?? 0;
+        continue;
+      }
       if (d < 0) missing += d;
       if (d > 0) extra += d;
       if (d !== 0) diffs++;
@@ -127,6 +140,7 @@ export class CountPage {
       missing: roundQty(missing),
       extra: roundQty(extra),
       diffs,
+      initial: roundQty(initial),
     };
   });
 
@@ -145,7 +159,7 @@ export class CountPage {
         if (!matchesProduceSearch(r.item, this.search())) return false;
         const d = this.diff(r);
         if (f === 'notCounted') return d === null;
-        if (f === 'diff') return d !== null && d !== 0;
+        if (f === 'diff') return d !== null && d !== 0 && !this.initial(r);
         return true;
       })
       .sort(stockSorter('group'));
@@ -228,19 +242,23 @@ export class CountPage {
       this.showInvalid.set(true);
       return;
     }
+    // Items counted for the first time are saved even when they match, so the next count
+    // compares with them.
     const lines = this.all()
-      .filter((r) => this.diff(r) !== null && this.diff(r) !== 0)
+      .filter((r) => this.diff(r) !== null && (this.diff(r) !== 0 || this.initial(r)))
       .map((r) => ({
         item: r.item,
         counted: this.counted(r.item.id) ?? 0,
-        reason: (this.diff(r) ?? 0) < 0 ? this.reason(r.item.id) : ('count' as const),
+        reason:
+          (this.diff(r) ?? 0) < 0 && !this.initial(r) ? this.reason(r.item.id) : ('count' as const),
+        note: this.initial(r) ? this.t().inventory.initialNote : undefined,
       }));
+    const fixed = this.all().filter((r) => (this.diff(r) ?? 0) !== 0).length;
     this.saving.set(true);
     this.error.set(null);
     try {
       if (lines.length) await this.inventory.count(lines, this.t().inventory.countNote);
       const counted = this.stats().counted;
-      const fixed = lines.length;
       this.discard();
       try {
         localStorage.removeItem(DRAFT_KEY);

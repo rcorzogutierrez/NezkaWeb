@@ -176,9 +176,39 @@ export interface ItemMatch {
 /** Remembered pairings: folded QuickBooks item -> item id, or null for "not Produce". */
 export type ItemMap = ReadonlyMap<string, string | null>;
 
-/** "L24 (Lime 200ct)" -> "l24"; the first word, as QuickBooks item codes are one word. */
+/** Letters and digits only: "BRC." and "brc" are the same code. */
+function bareCode(text: string): string {
+  return fold(text).replace(/[^a-z0-9#]+/g, '');
+}
+
+/** "L24 (Lime 200ct)", "BRC. (BROCCOLI CROWN.)" -> "l24", "brc"; QuickBooks codes are one word. */
 function firstWord(text: string): string {
-  return fold(text).split(/[\s(]+/)[0] ?? '';
+  return bareCode(fold(text).split(/[\s(]+/)[0] ?? '');
+}
+
+/** "BRC. (BROCCOLI CROWN.)" -> "broccoli crown": lower case, only letters, digits and spaces. */
+function plain(text: string): string {
+  return fold(text)
+    .replace(/[^a-z0-9#]+/g, ' ')
+    .trim();
+}
+
+/** The words of a name, without a plural "s" ("hearts" and "heart" are the same word). */
+function words(text: string): ReadonlySet<string> {
+  return new Set(
+    plain(text)
+      .split(' ')
+      .filter(Boolean)
+      .map((w) => (w.length > 3 && w.endsWith('s') && !w.endsWith('ss') ? w.slice(0, -1) : w)),
+  );
+}
+
+/** The names QuickBooks may give an item: all of it, without its code, and what is in (). */
+function namesOf(item: string): readonly string[] {
+  const names = [plain(item), plain(item.replace(/^\S+\s+/, ''))];
+  const inside = /\(([^)]+)\)/.exec(item)?.[1];
+  if (inside) names.push(plain(inside));
+  return [...new Set(names.filter(Boolean))];
 }
 
 /**
@@ -195,24 +225,44 @@ export function matchItem(item: string, produce: readonly Produce[], map: ItemMa
     }
   }
   const code = firstWord(item);
-  const byCode = produce.filter((p) => p.code && fold(p.code) === code);
+  const byCode = code ? produce.filter((p) => p.code && bareCode(p.code) === code) : [];
   if (byCode.length === 1) return { produceId: byCode[0].id, skip: false, source: 'code' };
 
-  const plain = (text: string) =>
-    fold(text)
-      .replace(/[^a-z0-9#]+/g, ' ')
-      .trim();
-  const wanted = plain(item);
-  const withoutCode = plain(item.replace(/^\S+\s+/, ''));
+  const wanted = namesOf(item);
   const byName = produce.filter((p) => {
     const names = [plain(p.name), plain(`${p.name} ${p.unit}`)];
-    return names.includes(wanted) || (withoutCode !== wanted && names.includes(withoutCode));
+    return wanted.some((w) => names.includes(w));
   });
   // The name alone can fit several packs ("Lime" 200 ct and 110/150 ct): then it is not sure.
-  const exact = byName.filter((p) => plain(`${p.name} ${p.unit}`) === wanted);
+  const exact = byName.filter((p) => wanted.includes(plain(`${p.name} ${p.unit}`)));
   const pick = exact.length === 1 ? exact : byName;
   if (pick.length === 1) return { produceId: pick[0].id, skip: false, source: 'name' };
   return { produceId: null, skip: false, source: 'none' };
+}
+
+/**
+ * Items of the app whose name shares words with the QuickBooks item, best first ("LRH (LETTUCE
+ * ROMAINE HEART)" -> Romaine Hearts, Lettuce Romaine). Only shown first in the list to choose
+ * from: a guess is never applied by itself.
+ */
+export function suggestItems(
+  item: string,
+  produce: readonly Produce[],
+  max = 3,
+): readonly Produce[] {
+  const sold = new Set(namesOf(item).flatMap((n) => [...words(n)]));
+  if (!sold.size) return [];
+  return produce
+    .map((p) => {
+      const own = words(p.name);
+      const shared = [...own].filter((w) => sold.has(w)).length;
+      // Share of the app's name found in QuickBooks', then of QuickBooks' name found in the app's.
+      return { p, score: shared ? shared / own.size + shared / sold.size / 10 : 0 };
+    })
+    .filter((s) => s.score > 0)
+    .sort((a, b) => b.score - a.score || Number(b.p.active) - Number(a.p.active))
+    .slice(0, max)
+    .map((s) => s.p);
 }
 
 /** Every line of one QuickBooks item, shown as one row to pair. */

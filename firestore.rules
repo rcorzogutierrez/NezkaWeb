@@ -252,8 +252,8 @@ service cloud.firestore {
     match /produceStock/{itemId} {
       allow read: if isActive();
       allow create, update: if isActive()
-        && request.resource.data.keys().hasOnly(['qty', 'min', 'lastInAt', 'updatedAt',
-          'updatedBy'])
+        && request.resource.data.keys().hasOnly(['qty', 'min', 'lastInAt', 'countedAt',
+          'updatedAt', 'updatedBy'])
         && request.resource.data.keys().hasAll(['qty', 'min', 'lastInAt', 'updatedAt',
           'updatedBy'])
         && validQty(request.resource.data.qty)
@@ -261,6 +261,8 @@ service cloud.firestore {
           || (request.resource.data.min is number && request.resource.data.min >= 0
             && request.resource.data.min < 100000))
         && (request.resource.data.lastInAt == null || request.resource.data.lastInAt is timestamp)
+        && (!('countedAt' in request.resource.data) || request.resource.data.countedAt == null
+          || request.resource.data.countedAt is timestamp)
         && request.resource.data.updatedAt == request.time
         && request.resource.data.updatedBy == request.auth.uid;
       allow delete: if isAdmin();
