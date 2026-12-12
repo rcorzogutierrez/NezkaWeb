@@ -1,20 +1,46 @@
-import { Component, computed, inject, input, linkedSignal, signal } from '@angular/core';
+import {
+  Component,
+  type ElementRef,
+  computed,
+  inject,
+  input,
+  linkedSignal,
+  signal,
+  viewChild,
+} from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { Router, RouterLink } from '@angular/router';
 import {
+  LucideArrowUpDown,
   LucideCarrot,
+  LucideHistory,
   LucideLoaderCircle,
+  LucidePencil,
   LucidePlus,
   LucideReceiptText,
   LucideSearch,
+  LucideSlidersHorizontal,
   LucideX,
 } from '@lucide/angular';
 import { type ErrorKey, errorKey } from '../../core/auth/auth-errors';
 import { I18nService } from '../../core/i18n/i18n.service';
 import {
   PRODUCE_CATEGORIES,
+  PRODUCE_CHECKS,
+  PRODUCE_SORTS,
+  STALE_DAYS,
+  type PriceFilter,
   type Produce,
   type ProduceCategory,
+  type ProduceCheck,
+  type ProduceSort,
+  isProduceSort,
   matchesProduceSearch,
+  meetsCheck,
+  meetsPriceFilter,
+  priceAgeDays,
+  produceSorter,
+  sortKeepsGroups,
 } from '../../core/produce/produce';
 import { type ProduceChange, ProduceService } from '../../core/produce/produce.service';
 import { parsePrice, priceText } from '../../core/products/product';
@@ -28,6 +54,7 @@ import {
   pageSizeOf,
   pageSlice,
 } from '../../shared/ui/paginator';
+import { PriceHistoryDialog } from './price-history-dialog';
 
 /** What the person typed in a row and has not saved yet. */
 interface Draft {
@@ -44,15 +71,21 @@ type Row =
 @Component({
   selector: 'app-produce-page',
   imports: [
+    NgTemplateOutlet,
     RouterLink,
+    LucideArrowUpDown,
     LucideCarrot,
+    LucideHistory,
     LucideLoaderCircle,
+    LucidePencil,
     LucidePlus,
     LucideReceiptText,
     LucideSearch,
+    LucideSlidersHorizontal,
     LucideX,
     FormAlert,
     Paginator,
+    PriceHistoryDialog,
   ],
   templateUrl: './produce-page.html',
 })
@@ -62,9 +95,10 @@ export class ProducePage {
   private readonly router = inject(Router);
   protected readonly t = this.i18n.t;
 
-  /** `?page=` and `?size=` from the URL. */
+  /** `?page=`, `?size=` and `?sort=` from the URL. */
   readonly page = input<string>();
   readonly size = input<string>();
+  readonly sort = input<string>();
 
   private readonly live = this.produce.watchAll();
   protected readonly items = this.live.items;
@@ -76,7 +110,40 @@ export class ProducePage {
   ];
   protected readonly search = signal('');
   protected readonly category = signal<ProduceCategory | 'all'>('all');
-  protected readonly onlyUnpriced = signal(false);
+  protected readonly priceFilter = signal<PriceFilter>('all');
+  protected readonly checks = signal<ReadonlySet<ProduceCheck>>(new Set());
+  protected readonly sortBy = linkedSignal<ProduceSort>(() => {
+    const sort = this.sort();
+    return isProduceSort(sort) ? sort : 'priced';
+  });
+
+  protected readonly sorts = PRODUCE_SORTS;
+  protected readonly priceFilters: readonly PriceFilter[] = ['all', 'priced', 'unpriced'];
+  protected readonly checkOptions = PRODUCE_CHECKS;
+  protected readonly staleDays = STALE_DAYS;
+
+  /** Taken once: "this week" and "old" do not need to move while the page is open. */
+  private readonly now = Date.now();
+
+  /** How many items meet each quick filter, over the whole list. */
+  protected readonly checkCounts = computed(() => {
+    const all = this.items() ?? [];
+    const counts = {} as Record<ProduceCheck, number>;
+    for (const c of PRODUCE_CHECKS)
+      counts[c] = all.filter((p) => meetsCheck(p, c, this.now)).length;
+    return counts;
+  });
+
+  /** Filters on, besides the search and the group (the phone button shows the number). */
+  protected readonly filtersOn = computed(
+    () => this.checks().size + (this.priceFilter() === 'all' ? 0 : 1),
+  );
+
+  /** The phone's filter panel. */
+  private readonly filterDialog = viewChild<ElementRef<HTMLDialogElement>>('filterDialog');
+
+  /** The item whose price history is open. */
+  protected readonly historyItem = signal<Produce | null>(null);
 
   protected readonly notice = signal<Notice | null>(inject(NoticeService).take());
 
@@ -88,12 +155,17 @@ export class ProducePage {
 
   protected readonly shown = computed(() => {
     const cat = this.category();
-    return (this.items() ?? []).filter(
-      (p) =>
-        (cat === 'all' || p.category === cat) &&
-        (!this.onlyUnpriced() || p.price === null) &&
-        matchesProduceSearch(p, this.search()),
-    );
+    const price = this.priceFilter();
+    const checks = [...this.checks()];
+    return (this.items() ?? [])
+      .filter(
+        (p) =>
+          (cat === 'all' || p.category === cat) &&
+          meetsPriceFilter(p, price) &&
+          checks.every((c) => meetsCheck(p, c, this.now)) &&
+          matchesProduceSearch(p, this.search()),
+      )
+      .sort(produceSorter(this.sortBy()));
   });
 
   protected readonly pageNumber = linkedSignal(() => pageOf(this.page()));
@@ -106,9 +178,10 @@ export class ProducePage {
    */
   protected readonly rows = computed(() => {
     const rows: Row[] = [];
+    const groups = sortKeepsGroups(this.sortBy());
     let last: ProduceCategory | null = null;
     for (const item of pageSlice(this.shown(), this.pageNumber(), this.pageSize())) {
-      if (item.category !== last) rows.push({ kind: 'group', category: item.category });
+      if (groups && item.category !== last) rows.push({ kind: 'group', category: item.category });
       rows.push({ kind: 'item', item });
       last = item.category;
     }
@@ -184,6 +257,33 @@ export class ProducePage {
     this.drafts.update((map) => new Map(map).set(p.id, draft));
   }
 
+  /** Up or down against the price before the last change; null when it is not known. */
+  protected direction(p: Produce): 'up' | 'down' | 'first' | null {
+    if (p.price === null || p.previousPrice === undefined) return null;
+    if (p.previousPrice === null) return 'first';
+    return p.price > p.previousPrice ? 'up' : 'down';
+  }
+
+  protected isStale(p: Produce): boolean {
+    return p.active && meetsCheck(p, 'stale', this.now);
+  }
+
+  protected ageDays(p: Produce): number {
+    return priceAgeDays(p, this.now) ?? 0;
+  }
+
+  protected money(price: number | null | undefined): string {
+    return price ? `$${priceText(price)}` : '';
+  }
+
+  protected label(p: Produce): string {
+    return p.name + (p.unit ? ' ' + p.unit : '');
+  }
+
+  protected openHistory(p: Produce): void {
+    this.historyItem.set(p);
+  }
+
   /** "hoy", or the day the price last changed. */
   protected changedOn(p: Produce): string {
     const date = p.priceUpdatedAt?.toDate?.();
@@ -254,16 +354,50 @@ export class ProducePage {
     this.setPage(1);
   }
 
-  protected setOnlyUnpriced(value: boolean): void {
-    this.onlyUnpriced.set(value);
+  protected setPriceFilter(value: PriceFilter): void {
+    this.priceFilter.set(value);
+    this.setPage(1);
+  }
+
+  protected toggleCheck(check: ProduceCheck): void {
+    this.checks.update((set) => {
+      const next = new Set(set);
+      if (!next.delete(check)) next.add(check);
+      return next;
+    });
+    this.setPage(1);
+  }
+
+  protected setSort(value: string): void {
+    if (!isProduceSort(value)) return;
+    this.sortBy.set(value);
+    this.setPage(1);
+  }
+
+  /** Price filter and quick filters (the search and group stay). */
+  protected clearChecks(): void {
+    this.priceFilter.set('all');
+    this.checks.set(new Set());
     this.setPage(1);
   }
 
   protected clearFilters(): void {
     this.search.set('');
     this.category.set('all');
-    this.onlyUnpriced.set(false);
-    this.setPage(1);
+    this.clearChecks();
+  }
+
+  protected openFilters(): void {
+    this.filterDialog()?.nativeElement.showModal();
+  }
+
+  protected closeFilters(): void {
+    this.filterDialog()?.nativeElement.close();
+  }
+
+  /** A click on the dialog itself (not its content) is a click on the backdrop. */
+  protected onFilterDialogClick(event: MouseEvent): void {
+    if (event.target === event.currentTarget) this.closeFilters();
   }
 
   protected setPage(page: number): void {
@@ -281,6 +415,7 @@ export class ProducePage {
       queryParams: {
         page: this.pageNumber() > 1 ? this.pageNumber() : null,
         size: this.pageSize() === DEFAULT_PAGE_SIZE ? null : this.pageSize(),
+        sort: this.sortBy() === 'priced' ? null : this.sortBy(),
       },
       replaceUrl: true,
     });

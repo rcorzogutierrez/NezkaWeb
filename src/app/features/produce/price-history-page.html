@@ -1,0 +1,228 @@
+<header class="flex flex-wrap items-end justify-between gap-4">
+  <div class="max-w-2xl">
+    <p class="text-xs font-bold tracking-wide text-success-700 uppercase">
+      {{ t().produce.eyebrow }}
+    </p>
+    <h1 class="mt-1 text-[1.75rem] leading-tight font-bold tracking-tight text-ink">
+      {{ t().produce.historyPage.title }}
+    </h1>
+    <p class="mt-1.5 text-base text-ink-muted">{{ t().produce.historyPage.intro }}</p>
+  </div>
+  <button
+    type="button"
+    class="btn-secondary"
+    [disabled]="exporting() || shown().length === 0"
+    (click)="download()"
+  >
+    @if (exporting()) {
+      <svg lucideLoaderCircle class="size-4 animate-spin" aria-hidden="true"></svg>
+    } @else {
+      <svg lucideDownload class="size-[1.125rem]" aria-hidden="true"></svg>
+    }
+    {{ t().produce.historyPage.download }}
+  </button>
+</header>
+
+<div aria-live="polite" class="mt-6 empty:hidden">
+  @if (exportFailed()) {
+    <app-form-alert>{{ t().errors.unknown }}</app-form-alert>
+  }
+</div>
+
+<section class="mt-6 rounded-2xl border border-line bg-white">
+  <div class="space-y-3 border-b border-line px-4 py-3.5 sm:px-5" role="search">
+    <div class="flex flex-wrap items-center gap-3">
+      <div class="relative min-w-0 flex-1 basis-64">
+        <label for="history-search" class="sr-only">{{ t().produce.historyPage.search }}</label>
+        <svg
+          lucideSearch
+          class="pointer-events-none absolute top-1/2 left-3.5 size-[1.125rem] -translate-y-1/2 text-ink-subtle"
+          aria-hidden="true"
+        ></svg>
+        <input
+          id="history-search"
+          type="search"
+          autocomplete="off"
+          spellcheck="false"
+          class="block h-11 w-full rounded-lg border border-line-strong bg-white pr-3.5 pl-10 text-[0.9375rem] text-ink outline-hidden placeholder:text-ink-muted focus:border-brand-600 focus:ring-3 focus:ring-brand-600/20"
+          [placeholder]="t().produce.historyPage.searchPlaceholder"
+          [value]="search()"
+          (input)="search.set($any($event.target).value)"
+        />
+      </div>
+      <div
+        class="inline-flex overflow-hidden rounded-lg border border-line-strong max-sm:basis-full"
+        role="group"
+        [attr.aria-label]="t().produce.historyPage.rangeLabel"
+      >
+        @for (r of ranges; track r) {
+          <button
+            type="button"
+            class="h-11 flex-1 border-r border-line px-3 text-sm font-semibold whitespace-nowrap text-ink-muted transition-colors last:border-r-0 hover:bg-canvas focus-visible:relative focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-brand-600 aria-pressed:bg-brand-50 aria-pressed:text-brand-900"
+            [attr.aria-pressed]="range() === r"
+            (click)="setRange(r)"
+          >
+            {{ t().produce.historyPage.ranges[r] }}
+          </button>
+        }
+      </div>
+      <div class="flex gap-3 max-sm:basis-full">
+        <div class="min-w-0 flex-1">
+          <label for="history-group" class="sr-only">{{
+            t().produce.historyPage.groupLabel
+          }}</label>
+          <select
+            id="history-group"
+            class="block h-11 w-full rounded-lg border border-line-strong bg-white pr-9 pl-3 text-[0.9375rem] font-semibold text-ink outline-hidden focus:border-brand-600 focus:ring-3 focus:ring-brand-600/20"
+            (change)="setGroup($any($event.target).value)"
+          >
+            <option value="" [selected]="group() === ''">
+              {{ t().produce.historyPage.allGroups }}
+            </option>
+            @for (g of groups; track g) {
+              <option [value]="g" [selected]="group() === g">
+                {{ t().produce.categories[g] }}
+              </option>
+            }
+          </select>
+        </div>
+        <div class="min-w-0 flex-1">
+          <label for="history-person" class="sr-only">{{
+            t().produce.historyPage.personLabel
+          }}</label>
+          <select
+            id="history-person"
+            class="block h-11 w-full rounded-lg border border-line-strong bg-white pr-9 pl-3 text-[0.9375rem] font-semibold text-ink outline-hidden focus:border-brand-600 focus:ring-3 focus:ring-brand-600/20"
+            (change)="person.set($any($event.target).value)"
+          >
+            <option value="" [selected]="person() === ''">
+              {{ t().produce.historyPage.everyone }}
+            </option>
+            @for (u of people(); track u.id) {
+              <option [value]="u.id" [selected]="person() === u.id">{{ u.name }}</option>
+            }
+          </select>
+        </div>
+      </div>
+    </div>
+    @if (history.hasValue()) {
+      <p class="text-sm text-ink-muted" aria-live="polite">{{ summary() }}</p>
+    }
+  </div>
+
+  @if (history.isLoading()) {
+    <p class="flex items-center gap-2.5 px-5 py-10 text-ink-muted" role="status">
+      <svg lucideLoaderCircle class="size-4 animate-spin" aria-hidden="true"></svg>
+      {{ t().produce.historyPage.loading }}
+    </p>
+  } @else if (history.error()) {
+    <app-form-alert class="m-5 block">{{ t().produce.historyPage.failed }}</app-form-alert>
+  } @else if (shown().length === 0) {
+    <div class="px-6 py-12 text-center" role="status">
+      <p class="text-[0.9375rem] font-semibold text-ink">{{ t().produce.historyPage.empty }}</p>
+      <p class="mt-1 text-sm text-ink-muted">{{ t().produce.historyPage.emptyHint }}</p>
+      <a routerLink="/produce" class="link mt-3 inline-flex min-h-11 items-center font-semibold">
+        {{ t().produce.priceHistory.back }}
+      </a>
+    </div>
+  } @else {
+    <div #list tabindex="-1" class="scroll-mt-4 overflow-x-auto outline-hidden">
+      <table class="w-full text-left text-[0.9375rem]">
+        <caption class="sr-only">
+          {{
+            t().produce.historyPage.caption
+          }}
+        </caption>
+        <thead class="border-b border-line text-xs font-semibold text-ink-muted max-md:sr-only">
+          <tr>
+            <th scope="col" class="px-4 py-3 sm:px-5">{{ t().produce.historyPage.colDate }}</th>
+            <th scope="col" class="px-3 py-3">{{ t().produce.historyPage.colProduct }}</th>
+            <th scope="col" class="px-3 py-3 text-right max-md:hidden">
+              {{ t().produce.historyPage.colBefore }}
+            </th>
+            <th scope="col" class="px-3 py-3 text-right">
+              {{ t().produce.historyPage.colAfter }}
+            </th>
+            <th scope="col" class="px-3 py-3 max-md:hidden">
+              {{ t().produce.historyPage.colChange }}
+            </th>
+            <th scope="col" class="px-4 py-3 max-md:hidden sm:px-5">
+              {{ t().produce.historyPage.colBy }}
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (c of rows(); track c.id) {
+            <tr class="border-b border-line align-middle last:border-b-0">
+              <td
+                class="px-4 py-2.5 text-sm whitespace-nowrap text-ink-muted max-md:hidden sm:px-5"
+              >
+                {{ when(c) }}
+              </td>
+              <th scope="row" class="px-4 py-2.5 font-normal md:px-3">
+                <span class="font-semibold text-ink">{{ c.name }}</span>
+                @if (c.unit) {
+                  <span class="text-ink-muted"> {{ c.unit }}</span>
+                }
+                <span class="block text-sm text-ink-muted md:hidden">
+                  {{ when(c) }}
+                  @if (c.byName) {
+                    · {{ c.byName }}
+                  }
+                </span>
+              </th>
+              <td class="px-3 py-2.5 text-right text-ink-muted tabular-nums max-md:hidden">
+                {{ money(c.before) }}
+              </td>
+              <td class="px-4 py-2.5 text-right tabular-nums md:px-3">
+                <span class="font-bold text-ink">{{ money(c.after) }}</span>
+                <span class="block text-sm md:hidden">
+                  <ng-container
+                    [ngTemplateOutlet]="changeCell"
+                    [ngTemplateOutletContext]="{ $implicit: c }"
+                  />
+                </span>
+              </td>
+              <td class="px-3 py-2.5 text-sm whitespace-nowrap max-md:hidden">
+                <ng-container
+                  [ngTemplateOutlet]="changeCell"
+                  [ngTemplateOutletContext]="{ $implicit: c }"
+                />
+              </td>
+              <td class="px-4 py-2.5 text-ink-muted max-md:hidden sm:px-5">{{ c.byName }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <app-paginator
+      [total]="shown().length"
+      [(page)]="pageNumber"
+      [(size)]="pageSize"
+      [focusTarget]="list"
+    />
+  }
+</section>
+
+<ng-template #changeCell let-c>
+  @switch (kind(c)) {
+    @case ('up') {
+      <span class="font-semibold text-danger-700"
+        ><span aria-hidden="true">▲ </span><span class="sr-only">{{ t().produce.up }} </span
+        >{{ percent(c) }}</span
+      >
+    }
+    @case ('down') {
+      <span class="font-semibold text-success-700"
+        ><span aria-hidden="true">▼ </span><span class="sr-only">{{ t().produce.down }} </span
+        >{{ percent(c) }}</span
+      >
+    }
+    @case ('first') {
+      <span class="text-ink-muted">{{ t().produce.firstPrice }}</span>
+    }
+    @case ('cleared') {
+      <span class="text-ink-muted">{{ t().produce.priceHistory.cleared }}</span>
+    }
+  }
+</ng-template>

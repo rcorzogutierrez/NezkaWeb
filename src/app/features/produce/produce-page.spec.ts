@@ -10,6 +10,7 @@ import {
   testProduce,
 } from '../../../testing/produce-service.mock';
 import { useLanguage } from '../../../testing/setup';
+import type { Produce } from '../../core/produce/produce';
 import { ProducePage } from './produce-page';
 
 describe('ProducePage', () => {
@@ -34,7 +35,10 @@ describe('ProducePage', () => {
     produce = createProduceServiceMock(list);
     TestBed.configureTestingModule({
       providers: [
-        provideRouter([{ path: 'produce', component: ProducePage }]),
+        provideRouter([
+          { path: 'produce', component: ProducePage },
+          { path: 'produce/:id', component: ProducePage },
+        ]),
         provideProduceServiceMock(produce),
       ],
     });
@@ -100,13 +104,64 @@ describe('ProducePage', () => {
 
   it('filters to the items without a price', async () => {
     await open();
-    const only = [...page.querySelectorAll('label')]
-      .find((l) => l.textContent?.includes('Only without price'))!
-      .querySelector('input')!;
-    only.checked = true;
-    only.dispatchEvent(new Event('change'));
+    buttonByText(page, 'No price').click();
     await settle();
     expect(page.querySelectorAll('tbody input[inputmode=decimal]')).toHaveLength(1);
+    expect(priceInput('Papaya 8-12 ct')).toBeTruthy();
+  });
+
+  it('puts the items with a price first in each group, or sorts as asked', async () => {
+    await open([
+      testProduce({ id: 'apple', name: 'Apple', unit: '', category: 'fruits', price: null }),
+      testProduce({ id: 'banana', name: 'Banana', unit: '40 lbs', category: 'fruits', price: 5 }),
+      testProduce(),
+    ]);
+    const names = () =>
+      [...page.querySelectorAll('tbody th[scope=row] a[aria-label^="Edit"]')].map((a) =>
+        a.textContent?.trim(),
+      );
+    expect(names()).toEqual(['Banana', 'Apple', 'Leek']);
+    const sort = page.querySelector<HTMLSelectElement>('#produce-sort')!;
+    sort.value = 'price';
+    sort.dispatchEvent(new Event('change'));
+    await settle();
+    expect(names()).toEqual(['Leek', 'Banana', 'Apple']);
+    // Sorted by price, the list runs across groups without titles.
+    expect(page.querySelectorAll('th[scope=colgroup]')).toHaveLength(0);
+  });
+
+  it('quick filters count and show the items without a pack size', async () => {
+    await open([
+      testProduce({ id: 'apple', name: 'Apple', unit: '', category: 'fruits', price: null }),
+      testProduce(),
+    ]);
+    const pill = [...page.querySelectorAll('button')].find((b) =>
+      b.textContent?.includes('No pack size'),
+    )!;
+    expect(pill.textContent).toContain('1');
+    pill.click();
+    await settle();
+    expect(pill.getAttribute('aria-pressed')).toBe('true');
+    expect(page.querySelectorAll('tbody input[inputmode=decimal]')).toHaveLength(1);
+    const add = page.querySelector('[aria-label="Add pack size to Apple"]')!;
+    expect(add.getAttribute('href')).toBe('/produce/apple?focus=unit');
+  });
+
+  it('shows whether the price went up and the one before, and opens its history', async () => {
+    const at = { toDate: () => new Date(), toMillis: () => Date.now() };
+    await open([
+      testProduce({
+        price: 33,
+        previousPrice: 30,
+        priceUpdatedAt: at as unknown as Produce['priceUpdatedAt'],
+      }),
+    ]);
+    expect(page.textContent).toContain('was $30.00');
+    expect(page.textContent).toContain('up');
+    (page.querySelector('[aria-label^="See price history of Leek case"]') as HTMLElement).click();
+    await settle();
+    await vi.waitFor(() => expect(produce.historyOf).toHaveBeenCalledWith('leek'));
+    expect(document.querySelector('#price-history-title')?.textContent?.trim()).toBe('Leek');
   });
 
   it('shows 25 items per page and keeps typed prices when the page changes', async () => {

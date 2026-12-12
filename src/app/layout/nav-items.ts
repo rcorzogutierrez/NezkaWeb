@@ -3,6 +3,7 @@ import {
   LucideCarrot,
   LucideFileText,
   LucideGlobe,
+  LucideHistory,
   LucideHouse,
   LucidePackage,
   LucideReceipt,
@@ -52,6 +53,7 @@ export const NAV_GROUPS: readonly NavGroup[] = [
     items: [
       { path: '/produce', label: 'producePrices', icon: LucideCarrot },
       { path: '/price-list', label: 'priceList', icon: LucideReceiptText },
+      { path: '/price-history', label: 'priceHistory', icon: LucideHistory },
     ],
   },
 ];

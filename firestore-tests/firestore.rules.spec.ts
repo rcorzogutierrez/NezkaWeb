@@ -475,6 +475,113 @@ describe('produce', () => {
   });
 });
 
+describe('produce price history', () => {
+  const entry = (uid: string, name: string, extra: Record<string, unknown> = {}) => ({
+    produceId: 'a1',
+    name: 'Avocado Hass #1',
+    unit: '60 ct',
+    category: 'fruits',
+    before: 35,
+    after: 38,
+    at: serverTimestamp(),
+    by: uid,
+    byName: name,
+    ...extra,
+  });
+  const item = {
+    name: 'Avocado Hass #1',
+    unit: '60 ct',
+    category: 'fruits',
+    price: 35,
+    active: true,
+    priceUpdatedAt: null,
+    createdAt: serverTimestamp(),
+    createdBy: 'ana',
+    updatedAt: serverTimestamp(),
+    updatedBy: 'ana',
+  };
+
+  beforeEach(async () => {
+    await seed({
+      'users/ana': profile('Ana', 'admin'),
+      'users/beto': profile('Beto', 'user'),
+      'users/carla': profile('Carla', 'user', { active: false }),
+    });
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      const db = ctx.firestore();
+      for (let i = 1; i <= 40; i++) await setDoc(doc(db, `produce/a${i}`), item);
+      await setDoc(doc(db, 'producePriceHistory/h1'), entry('ana', 'Ana'));
+    });
+  });
+
+  it('is written with the price change, also many at once', async () => {
+    const db = as('beto');
+    const batch = writeBatch(db);
+    for (let i = 1; i <= 40; i++) {
+      batch.update(doc(db, `produce/a${i}`), {
+        price: 38,
+        previousPrice: 35,
+        priceUpdatedAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+        updatedBy: 'beto',
+      });
+      batch.set(
+        doc(db, `producePriceHistory/n${i}`),
+        entry('beto', 'Beto', { produceId: `a${i}` }),
+      );
+    }
+    await assertSucceeds(batch.commit());
+  });
+
+  it('records a first price and a cleared one', async () => {
+    const db = as('beto');
+    await assertSucceeds(
+      setDoc(doc(db, 'producePriceHistory/x'), entry('beto', 'Beto', { before: null })),
+    );
+    await assertSucceeds(
+      setDoc(doc(db, 'producePriceHistory/y'), entry('beto', 'Beto', { after: null })),
+    );
+  });
+
+  it('active users read it; people without access do not', async () => {
+    await assertSucceeds(getDoc(doc(as('beto'), 'producePriceHistory/h1')));
+    await assertFails(getDoc(doc(as('carla'), 'producePriceHistory/h1')));
+    await assertFails(getDoc(doc(anonymous(), 'producePriceHistory/h1')));
+  });
+
+  it('must say truly who and when, and be a real change', async () => {
+    const db = as('beto');
+    await assertFails(setDoc(doc(db, 'producePriceHistory/x'), entry('ana', 'Beto')));
+    await assertFails(setDoc(doc(db, 'producePriceHistory/x'), entry('beto', 'Ana')));
+    await assertFails(
+      setDoc(doc(db, 'producePriceHistory/x'), entry('beto', 'Beto', { at: null })),
+    );
+    await assertFails(
+      setDoc(doc(db, 'producePriceHistory/x'), entry('beto', 'Beto', { after: 35 })),
+    );
+    await assertFails(
+      setDoc(doc(db, 'producePriceHistory/x'), entry('beto', 'Beto', { after: 0 })),
+    );
+    await assertFails(
+      setDoc(doc(db, 'producePriceHistory/x'), entry('beto', 'Beto', { extra: 1 })),
+    );
+    await assertFails(setDoc(doc(as('carla'), 'producePriceHistory/x'), entry('carla', 'Carla')));
+  });
+
+  it('nobody edits or deletes it, not even administrators', async () => {
+    await assertFails(updateDoc(doc(as('ana'), 'producePriceHistory/h1'), { after: 40 }));
+    await assertFails(deleteDoc(doc(as('ana'), 'producePriceHistory/h1')));
+  });
+
+  it('the item keeps a valid previous price', async () => {
+    const change = { updatedAt: serverTimestamp(), updatedBy: 'beto' };
+    await assertSucceeds(
+      updateDoc(doc(as('beto'), 'produce/a1'), { ...change, previousPrice: null }),
+    );
+    await assertFails(updateDoc(doc(as('beto'), 'produce/a1'), { ...change, previousPrice: -1 }));
+  });
+});
+
 describe('public showcase', () => {
   const showcase = (extra: Record<string, unknown> = {}) => ({
     items: [

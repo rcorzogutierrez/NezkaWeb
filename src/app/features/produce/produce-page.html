@@ -16,6 +16,10 @@
     </p>
   </div>
   <div class="flex flex-wrap items-center gap-2">
+    <a routerLink="/price-history" class="btn-secondary">
+      <svg lucideHistory class="size-[1.125rem]" aria-hidden="true"></svg>
+      {{ t().produce.history }}
+    </a>
     <a routerLink="new" class="btn-secondary">
       <svg lucidePlus class="size-[1.125rem]" aria-hidden="true"></svg>
       {{ t().produce.new }}
@@ -89,19 +93,47 @@
               (input)="setSearch($any($event.target).value)"
             />
           </div>
-          <label
-            class="flex h-11 cursor-pointer items-center gap-2.5 rounded-lg px-2 text-sm font-semibold text-ink"
-          >
-            <input
-              type="checkbox"
-              class="size-[1.125rem] accent-brand-600"
-              [checked]="onlyUnpriced()"
-              (change)="setOnlyUnpriced($any($event.target).checked)"
-            />
-            {{ t().produce.onlyUnpriced }}
-          </label>
+          <div class="flex min-w-0 gap-2 max-md:basis-full">
+            <div class="relative min-w-0 flex-1">
+              <label for="produce-sort" class="sr-only">{{ t().produce.sortLabel }}</label>
+              <svg
+                lucideArrowUpDown
+                class="pointer-events-none absolute top-1/2 left-3.5 size-[1.125rem] -translate-y-1/2 text-ink-muted"
+                aria-hidden="true"
+              ></svg>
+              <select
+                id="produce-sort"
+                class="block h-11 w-full rounded-lg border border-line-strong bg-white pr-9 pl-10 text-[0.9375rem] font-semibold text-ink outline-hidden focus:border-brand-600 focus:ring-3 focus:ring-brand-600/20"
+                [value]="sortBy()"
+                (change)="setSort($any($event.target).value)"
+              >
+                @for (o of sorts; track o) {
+                  <option [value]="o" [selected]="sortBy() === o">
+                    {{ t().produce.sorts[o] }}
+                  </option>
+                }
+              </select>
+            </div>
+            <button
+              type="button"
+              class="btn-secondary shrink-0 max-sm:px-3 md:hidden"
+              [class.border-brand-600]="filtersOn() > 0"
+              [class.bg-brand-50]="filtersOn() > 0"
+              aria-haspopup="dialog"
+              (click)="openFilters()"
+            >
+              <svg lucideSlidersHorizontal class="size-[1.125rem]" aria-hidden="true"></svg>
+              <span class="max-sm:sr-only">{{ t().produce.filters }}</span>
+              @if (filtersOn()) {
+                <span
+                  class="grid size-5 place-items-center rounded-full bg-brand-600 text-xs font-bold text-white tabular-nums"
+                  ><span class="sr-only">·</span>{{ filtersOn() }}</span
+                >
+              }
+            </button>
+          </div>
         </div>
-        <fieldset class="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1">
+        <fieldset class="relative -mx-1 flex min-w-0 gap-1.5 overflow-x-auto px-1 pb-1">
           <legend class="sr-only">{{ t().produce.groupLabel }}</legend>
           @for (c of groupOptions; track c) {
             <label
@@ -118,6 +150,9 @@
             </label>
           }
         </fieldset>
+        <div class="flex flex-wrap items-center gap-x-3 gap-y-2 max-md:hidden">
+          <ng-container [ngTemplateOutlet]="filterControls" />
+        </div>
       </div>
 
       @if (rows().length === 0) {
@@ -174,19 +209,54 @@
                       }
                       <a
                         [routerLink]="p.id"
-                        class="text-ink underline-offset-[0.2em] hover:text-brand-700 hover:underline"
-                        [attr.aria-label]="
-                          t().produce.editOf(p.name + (p.unit ? ' ' + p.unit : ''))
-                        "
-                        >{{ p.name }}</a
-                      >
-                      @if (p.unit) {
-                        <span class="block text-sm font-normal text-ink-muted md:hidden">{{
-                          p.unit
-                        }}</span>
+                        class="group/edit inline-flex items-center gap-1.5 text-ink underline-offset-[0.2em] hover:text-brand-700 hover:underline"
+                        [attr.aria-label]="t().produce.editOf(label(p))"
+                        >{{ p.name }}
+                        <svg
+                          lucidePencil
+                          class="size-3.5 shrink-0 text-ink-subtle group-hover/edit:text-brand-700"
+                          aria-hidden="true"
+                        ></svg
+                      ></a>
+                      <span class="block text-sm font-normal text-ink-muted md:hidden">
+                        @if (p.unit) {
+                          {{ p.unit }}
+                        } @else {
+                          <a
+                            [routerLink]="p.id"
+                            [queryParams]="{ focus: 'unit' }"
+                            class="link inline-flex min-h-6 items-center gap-1 font-semibold"
+                            [attr.aria-label]="t().produce.addUnitOf(p.name)"
+                          >
+                            <svg lucidePlus class="size-3.5" aria-hidden="true"></svg>
+                            {{ t().produce.addUnitLong }}
+                          </a>
+                        }
+                      </span>
+                      @if (changedOn(p)) {
+                        <span class="mt-0.5 block text-[0.8125rem] font-normal md:hidden">
+                          <ng-container
+                            [ngTemplateOutlet]="changeInfo"
+                            [ngTemplateOutletContext]="{ $implicit: p }"
+                          />
+                        </span>
                       }
                     </th>
-                    <td class="px-3 py-2 text-ink-muted max-md:hidden">{{ p.unit || '—' }}</td>
+                    <td class="px-3 py-2 text-ink-muted max-md:hidden">
+                      @if (p.unit) {
+                        {{ p.unit }}
+                      } @else {
+                        <a
+                          [routerLink]="p.id"
+                          [queryParams]="{ focus: 'unit' }"
+                          class="link inline-flex items-center gap-1 text-sm font-semibold"
+                          [attr.aria-label]="t().produce.addUnitOf(p.name)"
+                        >
+                          <svg lucidePlus class="size-4" aria-hidden="true"></svg>
+                          {{ t().produce.addUnit }}
+                        </a>
+                      }
+                    </td>
                     <td class="px-3 py-2">
                       <div class="relative">
                         <span
@@ -200,9 +270,7 @@
                           autocomplete="off"
                           class="cell-input pl-6 aria-invalid:border-danger-600 aria-invalid:ring-3 aria-invalid:ring-danger-600/20"
                           placeholder="—"
-                          [attr.aria-label]="
-                            t().produce.priceOf(p.name + (p.unit ? ' ' + p.unit : ''))
-                          "
+                          [attr.aria-label]="t().produce.priceOf(label(p))"
                           [attr.aria-invalid]="showInvalid() && isInvalid(p) ? true : null"
                           [value]="priceValue(p)"
                           (input)="typePrice(p, $any($event.target).value)"
@@ -210,16 +278,19 @@
                       </div>
                     </td>
                     <td class="px-3 py-2 text-sm text-ink-muted max-md:hidden">
-                      {{ changedOn(p) }}
+                      @if (changedOn(p)) {
+                        <ng-container
+                          [ngTemplateOutlet]="changeInfo"
+                          [ngTemplateOutletContext]="{ $implicit: p }"
+                        />
+                      }
                     </td>
                     <td class="px-4 py-2 text-center sm:px-5">
                       <label class="-m-2.5 inline-grid cursor-pointer place-items-center p-2.5">
                         <input
                           type="checkbox"
                           class="size-[1.125rem] cursor-pointer accent-brand-600 pointer-coarse:size-6"
-                          [attr.aria-label]="
-                            t().produce.activeOf(p.name + (p.unit ? ' ' + p.unit : ''))
-                          "
+                          [attr.aria-label]="t().produce.activeOf(label(p))"
                           [checked]="activeValue(p)"
                           (change)="setActive(p, $any($event.target).checked)"
                         />
@@ -280,4 +351,135 @@
     <svg lucideLoaderCircle class="size-4 animate-spin" aria-hidden="true"></svg>
     {{ t().produce.loading }}
   </p>
+}
+
+<!-- Price filter and quick filters: in a row on wide screens, in a panel on phones. -->
+<ng-template #filterControls>
+  <div
+    class="flex flex-wrap items-center gap-2"
+    role="group"
+    [attr.aria-label]="t().produce.priceFilterLabel"
+  >
+    <span class="text-sm font-semibold text-ink-muted md:sr-only">{{
+      t().produce.priceFilterLabel
+    }}</span>
+    <div class="inline-flex overflow-hidden rounded-lg border border-line-strong max-md:basis-full">
+      @for (f of priceFilters; track f) {
+        <button
+          type="button"
+          class="h-9 flex-1 border-r border-line px-3 text-sm font-semibold whitespace-nowrap text-ink-muted transition-colors last:border-r-0 hover:bg-canvas focus-visible:relative focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-brand-600 aria-pressed:bg-brand-50 aria-pressed:text-brand-900 pointer-coarse:h-11"
+          [attr.aria-pressed]="priceFilter() === f"
+          (click)="setPriceFilter(f)"
+        >
+          {{ t().produce.priceFilters[f] }}
+        </button>
+      }
+    </div>
+  </div>
+  <div
+    class="flex flex-wrap items-center gap-2"
+    role="group"
+    [attr.aria-label]="t().produce.checksLabel"
+  >
+    <span class="text-sm font-semibold text-ink-muted max-md:mt-2 max-md:basis-full md:sr-only">{{
+      t().produce.checksLabel
+    }}</span>
+    @for (c of checkOptions; track c) {
+      <button
+        type="button"
+        class="inline-flex h-9 items-center gap-1.5 rounded-lg border border-dashed border-line-strong bg-white px-3 text-sm font-semibold whitespace-nowrap text-ink-muted transition-colors hover:bg-canvas aria-pressed:border-solid aria-pressed:border-brand-600 aria-pressed:bg-brand-50 aria-pressed:text-brand-900 pointer-coarse:h-11"
+        [attr.aria-pressed]="checks().has(c)"
+        [attr.title]="c === 'stale' ? t().produce.staleHint(staleDays) : null"
+        (click)="toggleCheck(c)"
+      >
+        {{ t().produce.checks[c] }}
+        <span class="font-medium text-ink-subtle tabular-nums">{{ checkCounts()[c] }}</span>
+      </button>
+    }
+  </div>
+  @if (filtersOn() > 0) {
+    <button type="button" class="btn-ghost h-9 px-2 text-sm max-md:hidden" (click)="clearChecks()">
+      <svg lucideX class="size-4" aria-hidden="true"></svg>
+      {{ t().produce.clearFilters }}
+    </button>
+  }
+</ng-template>
+
+<!-- When the price last changed, up or down against the one before, and how old it is. -->
+<ng-template #changeInfo let-p>
+  <button
+    type="button"
+    class="link font-semibold"
+    [attr.aria-label]="t().produce.historyOf(label(p)) + ': ' + changedOn(p)"
+    (click)="openHistory(p)"
+  >
+    {{ changedOn(p) }}
+  </button>
+  @if (isStale(p)) {
+    <span
+      class="ml-1 inline-flex items-center rounded-full bg-amber-50 px-2 py-0.5 text-xs font-bold text-amber-800"
+      >{{ t().produce.daysAgo(ageDays(p)) }}</span
+    >
+  } @else {
+    @switch (direction(p)) {
+      @case ('up') {
+        <span class="ml-1 text-ink-muted"
+          ><span class="font-bold text-danger-700" aria-hidden="true">▲</span
+          ><span class="sr-only">{{ t().produce.up }}</span>
+          {{ t().produce.before(money(p.previousPrice)) }}</span
+        >
+      }
+      @case ('down') {
+        <span class="ml-1 text-ink-muted"
+          ><span class="font-bold text-success-700" aria-hidden="true">▼</span
+          ><span class="sr-only">{{ t().produce.down }}</span>
+          {{ t().produce.before(money(p.previousPrice)) }}</span
+        >
+      }
+      @case ('first') {
+        <span class="ml-1 text-ink-muted">· {{ t().produce.firstPrice }}</span>
+      }
+    }
+  }
+</ng-template>
+
+<!-- Phones: the filters in a panel from the bottom, so the list keeps its room. -->
+<!-- A click on the backdrop closes it; keyboard users have Esc and the button. -->
+<!-- eslint-disable-next-line @angular-eslint/template/click-events-have-key-events, @angular-eslint/template/interactive-supports-focus -->
+<dialog
+  #filterDialog
+  aria-labelledby="produce-filters-title"
+  class="m-0 mt-auto max-h-[85dvh] w-full max-w-none rounded-t-[1.25rem] bg-white p-0 text-ink backdrop:bg-brand-900/55 open:flex open:flex-col"
+  (click)="onFilterDialogClick($event)"
+>
+  <div class="flex items-center justify-between gap-3 border-b border-line px-5 py-3">
+    <h2 id="produce-filters-title" class="text-lg font-bold">{{ t().produce.filters }}</h2>
+    <div class="flex items-center gap-1">
+      @if (filtersOn() > 0) {
+        <button type="button" class="btn-ghost text-sm" (click)="clearChecks()">
+          {{ t().produce.clearAll }}
+        </button>
+      }
+      <button
+        type="button"
+        class="btn-icon text-ink"
+        [attr.aria-label]="t().produce.priceHistory.close"
+        (click)="closeFilters()"
+      >
+        <svg lucideX class="size-5" aria-hidden="true"></svg>
+      </button>
+    </div>
+  </div>
+  <div class="flex flex-col gap-3 overflow-y-auto px-5 py-4">
+    <ng-container [ngTemplateOutlet]="filterControls" />
+  </div>
+  <div class="border-t border-line px-5 py-3">
+    <button type="button" class="btn-primary w-full" (click)="closeFilters()">
+      {{ t().produce.showResults(shown().length) }}
+    </button>
+  </div>
+</dialog>
+
+@if (historyItem(); as item) {
+  <app-price-history-dialog [item]="item" (closed)="historyItem.set(null)" />
 }
