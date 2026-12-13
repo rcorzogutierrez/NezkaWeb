@@ -120,7 +120,24 @@
     @apply ml-1 font-bold text-danger-600;
   }
 
-  /* Dense forms (product): small upper-case section headings in brand blue, with an icon. */
+  /*
+   * One look for every form (see DESIGN.md, "Forms"): a white card of 1024px at most
+   * (documents with a lines table, like estimates and invoices, use the full width), sections
+   * divided by lines, each with a .form-heading, and a .save-bar stuck to the bottom.
+   */
+  .form-card {
+    @apply mt-8 max-w-5xl rounded-2xl border border-line bg-white;
+  }
+
+  .form-block {
+    @apply px-5 py-6 sm:px-8;
+  }
+
+  .save-bar {
+    @apply sticky bottom-0 z-10 rounded-b-2xl border-t border-line bg-white/95 px-5 py-3 shadow-[0_-10px_24px_-16px_rgb(14_31_82/0.35)] backdrop-blur sm:px-8;
+  }
+
+  /* Small upper-case section headings in brand blue, with an icon. */
   .form-heading {
     @apply mb-4 flex items-center gap-2 text-[0.8125rem] font-bold tracking-wider text-brand-700 uppercase;
   }

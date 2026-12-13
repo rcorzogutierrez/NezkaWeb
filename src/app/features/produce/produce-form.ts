@@ -12,7 +12,14 @@ import {
 } from '@angular/core';
 import { FormField, FormRoot, form, maxLength, required, validate } from '@angular/forms/signals';
 import { Router, RouterLink } from '@angular/router';
-import { LucideArrowLeft, LucideLoaderCircle, LucideTrash2 } from '@lucide/angular';
+import {
+  LucideArrowLeft,
+  LucideCarrot,
+  LucideDollarSign,
+  LucideLoaderCircle,
+  LucideTrash2,
+} from '@lucide/angular';
+import { SaveShortcut, SaveShortcutDirective } from '../../shared/ui/save-shortcut';
 import { type ErrorKey, errorKey } from '../../core/auth/auth-errors';
 import { AuthService } from '../../core/auth/auth.service';
 import { I18nService } from '../../core/i18n/i18n.service';
@@ -64,10 +71,14 @@ function toData({ price, ...rest }: ProduceModel): ProduceData {
     FormRoot,
     RouterLink,
     LucideArrowLeft,
+    LucideCarrot,
+    LucideDollarSign,
     LucideLoaderCircle,
     LucideTrash2,
     FormAlert,
     TextField,
+    SaveShortcut,
+    SaveShortcutDirective,
   ],
   templateUrl: './produce-form.html',
 })

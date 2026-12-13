@@ -4,11 +4,14 @@ import {
   LucideArrowLeft,
   LucideCheck,
   LucideLoaderCircle,
+  LucidePackage,
   LucidePlus,
   LucideRepeat,
   LucideSearch,
   LucideTrash2,
+  LucideTruck,
 } from '@lucide/angular';
+import { SaveShortcut, SaveShortcutDirective } from '../../shared/ui/save-shortcut';
 import { type ErrorKey, errorKey } from '../../core/auth/auth-errors';
 import { todayIso } from '../../core/estimates/estimate';
 import { I18nService } from '../../core/i18n/i18n.service';
@@ -42,6 +45,10 @@ interface Line {
     LucideTrash2,
     FormAlert,
     QtyStepper,
+    LucideTruck,
+    LucidePackage,
+    SaveShortcut,
+    SaveShortcutDirective,
   ],
   templateUrl: './receive-page.html',
 })

@@ -104,6 +104,9 @@ export const es = {
       signedOut: 'Cerramos tu sesión por inactividad. Vuelve a entrar para seguir.',
     },
   },
+  form: {
+    unsaved: 'Sin guardar',
+  },
   validation: {
     required: 'Este campo es obligatorio.',
     email: 'Ese correo no tiene un formato válido.',
@@ -432,20 +435,22 @@ export const es = {
       editTitle: 'Editar producto fresco',
       intro: 'Sin foto ni UPC: solo lo que va en la lista de precios.',
       code: 'Código',
-      codeHint: 'El de QuickBooks; puede quedar vacío.',
+      codeHint: 'El de QuickBooks.',
       codePlaceholder: 'Ej. L24',
       name: 'Nombre',
       nameHint: 'Como sale en la lista.',
       namePlaceholder: 'Ej. Avocado Hass #1',
       unit: 'Presentación',
-      unitHint: 'Caja, tamaño o conteo. Puede quedar vacía.',
+      unitHint: 'Caja, tamaño o conteo.',
       unitPlaceholder: 'Ej. 60 ct, 50 lbs',
       category: 'Grupo',
       price: 'Precio (USD)',
       priceHint: 'Vacío: no sale en la lista.',
+      sectionItem: 'Artículo',
+      sectionSale: 'Venta',
       active: 'Se vende',
-      activeHint: 'Desmárcalo si por ahora no lo tienes; no sale en la lista.',
-      submit: 'Guardar',
+      activeHint: 'Si no lo tienes por ahora, no sale en la lista.',
+      submit: 'Guardar producto',
       submitting: 'Guardando…',
       cancel: 'Cancelar',
       notFound: 'Este producto ya no existe.',
@@ -495,6 +500,8 @@ export const es = {
     },
   },
   inventory: {
+    sectionArrival: 'Llegada',
+    sectionGoods: 'Mercancía',
     title: 'Inventario',
     intro:
       'Cuántas cajas hay de cada producto. Suman las entradas de mercancía; restan las ventas que importas de QuickBooks y las mermas.',
@@ -599,8 +606,7 @@ export const es = {
     fixLines: 'Revisa las cajas y los costos marcados en rojo.',
     receiveTotals: (lines: number, boxes: number, money: string) =>
       `${lines} ${lines === 1 ? 'producto' : 'productos'} · ${boxes} ${boxes === 1 ? 'caja' : 'cajas'}${money ? ` · ${money}` : ''}`,
-    costNote:
-      'El costo es opcional. Si lo pones, más adelante se puede ver cuánto ganas por producto.',
+    costNote: 'El costo es opcional; sirve para ver cuánto ganas.',
     cancel: 'Cancelar',
     saveReceipt: 'Guardar entrada',
     received: (lines: number, boxes: string) =>
@@ -1278,6 +1284,7 @@ export const es = {
     markedClear: 'Quitar marcas',
     pdfFailed: 'No se pudo crear el PDF. Inténtalo de nuevo.',
     form: {
+      sectionDocument: 'PDF y factura',
       newTitle: 'Nuevo estimado',
       editTitle: 'Editar estimado',
       titleNumber: (number: string) => `Estimado ${number}`,
@@ -1293,7 +1300,7 @@ export const es = {
       date: 'Fecha',
       dateInvalid: 'Elige una fecha válida.',
       reference: 'Referencia',
-      referenceHint: 'Ej. Quote request dated October 27, 2026',
+      referenceHint: 'Ej. Pedido del 27 de octubre de 2026',
       status: 'Estado',
       notes: 'Notas',
       notesHint: 'Condiciones, validez de la oferta…',
@@ -1536,6 +1543,7 @@ export const es = {
     created: (name: string, email: string) =>
       `Creamos la cuenta de ${name}. Le enviamos a ${email} un enlace para elegir su contraseña.`,
     form: {
+      sectionPerson: 'Persona',
       title: 'Nuevo usuario',
       intro: 'Elige cómo va a recibir su contraseña la persona.',
       role: 'Rol',
@@ -1548,8 +1556,8 @@ export const es = {
         temporary: 'Se la das tú. La app le pide cambiarla la primera vez que entra.',
         email: 'Le llega un correo para elegirla. Algunos proveedores, como AOL, lo bloquean.',
       },
-      password: 'Contraseña temporal',
-      passwordHint: 'Puedes cambiarla. La persona elegirá la suya la primera vez que entre.',
+      password: 'Contraseña para entregar',
+      passwordHint: 'Al entrar, la persona elige la suya.',
       newPassword: 'Generar otra',
       reuseTitle: 'Ese correo ya tiene acceso de antes',
       reuseBody:

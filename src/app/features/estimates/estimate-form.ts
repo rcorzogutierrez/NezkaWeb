@@ -18,13 +18,16 @@ import {
   LucideCheck,
   LucideExternalLink,
   LucideFileDown,
+  LucideFileText,
   LucideImageOff,
   LucideLoaderCircle,
+  LucidePackage,
   LucidePlus,
   LucideReceipt,
   LucideSearch,
   LucideTrash2,
 } from '@lucide/angular';
+import { SaveShortcut, SaveShortcutDirective } from '../../shared/ui/save-shortcut';
 import { type ErrorKey, errorKey } from '../../core/auth/auth-errors';
 import { AuthService } from '../../core/auth/auth.service';
 import { ClientsService } from '../../core/clients/clients.service';
@@ -154,6 +157,10 @@ const MAX_OPTIONS = 40;
     LucideTrash2,
     FormAlert,
     TextField,
+    LucideFileText,
+    LucidePackage,
+    SaveShortcut,
+    SaveShortcutDirective,
   ],
   templateUrl: './estimate-form.html',
 })

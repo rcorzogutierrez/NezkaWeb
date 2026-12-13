@@ -11,7 +11,16 @@ import {
 } from '@angular/core';
 import { FormField, FormRoot, email, form, maxLength, required } from '@angular/forms/signals';
 import { Router, RouterLink } from '@angular/router';
-import { LucideArrowLeft, LucideLoaderCircle, LucideTrash2 } from '@lucide/angular';
+import {
+  LucideArrowLeft,
+  LucideBuilding2,
+  LucideLoaderCircle,
+  LucideMapPin,
+  LucideNotebookPen,
+  LucidePhone,
+  LucideTrash2,
+} from '@lucide/angular';
+import { SaveShortcut, SaveShortcutDirective } from '../../shared/ui/save-shortcut';
 import { type ErrorKey, errorKey } from '../../core/auth/auth-errors';
 import { AuthService } from '../../core/auth/auth.service';
 import {
@@ -49,6 +58,12 @@ function toData(client: Client): ClientData {
     LucideTrash2,
     FormAlert,
     TextField,
+    LucideBuilding2,
+    LucidePhone,
+    LucideMapPin,
+    LucideNotebookPen,
+    SaveShortcut,
+    SaveShortcutDirective,
   ],
   templateUrl: './client-form.html',
 })
