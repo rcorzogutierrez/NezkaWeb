@@ -88,13 +88,23 @@ const CONSOLE_USERS_URL =
           </p>
         </div>
       }
-      <app-text-field [field]="userForm.name" [label]="t().auth.name" autocomplete="off" />
-      <app-text-field
-        [field]="userForm.email"
-        [label]="t().auth.email"
-        type="email"
-        autocomplete="off"
-      />
+      <div class="grid gap-4 sm:grid-cols-2">
+        <app-text-field
+          [field]="userForm.name"
+          [label]="t().auth.name"
+          [markRequired]="true"
+          [compact]="true"
+          autocomplete="off"
+        />
+        <app-text-field
+          [field]="userForm.email"
+          [label]="t().auth.email"
+          type="email"
+          [markRequired]="true"
+          [compact]="true"
+          autocomplete="off"
+        />
+      </div>
 
       <fieldset>
         <legend class="mb-2 text-sm font-semibold text-ink">{{ t().users.form.role }}</legend>

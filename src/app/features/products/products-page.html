@@ -33,274 +33,324 @@
   }
 </div>
 
-@if (sizes(); as s) {
-  @if (s.changes.length || s.review.length) {
-    <section
-      class="mt-6 rounded-2xl border border-brand-200 bg-brand-50 px-5 py-4"
-      aria-labelledby="sizes-title"
-    >
-      <div class="flex flex-wrap items-start justify-between gap-3">
-        <div class="max-w-2xl">
-          <h2 id="sizes-title" class="flex items-center gap-2 font-bold text-ink">
-            <svg lucideRuler class="size-[1.125rem]" aria-hidden="true"></svg>
-            {{ t().products.sizes.title }}
-          </h2>
-          @if (s.changes.length) {
-            <p class="mt-1 text-sm text-ink-muted">{{ t().products.sizes.intro }}</p>
-          }
-        </div>
-        @if (s.changes.length) {
-          <button
-            type="button"
-            class="btn-primary"
-            [attr.aria-busy]="savingSizes()"
-            [disabled]="savingSizes()"
-            (click)="saveSizes()"
-          >
-            {{ t().products.sizes.save(s.changes.length) }}
-          </button>
-        }
-      </div>
-      @if (s.review.length) {
-        <div class="mt-3 rounded-lg bg-white px-3 py-2.5 text-sm text-ink">
-          <p class="font-semibold">{{ t().products.sizes.review(s.review.length) }}</p>
-          <ul class="mt-1 divide-y divide-line">
-            @for (r of s.review; track r.product.id) {
-              <li class="flex flex-wrap justify-between gap-x-3 py-1">
-                <a
-                  class="link inline-block pointer-coarse:-my-3 pointer-coarse:py-3"
-                  [routerLink]="r.product.id"
-                  >{{ r.product.ref }} · {{ r.product.description }}</a
-                >
-                <span class="text-ink-muted"
-                  >{{ r.product.size || '—' }} · {{ t().products.sizes.why[r.why] }}</span
-                >
-              </li>
-            }
-          </ul>
-        </div>
-      }
-      @for (g of sizeGroups(); track g.kind) {
-        @if (g.items.length) {
-          <details class="mt-2">
-            <summary
-              class="cursor-pointer text-sm font-semibold text-brand-700 pointer-coarse:py-3"
+<!--
+  Data clean-up jobs (sizes, UPCs, categories, supplier weights) wait in one quiet bar, closed,
+  so the product list comes first. Each job keeps its own panel inside.
+-->
+@if (dataTasks(); as tasks) {
+  @if (tasks.length) {
+    <details class="group mt-6 rounded-2xl border border-amber-300 bg-amber-50">
+      <summary
+        class="flex min-h-12 cursor-pointer list-none flex-wrap items-center gap-x-3 gap-y-1 rounded-2xl px-4 py-2.5 text-[0.9375rem] text-ink marker:hidden focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 sm:px-5 [&::-webkit-details-marker]:hidden"
+      >
+        <svg
+          lucideTriangleAlert
+          class="size-[1.125rem] shrink-0 text-amber-800"
+          aria-hidden="true"
+        ></svg>
+        <span class="min-w-0 flex-1">
+          <span class="font-bold">{{ t().products.tasks.title(tasks.length) }}</span>
+          <span class="text-ink-muted max-sm:hidden"> · {{ tasks.join(' · ') }}</span>
+        </span>
+        <span
+          class="inline-flex h-9 items-center gap-1.5 rounded-lg border border-line-strong bg-white px-3 text-sm font-semibold text-brand-700 pointer-coarse:h-11"
+        >
+          <span class="group-open:hidden">{{ t().products.tasks.show }}</span>
+          <span class="hidden group-open:inline">{{ t().products.tasks.hide }}</span>
+          <svg
+            lucideChevronDown
+            class="size-4 transition-transform duration-150 group-open:rotate-180"
+            aria-hidden="true"
+          ></svg>
+        </span>
+      </summary>
+      <div class="border-t border-amber-200 px-3 pb-3 sm:px-4 sm:pb-4">
+        @if (sizes(); as s) {
+          @if (s.changes.length || s.review.length) {
+            <section
+              class="mt-6 rounded-2xl border border-brand-200 bg-brand-50 px-5 py-4"
+              aria-labelledby="sizes-title"
             >
-              {{ t().products.sizes.groups[g.kind](g.items.length) }}
-            </summary>
-            <ul class="mt-2 divide-y divide-brand-100 text-sm text-ink">
-              @for (c of g.items; track c.product.id) {
-                <li class="flex flex-wrap justify-between gap-x-3 py-1.5">
-                  <span class="min-w-0">{{ c.product.ref }} · {{ c.product.description }}</span>
-                  <span class="text-right tabular-nums">
-                    <span class="block">
-                      <span class="text-ink-muted">{{ c.product.size }}</span>
-                      →
-                      <span class="font-semibold">{{ c.size }}</span>
-                      @if (c.others) {
-                        <span class="ml-1 text-ink-muted">= {{ c.others }}</span>
-                      }
-                    </span>
-                    @if (c.check; as check) {
-                      <span class="block text-ink-muted">
-                        {{ t().products.sizes.written }}: {{ check.written }} ·
-                        {{ t().products.sizes.worked }}: {{ check.worked }} ✓
-                      </span>
+              <div class="flex flex-wrap items-start justify-between gap-3">
+                <div class="max-w-2xl">
+                  <h2 id="sizes-title" class="flex items-center gap-2 font-bold text-ink">
+                    <svg lucideRuler class="size-[1.125rem]" aria-hidden="true"></svg>
+                    {{ t().products.sizes.title }}
+                  </h2>
+                  @if (s.changes.length) {
+                    <p class="mt-1 text-sm text-ink-muted">{{ t().products.sizes.intro }}</p>
+                  }
+                </div>
+                @if (s.changes.length) {
+                  <button
+                    type="button"
+                    class="btn-primary"
+                    [attr.aria-busy]="savingSizes()"
+                    [disabled]="savingSizes()"
+                    (click)="saveSizes()"
+                  >
+                    {{ t().products.sizes.save(s.changes.length) }}
+                  </button>
+                }
+              </div>
+              @if (s.review.length) {
+                <div class="mt-3 rounded-lg bg-white px-3 py-2.5 text-sm text-ink">
+                  <p class="font-semibold">{{ t().products.sizes.review(s.review.length) }}</p>
+                  <ul class="mt-1 divide-y divide-line">
+                    @for (r of s.review; track r.product.id) {
+                      <li class="flex flex-wrap justify-between gap-x-3 py-1">
+                        <a
+                          class="link inline-block pointer-coarse:-my-3 pointer-coarse:py-3"
+                          [routerLink]="r.product.id"
+                          >{{ r.product.ref }} · {{ r.product.description }}</a
+                        >
+                        <span class="text-ink-muted"
+                          >{{ r.product.size || '—' }} · {{ t().products.sizes.why[r.why] }}</span
+                        >
+                      </li>
                     }
-                  </span>
-                </li>
+                  </ul>
+                </div>
               }
-            </ul>
-          </details>
+              @for (g of sizeGroups(); track g.kind) {
+                @if (g.items.length) {
+                  <details class="mt-2">
+                    <summary
+                      class="cursor-pointer text-sm font-semibold text-brand-700 pointer-coarse:py-3"
+                    >
+                      {{ t().products.sizes.groups[g.kind](g.items.length) }}
+                    </summary>
+                    <ul class="mt-2 divide-y divide-brand-100 text-sm text-ink">
+                      @for (c of g.items; track c.product.id) {
+                        <li class="flex flex-wrap justify-between gap-x-3 py-1.5">
+                          <span class="min-w-0"
+                            >{{ c.product.ref }} · {{ c.product.description }}</span
+                          >
+                          <span class="text-right tabular-nums">
+                            <span class="block">
+                              <span class="text-ink-muted">{{ c.product.size }}</span>
+                              →
+                              <span class="font-semibold">{{ c.size }}</span>
+                              @if (c.others) {
+                                <span class="ml-1 text-ink-muted">= {{ c.others }}</span>
+                              }
+                            </span>
+                            @if (c.check; as check) {
+                              <span class="block text-ink-muted">
+                                {{ t().products.sizes.written }}: {{ check.written }} ·
+                                {{ t().products.sizes.worked }}: {{ check.worked }} ✓
+                              </span>
+                            }
+                          </span>
+                        </li>
+                      }
+                    </ul>
+                  </details>
+                }
+              }
+            </section>
+          }
         }
-      }
-    </section>
-  }
-}
 
-@if (pendingUpcs(); as pending) {
-  @if (pending.length) {
-    <section
-      class="mt-6 rounded-2xl border border-brand-200 bg-brand-50 px-5 py-4"
-      aria-labelledby="upc-confirm-title"
-    >
-      <div class="flex flex-wrap items-start justify-between gap-3">
-        <div class="max-w-2xl">
-          <h2 id="upc-confirm-title" class="flex items-center gap-2 font-bold text-ink">
-            <svg lucideBarcode class="size-[1.125rem]" aria-hidden="true"></svg>
-            {{ t().products.upcConfirm.title }}
-          </h2>
-          <p class="mt-1 text-sm text-ink-muted">
-            {{ t().products.upcConfirm.intro(pending.length) }}
-          </p>
-        </div>
-        @if (upcsToConfirm().length) {
-          <button
-            type="button"
-            class="btn-primary"
-            [attr.aria-busy]="confirmingUpcs()"
-            [disabled]="confirmingUpcs()"
-            (click)="confirmUpcs()"
-          >
-            {{ t().products.upcConfirm.confirm(upcsToConfirm().length) }}
-          </button>
-        }
-      </div>
-      @if (suspiciousUpcs(); as suspicious) {
-        @if (suspicious.length) {
-          <div class="mt-3 rounded-lg bg-white px-3 py-2.5 text-sm text-ink">
-            <p class="font-semibold">{{ t().products.upcConfirm.suspicious(suspicious.length) }}</p>
-            <ul class="mt-1 divide-y divide-line">
-              @for (u of suspicious; track u.product.id) {
-                <li class="flex flex-wrap justify-between gap-x-3 py-1">
-                  <a
-                    class="link inline-block pointer-coarse:-my-3 pointer-coarse:py-3"
-                    [routerLink]="u.product.id"
-                    >{{ u.product.ref }} · {{ u.product.description }}</a
-                  >
-                  <span class="tabular-nums">UPC {{ u.product.upc }}</span>
-                </li>
-              }
-            </ul>
-          </div>
-        }
-      }
-      @if (upcsToConfirm(); as ready) {
-        @if (ready.length) {
-          <details class="mt-2">
-            <summary
-              class="cursor-pointer text-sm font-semibold text-brand-700 pointer-coarse:py-3"
+        @if (pendingUpcs(); as pending) {
+          @if (pending.length) {
+            <section
+              class="mt-6 rounded-2xl border border-brand-200 bg-brand-50 px-5 py-4"
+              aria-labelledby="upc-confirm-title"
             >
-              {{ t().products.upcConfirm.show }}
-            </summary>
-            <ul class="mt-2 divide-y divide-brand-100 text-sm text-ink">
-              @for (u of ready; track u.product.id) {
-                <li class="flex flex-wrap justify-between gap-x-3 py-1.5">
-                  <span class="min-w-0">{{ u.product.ref }} · {{ u.product.description }}</span>
-                  <span class="font-semibold tabular-nums">{{ u.product.upc }}</span>
-                </li>
-              }
-            </ul>
-          </details>
-        }
-      }
-    </section>
-  }
-}
-
-@if (suggestedCategories(); as pending) {
-  @if (pending.length) {
-    <section
-      class="mt-6 rounded-2xl border border-brand-200 bg-brand-50 px-5 py-4"
-      aria-labelledby="categories-title"
-    >
-      <div class="flex flex-wrap items-start justify-between gap-3">
-        <div class="max-w-2xl">
-          <h2 id="categories-title" class="flex items-center gap-2 font-bold text-ink">
-            <svg lucideTag class="size-[1.125rem]" aria-hidden="true"></svg>
-            {{ t().products.categories.title }}
-          </h2>
-          <p class="mt-1 text-sm text-ink-muted">
-            {{ t().products.categories.intro(pending.length) }}
-          </p>
-        </div>
-        <button
-          type="button"
-          class="btn-primary"
-          [attr.aria-busy]="loadingCategories()"
-          [disabled]="loadingCategories()"
-          (click)="loadCategories()"
-        >
-          {{ t().products.categories.load(pending.length) }}
-        </button>
-      </div>
-      <details class="mt-2">
-        <summary class="cursor-pointer text-sm font-semibold text-brand-700 pointer-coarse:py-3">
-          {{ t().products.categories.show }}
-        </summary>
-        <ul class="mt-2 divide-y divide-brand-100 text-sm text-ink">
-          @for (c of pending; track c.product.id) {
-            <li class="flex flex-wrap justify-between gap-x-3 py-1.5">
-              <span class="min-w-0">{{ c.product.ref }} · {{ c.product.description }}</span>
-              <span class="font-semibold">{{ c.category }}</span>
-            </li>
-          }
-        </ul>
-      </details>
-    </section>
-  }
-}
-
-@if (supplierWeights(); as pending) {
-  @if (pending.length) {
-    <section
-      class="mt-6 rounded-2xl border border-brand-200 bg-brand-50 px-5 py-4"
-      aria-labelledby="supplier-weights-title"
-    >
-      <div class="flex flex-wrap items-start justify-between gap-3">
-        <div class="max-w-2xl">
-          <h2 id="supplier-weights-title" class="flex items-center gap-2 font-bold text-ink">
-            <svg lucideWeight class="size-[1.125rem]" aria-hidden="true"></svg>
-            {{ t().products.supplierWeights.title }}
-          </h2>
-          <p class="mt-1 text-sm text-ink-muted">
-            {{ t().products.supplierWeights.intro(pending.length) }}
-          </p>
-        </div>
-        <button
-          type="button"
-          class="btn-primary"
-          [attr.aria-busy]="loadingWeights()"
-          [disabled]="loadingWeights()"
-          (click)="loadSupplierWeights()"
-        >
-          {{ t().products.supplierWeights.load(pending.length) }}
-        </button>
-      </div>
-      @if (unmatchedRows(); as unmatched) {
-        @if (unmatched.length) {
-          <div class="mt-3 rounded-lg bg-white px-3 py-2.5 text-sm text-ink">
-            <p class="font-semibold">
-              {{ t().products.supplierWeights.unmatched(unmatched.length) }}
-            </p>
-            <ul class="mt-1 divide-y divide-line">
-              @for (u of unmatched; track u.name) {
-                <li class="flex flex-wrap justify-between gap-x-3 py-1">
-                  <span
-                    >{{ u.name }} · <span class="tabular-nums">{{ weight(u.lb) }} lb</span></span
+              <div class="flex flex-wrap items-start justify-between gap-3">
+                <div class="max-w-2xl">
+                  <h2 id="upc-confirm-title" class="flex items-center gap-2 font-bold text-ink">
+                    <svg lucideBarcode class="size-[1.125rem]" aria-hidden="true"></svg>
+                    {{ t().products.upcConfirm.title }}
+                  </h2>
+                  <p class="mt-1 text-sm text-ink-muted">
+                    {{ t().products.upcConfirm.intro(pending.length) }}
+                  </p>
+                </div>
+                @if (upcsToConfirm().length) {
+                  <button
+                    type="button"
+                    class="btn-primary"
+                    [attr.aria-busy]="confirmingUpcs()"
+                    [disabled]="confirmingUpcs()"
+                    (click)="confirmUpcs()"
                   >
-                  <span class="text-ink-muted">{{
-                    t().products.supplierWeights.reasons[u.reason]
-                  }}</span>
-                </li>
+                    {{ t().products.upcConfirm.confirm(upcsToConfirm().length) }}
+                  </button>
+                }
+              </div>
+              @if (suspiciousUpcs(); as suspicious) {
+                @if (suspicious.length) {
+                  <div class="mt-3 rounded-lg bg-white px-3 py-2.5 text-sm text-ink">
+                    <p class="font-semibold">
+                      {{ t().products.upcConfirm.suspicious(suspicious.length) }}
+                    </p>
+                    <ul class="mt-1 divide-y divide-line">
+                      @for (u of suspicious; track u.product.id) {
+                        <li class="flex flex-wrap justify-between gap-x-3 py-1">
+                          <a
+                            class="link inline-block pointer-coarse:-my-3 pointer-coarse:py-3"
+                            [routerLink]="u.product.id"
+                            >{{ u.product.ref }} · {{ u.product.description }}</a
+                          >
+                          <span class="tabular-nums">UPC {{ u.product.upc }}</span>
+                        </li>
+                      }
+                    </ul>
+                  </div>
+                }
               }
-            </ul>
-          </div>
-        }
-      }
-      <details class="mt-2">
-        <summary class="cursor-pointer text-sm font-semibold text-brand-700 pointer-coarse:py-3">
-          {{ t().products.supplierWeights.show }}
-        </summary>
-        <ul class="mt-2 divide-y divide-brand-100 text-sm text-ink">
-          @for (w of pending; track w.product.id) {
-            <li class="flex flex-wrap justify-between gap-x-3 py-1.5">
-              <span class="min-w-0">{{ w.product.ref }} · {{ w.product.description }}</span>
-              <span class="tabular-nums">
-                <span class="text-ink-muted">{{
-                  w.currentLb === null
-                    ? t().products.supplierWeights.none
-                    : weight(w.currentLb) + ' lb'
-                }}</span>
-                →
-                <span class="font-semibold">{{ weight(w.lb) }} lb</span>
-                <span class="ml-1 text-ink-muted">({{ conversions(w.lb) }})</span>
-              </span>
-            </li>
+              @if (upcsToConfirm(); as ready) {
+                @if (ready.length) {
+                  <details class="mt-2">
+                    <summary
+                      class="cursor-pointer text-sm font-semibold text-brand-700 pointer-coarse:py-3"
+                    >
+                      {{ t().products.upcConfirm.show }}
+                    </summary>
+                    <ul class="mt-2 divide-y divide-brand-100 text-sm text-ink">
+                      @for (u of ready; track u.product.id) {
+                        <li class="flex flex-wrap justify-between gap-x-3 py-1.5">
+                          <span class="min-w-0"
+                            >{{ u.product.ref }} · {{ u.product.description }}</span
+                          >
+                          <span class="font-semibold tabular-nums">{{ u.product.upc }}</span>
+                        </li>
+                      }
+                    </ul>
+                  </details>
+                }
+              }
+            </section>
           }
-        </ul>
-      </details>
-    </section>
+        }
+
+        @if (suggestedCategories(); as pending) {
+          @if (pending.length) {
+            <section
+              class="mt-6 rounded-2xl border border-brand-200 bg-brand-50 px-5 py-4"
+              aria-labelledby="categories-title"
+            >
+              <div class="flex flex-wrap items-start justify-between gap-3">
+                <div class="max-w-2xl">
+                  <h2 id="categories-title" class="flex items-center gap-2 font-bold text-ink">
+                    <svg lucideTag class="size-[1.125rem]" aria-hidden="true"></svg>
+                    {{ t().products.categories.title }}
+                  </h2>
+                  <p class="mt-1 text-sm text-ink-muted">
+                    {{ t().products.categories.intro(pending.length) }}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  class="btn-primary"
+                  [attr.aria-busy]="loadingCategories()"
+                  [disabled]="loadingCategories()"
+                  (click)="loadCategories()"
+                >
+                  {{ t().products.categories.load(pending.length) }}
+                </button>
+              </div>
+              <details class="mt-2">
+                <summary
+                  class="cursor-pointer text-sm font-semibold text-brand-700 pointer-coarse:py-3"
+                >
+                  {{ t().products.categories.show }}
+                </summary>
+                <ul class="mt-2 divide-y divide-brand-100 text-sm text-ink">
+                  @for (c of pending; track c.product.id) {
+                    <li class="flex flex-wrap justify-between gap-x-3 py-1.5">
+                      <span class="min-w-0">{{ c.product.ref }} · {{ c.product.description }}</span>
+                      <span class="font-semibold">{{ c.category }}</span>
+                    </li>
+                  }
+                </ul>
+              </details>
+            </section>
+          }
+        }
+
+        @if (supplierWeights(); as pending) {
+          @if (pending.length) {
+            <section
+              class="mt-6 rounded-2xl border border-brand-200 bg-brand-50 px-5 py-4"
+              aria-labelledby="supplier-weights-title"
+            >
+              <div class="flex flex-wrap items-start justify-between gap-3">
+                <div class="max-w-2xl">
+                  <h2
+                    id="supplier-weights-title"
+                    class="flex items-center gap-2 font-bold text-ink"
+                  >
+                    <svg lucideWeight class="size-[1.125rem]" aria-hidden="true"></svg>
+                    {{ t().products.supplierWeights.title }}
+                  </h2>
+                  <p class="mt-1 text-sm text-ink-muted">
+                    {{ t().products.supplierWeights.intro(pending.length) }}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  class="btn-primary"
+                  [attr.aria-busy]="loadingWeights()"
+                  [disabled]="loadingWeights()"
+                  (click)="loadSupplierWeights()"
+                >
+                  {{ t().products.supplierWeights.load(pending.length) }}
+                </button>
+              </div>
+              @if (unmatchedRows(); as unmatched) {
+                @if (unmatched.length) {
+                  <div class="mt-3 rounded-lg bg-white px-3 py-2.5 text-sm text-ink">
+                    <p class="font-semibold">
+                      {{ t().products.supplierWeights.unmatched(unmatched.length) }}
+                    </p>
+                    <ul class="mt-1 divide-y divide-line">
+                      @for (u of unmatched; track u.name) {
+                        <li class="flex flex-wrap justify-between gap-x-3 py-1">
+                          <span
+                            >{{ u.name }} ·
+                            <span class="tabular-nums">{{ weight(u.lb) }} lb</span></span
+                          >
+                          <span class="text-ink-muted">{{
+                            t().products.supplierWeights.reasons[u.reason]
+                          }}</span>
+                        </li>
+                      }
+                    </ul>
+                  </div>
+                }
+              }
+              <details class="mt-2">
+                <summary
+                  class="cursor-pointer text-sm font-semibold text-brand-700 pointer-coarse:py-3"
+                >
+                  {{ t().products.supplierWeights.show }}
+                </summary>
+                <ul class="mt-2 divide-y divide-brand-100 text-sm text-ink">
+                  @for (w of pending; track w.product.id) {
+                    <li class="flex flex-wrap justify-between gap-x-3 py-1.5">
+                      <span class="min-w-0">{{ w.product.ref }} · {{ w.product.description }}</span>
+                      <span class="tabular-nums">
+                        <span class="text-ink-muted">{{
+                          w.currentLb === null
+                            ? t().products.supplierWeights.none
+                            : weight(w.currentLb) + ' lb'
+                        }}</span>
+                        →
+                        <span class="font-semibold">{{ weight(w.lb) }} lb</span>
+                        <span class="ml-1 text-ink-muted">({{ conversions(w.lb) }})</span>
+                      </span>
+                    </li>
+                  }
+                </ul>
+              </details>
+            </section>
+          }
+        }
+      </div>
+    </details>
   }
 }
 
