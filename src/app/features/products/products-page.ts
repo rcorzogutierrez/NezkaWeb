@@ -3,6 +3,7 @@ import { NgOptimizedImage } from '@angular/common';
 import { Router, RouterLink } from '@angular/router';
 import {
   LucideBarcode,
+  LucideChevronDown,
   LucideFileSpreadsheet,
   LucideImageOff,
   LucidePackage,
@@ -11,6 +12,7 @@ import {
   LucideSearch,
   LucideRuler,
   LucideTag,
+  LucideTriangleAlert,
   LucideWeight,
   LucideX,
 } from '@lucide/angular';
@@ -61,6 +63,7 @@ import { StatusBadge } from '../../shared/ui/status-badge';
     NgOptimizedImage,
     RouterLink,
     LucideBarcode,
+    LucideChevronDown,
     LucideFileSpreadsheet,
     LucideImageOff,
     LucidePackage,
@@ -69,6 +72,7 @@ import { StatusBadge } from '../../shared/ui/status-badge';
     LucideSearch,
     LucideRuler,
     LucideTag,
+    LucideTriangleAlert,
     LucideWeight,
     LucideX,
     FormAlert,
@@ -229,6 +233,18 @@ export class ProductsPage {
 
   // Sizes saved as free text become number + unit, after the person checks the changes.
   protected readonly sizes = computed(() => sortOutSizes(this.products() ?? []));
+
+  /** Titles of the data clean-up jobs that still have something to do, for the closed bar. */
+  protected readonly dataTasks = computed(() => {
+    const p = this.t().products;
+    const s = this.sizes();
+    return [
+      s.changes.length || s.review.length ? p.sizes.title : '',
+      this.pendingUpcs().length ? p.upcConfirm.title : '',
+      this.suggestedCategories().length ? p.categories.title : '',
+      this.supplierWeights().length ? p.supplierWeights.title : '',
+    ].filter(Boolean);
+  });
   protected readonly savingSizes = signal(false);
   protected readonly sizeGroups = computed(() => {
     const changes = this.sizes().changes;

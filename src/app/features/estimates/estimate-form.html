@@ -37,14 +37,16 @@
         <h2 id="sec-details" class="text-base font-semibold text-ink">
           {{ t().estimates.form.details }}
         </h2>
-        <div class="mt-4 grid grid-cols-2 gap-x-4 gap-y-5">
-          <div class="col-span-2">
-            <label for="estimate-client" class="mb-1.5 block text-sm font-semibold text-ink">{{
-              t().estimates.form.client
-            }}</label>
+        <div class="mt-4 grid grid-cols-2 gap-x-3 gap-y-4 sm:flex sm:flex-wrap sm:gap-x-4">
+          <div class="col-span-2 sm:w-full sm:max-w-md">
+            <label
+              for="estimate-client"
+              class="marked mb-1.5 block text-sm font-semibold text-ink"
+              >{{ t().estimates.form.client }}</label
+            >
             <select
               id="estimate-client"
-              class="field-select"
+              class="field-select h-9 pointer-coarse:h-11"
               [formField]="estimateForm.clientId"
               [class.border-danger-600]="
                 estimateForm.clientId().touched() && estimateForm.clientId().invalid()
@@ -78,20 +80,22 @@
             }
           </div>
           <app-text-field
-            class="col-span-2 sm:col-span-1"
+            class="sm:w-44"
             [field]="estimateForm.number"
+            [compact]="true"
+            [markRequired]="true"
             [label]="t().estimates.form.number"
             [hint]="t().estimates.form.numberHint"
             autocomplete="off"
           />
-          <div class="col-span-2 sm:col-span-1">
+          <div class="sm:w-44">
             <label for="estimate-date" class="mb-1.5 block text-sm font-semibold text-ink">{{
               t().estimates.form.date
             }}</label>
             <input
               id="estimate-date"
               type="date"
-              class="field-select"
+              class="field-select h-9 pointer-coarse:h-11"
               [formField]="estimateForm.date"
               [attr.aria-invalid]="estimateForm.date().touched() && estimateForm.date().invalid()"
               [attr.aria-describedby]="
@@ -107,17 +111,22 @@
             }
           </div>
           <app-text-field
-            class="col-span-2 sm:col-span-1"
+            class="col-span-2 sm:w-72"
             [field]="estimateForm.reference"
+            [compact]="true"
             [label]="t().estimates.form.reference"
             [hint]="t().estimates.form.referenceHint"
             autocomplete="off"
           />
-          <div class="col-span-2 sm:col-span-1">
+          <div class="col-span-2 sm:w-40">
             <label for="estimate-status" class="mb-1.5 block text-sm font-semibold text-ink">{{
               t().estimates.form.status
             }}</label>
-            <select id="estimate-status" class="field-select" [formField]="estimateForm.status">
+            <select
+              id="estimate-status"
+              class="field-select h-9 pointer-coarse:h-11"
+              [formField]="estimateForm.status"
+            >
               @for (s of statuses; track s) {
                 <option [value]="s">{{ t().estimates.status[s] }}</option>
               }
