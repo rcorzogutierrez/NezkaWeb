@@ -145,7 +145,7 @@
             (click)="toggleCheck(k)"
           >
             {{ t().inventory.checks[k] }}
-            <span class="font-medium tabular-nums opacity-75">{{ c[k] }}</span>
+            <span class="font-medium tabular-nums">{{ c[k] }}</span>
           </button>
         }
       </div>
@@ -203,7 +203,7 @@
                   <th scope="row" class="px-4 py-2.5 font-normal sm:px-5">
                     <button
                       type="button"
-                      class="text-left font-semibold text-ink underline-offset-[0.2em] hover:text-brand-700 hover:underline"
+                      class="text-left font-semibold text-ink underline-offset-[0.2em] hover:text-brand-700 hover:underline pointer-coarse:-my-3 pointer-coarse:py-3"
                       [attr.aria-label]="t().inventory.openOf(label(r.item))"
                       (click)="open.set(r.item)"
                     >

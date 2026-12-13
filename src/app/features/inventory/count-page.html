@@ -64,9 +64,9 @@
             >
               {{ t().inventory.countFilters[f] }}
               @if (f === 'notCounted') {
-                <span class="tabular-nums opacity-80">{{ s.total - s.counted }}</span>
+                <span class="tabular-nums">{{ s.total - s.counted }}</span>
               } @else if (f === 'diff') {
-                <span class="tabular-nums opacity-80">{{ s.diffs }}</span>
+                <span class="tabular-nums">{{ s.diffs }}</span>
               }
             </button>
           }

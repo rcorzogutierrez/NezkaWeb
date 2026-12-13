@@ -40,7 +40,7 @@ import { safeRedirect } from './safe-redirect';
         <a
           routerLink="/forgot-password"
           [queryParams]="{ email: loginForm.email().value() || null }"
-          class="link mt-2 inline-block text-sm"
+          class="link mt-2 inline-flex items-center text-sm pointer-coarse:min-h-11"
           >{{ t().auth.login.forgot }}</a
         >
       </div>

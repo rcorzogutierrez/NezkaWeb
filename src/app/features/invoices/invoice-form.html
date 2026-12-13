@@ -116,7 +116,13 @@
         <h2 id="sec-lines" class="text-base font-semibold text-ink">{{ t().invoices.lines }}</h2>
         <p class="mt-0.5 text-sm text-ink-muted">{{ t().invoices.linesHint }}</p>
       </div>
-      <div class="overflow-x-auto">
+      <!-- On phones the table scrolls sideways: the region takes focus so keyboards can scroll it. -->
+      <div
+        class="overflow-x-auto focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-600"
+        role="group"
+        tabindex="0"
+        aria-labelledby="sec-lines"
+      >
         <table class="w-full min-w-[40rem] text-left text-[0.9375rem]">
           <caption class="sr-only">
             {{

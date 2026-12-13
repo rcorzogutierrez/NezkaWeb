@@ -15,6 +15,7 @@ import { type FieldChange, pendingChanges } from '../../core/website/pending-cha
 import { type ShowcaseSkip, planShowcase } from '../../core/website/showcase';
 import { ShowcaseService } from '../../core/website/showcase.service';
 import { FormAlert } from '../../shared/ui/form-alert';
+import { DEFAULT_PAGE_SIZE, Paginator, pageSlice } from '../../shared/ui/paginator';
 
 /** The Nezka page of the public website. Update it when the address changes. */
 export const WEBSITE_NEZKA_URL = 'https://elpidiojrproduce.us/nezka';
@@ -36,6 +37,7 @@ const SKIP_ORDER: readonly ShowcaseSkip[] = ['inactive', 'noRef', 'duplicateRef'
     LucideLoaderCircle,
     LucideTriangleAlert,
     FormAlert,
+    Paginator,
   ],
   templateUrl: './website-page.html',
 })
@@ -63,6 +65,12 @@ export class WebsitePage {
     const products = this.products();
     return published && products ? pendingChanges(published, products, this.showPrices()) : null;
   });
+  /** The pending changes are a list like any other: one page at a time. */
+  protected readonly page = signal(1);
+  protected readonly pageSize = signal<number>(DEFAULT_PAGE_SIZE);
+  protected readonly pageChanges = computed(() =>
+    pageSlice(this.pending()?.changes ?? [], this.page(), this.pageSize()),
+  );
   protected readonly pendingCount = computed(() => {
     const p = this.pending();
     return p ? p.changes.length + (p.prices ? 1 : 0) : 0;

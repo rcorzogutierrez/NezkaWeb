@@ -111,7 +111,7 @@
 
   /* Small number fields inside table rows (boxes, price). */
   .cell-input {
-    @apply block h-10 w-full min-w-20 rounded-lg border border-line-strong bg-white px-3 text-right text-[0.9375rem] text-ink tabular-nums outline-hidden transition-[border-color,box-shadow] duration-150 focus:border-brand-600 focus:ring-3 focus:ring-brand-600/20;
+    @apply block h-10 w-full min-w-20 rounded-lg border border-line-strong bg-white px-3 text-right text-[0.9375rem] text-ink tabular-nums outline-hidden transition-[border-color,box-shadow] duration-150 focus:border-brand-600 focus:ring-3 focus:ring-brand-600/20 pointer-coarse:h-11;
   }
 
   .form-section {

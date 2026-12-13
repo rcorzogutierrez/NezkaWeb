@@ -209,7 +209,7 @@
                       }
                       <a
                         [routerLink]="p.id"
-                        class="group/edit inline-flex items-center gap-1.5 text-ink underline-offset-[0.2em] hover:text-brand-700 hover:underline"
+                        class="group/edit inline-flex items-center gap-1.5 text-ink underline-offset-[0.2em] hover:text-brand-700 hover:underline pointer-coarse:-my-3 pointer-coarse:py-3"
                         [attr.aria-label]="t().produce.editOf(label(p))"
                         >{{ p.name }}
                         <svg
@@ -409,7 +409,7 @@
 <ng-template #changeInfo let-p>
   <button
     type="button"
-    class="link font-semibold"
+    class="link inline-block font-semibold pointer-coarse:-mx-2 pointer-coarse:-my-3 pointer-coarse:px-2 pointer-coarse:py-3"
     [attr.aria-label]="t().produce.historyOf(label(p)) + ': ' + changedOn(p)"
     (click)="openHistory(p)"
   >

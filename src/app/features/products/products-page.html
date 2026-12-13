@@ -67,7 +67,9 @@
           <ul class="mt-1 divide-y divide-line">
             @for (r of s.review; track r.product.id) {
               <li class="flex flex-wrap justify-between gap-x-3 py-1">
-                <a class="link" [routerLink]="r.product.id"
+                <a
+                  class="link inline-block pointer-coarse:-my-3 pointer-coarse:py-3"
+                  [routerLink]="r.product.id"
                   >{{ r.product.ref }} · {{ r.product.description }}</a
                 >
                 <span class="text-ink-muted"
@@ -81,7 +83,9 @@
       @for (g of sizeGroups(); track g.kind) {
         @if (g.items.length) {
           <details class="mt-2">
-            <summary class="cursor-pointer text-sm font-semibold text-brand-700">
+            <summary
+              class="cursor-pointer text-sm font-semibold text-brand-700 pointer-coarse:py-3"
+            >
               {{ t().products.sizes.groups[g.kind](g.items.length) }}
             </summary>
             <ul class="mt-2 divide-y divide-brand-100 text-sm text-ink">
@@ -149,7 +153,9 @@
             <ul class="mt-1 divide-y divide-line">
               @for (u of suspicious; track u.product.id) {
                 <li class="flex flex-wrap justify-between gap-x-3 py-1">
-                  <a class="link" [routerLink]="u.product.id"
+                  <a
+                    class="link inline-block pointer-coarse:-my-3 pointer-coarse:py-3"
+                    [routerLink]="u.product.id"
                     >{{ u.product.ref }} · {{ u.product.description }}</a
                   >
                   <span class="tabular-nums">UPC {{ u.product.upc }}</span>
@@ -162,7 +168,9 @@
       @if (upcsToConfirm(); as ready) {
         @if (ready.length) {
           <details class="mt-2">
-            <summary class="cursor-pointer text-sm font-semibold text-brand-700">
+            <summary
+              class="cursor-pointer text-sm font-semibold text-brand-700 pointer-coarse:py-3"
+            >
               {{ t().products.upcConfirm.show }}
             </summary>
             <ul class="mt-2 divide-y divide-brand-100 text-sm text-ink">
@@ -207,7 +215,7 @@
         </button>
       </div>
       <details class="mt-2">
-        <summary class="cursor-pointer text-sm font-semibold text-brand-700">
+        <summary class="cursor-pointer text-sm font-semibold text-brand-700 pointer-coarse:py-3">
           {{ t().products.categories.show }}
         </summary>
         <ul class="mt-2 divide-y divide-brand-100 text-sm text-ink">
@@ -271,7 +279,7 @@
         }
       }
       <details class="mt-2">
-        <summary class="cursor-pointer text-sm font-semibold text-brand-700">
+        <summary class="cursor-pointer text-sm font-semibold text-brand-700 pointer-coarse:py-3">
           {{ t().products.supplierWeights.show }}
         </summary>
         <ul class="mt-2 divide-y divide-brand-100 text-sm text-ink">
@@ -551,7 +559,7 @@
                   </span>
                   <span class="max-lg:hidden">{{ p.size }}</span>
                   @if (otherUnit(p); as other) {
-                    <span class="block text-sm text-ink-subtle max-lg:hidden">{{ other }}</span>
+                    <span class="block text-sm text-ink-muted max-lg:hidden">{{ other }}</span>
                   }
                 </td>
                 <td class="px-3 py-2 text-ink tabular-nums max-lg:hidden">{{ p.pack }}</td>

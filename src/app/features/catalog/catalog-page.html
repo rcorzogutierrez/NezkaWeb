@@ -270,7 +270,7 @@
                 <!-- The whole row opens the detail for mouse and touch; keyboards use the name button. -->
                 <tr
                   class="group cursor-pointer align-middle transition-colors hover:bg-brand-50/60"
-                  [class.opacity-60]="!isIncluded(p)"
+                  [class.bg-canvas]="!isIncluded(p)"
                   (click)="onRowClick($event, p)"
                 >
                   <td class="py-2 pr-1 pl-4">
@@ -291,6 +291,7 @@
                   <td class="px-2 py-2">
                     <div
                       class="grid size-12 place-items-center overflow-hidden rounded-lg border border-line bg-white"
+                      [class.opacity-50]="!isIncluded(p)"
                     >
                       @if (p.photoUrl) {
                         <div class="relative size-10">
