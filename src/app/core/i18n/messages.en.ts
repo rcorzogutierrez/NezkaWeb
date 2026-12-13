@@ -106,7 +106,7 @@ export const en: Messages = {
     },
   },
   form: {
-    unsaved: 'Unsaved',
+    unsaved: 'Not saved',
   },
   validation: {
     required: 'This field is required.',
@@ -1128,7 +1128,6 @@ export const en: Messages = {
       palletPlaceholder: 'e.g. 80',
       weightPlaceholder: 'e.g. 12.5',
       weightUnit: 'Weight unit',
-      unsaved: 'Not saved',
       ref: 'Ref.',
       upc: 'UPC',
       description: 'Description',
@@ -1368,6 +1367,8 @@ export const en: Messages = {
     },
   },
   invoices: {
+    cancel: 'Cancel',
+    sectionPdf: 'PDF',
     title: 'Invoices',
     intro: "Invoices made from accepted estimates. They follow the company's numbers (121286 on).",
     search: 'Search',
@@ -1387,7 +1388,7 @@ export const en: Messages = {
     details: 'Invoice details',
     date: 'Date',
     terms: 'Terms',
-    termsHint: 'Net 15 sets the due date.',
+    termsHint: 'Sets the due date.',
     dueDate: 'Due date',
     poNumber: 'P.O. No.',
     shipTo: 'Ship To',

@@ -1143,7 +1143,6 @@ export const es = {
       palletPlaceholder: 'Ej. 80',
       weightPlaceholder: 'Ej. 12.5',
       weightUnit: 'Unidad de peso',
-      unsaved: 'Sin guardar',
       ref: 'Ref.',
       upc: 'UPC',
       description: 'Descripción',
@@ -1384,6 +1383,8 @@ export const es = {
     },
   },
   invoices: {
+    cancel: 'Cancelar',
+    sectionPdf: 'PDF',
     title: 'Facturas',
     intro:
       'Facturas hechas desde estimados aceptados. Siguen el número de la empresa (121286 en adelante).',
@@ -1404,7 +1405,7 @@ export const es = {
     details: 'Datos de la factura',
     date: 'Fecha',
     terms: 'Términos',
-    termsHint: 'Net 15 calcula el vencimiento.',
+    termsHint: 'Calcula el vencimiento.',
     dueDate: 'Vence',
     poNumber: 'P.O. No.',
     shipTo: 'Enviar a (Ship To)',

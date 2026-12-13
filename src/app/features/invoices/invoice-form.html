@@ -29,15 +29,16 @@
     </p>
   </header>
 
-  <form [formRoot]="invoiceForm" class="mt-8 space-y-4" novalidate>
+  <form [formRoot]="invoiceForm" appSaveShortcut class="mt-8 space-y-4" novalidate>
     <section
-      class="rounded-2xl border border-line bg-white px-5 py-5 sm:px-6"
+      class="form-block rounded-2xl border border-line bg-white"
       aria-labelledby="sec-invoice"
     >
-      <h2 id="sec-invoice" class="text-base font-semibold text-ink">
+      <h2 id="sec-invoice" class="form-heading">
+        <svg lucideReceipt class="size-4" aria-hidden="true"></svg>
         {{ t().invoices.details }}
       </h2>
-      <div class="mt-4 grid grid-cols-2 gap-x-3 gap-y-4 sm:flex sm:flex-wrap sm:gap-x-4">
+      <div class="grid grid-cols-2 gap-x-3 gap-y-4 sm:flex sm:flex-wrap sm:gap-x-4">
         <div class="sm:w-44">
           <label for="invoice-date" class="mb-1.5 block text-sm font-semibold text-ink">{{
             t().invoices.date
@@ -119,9 +120,12 @@
     </section>
 
     <section class="rounded-2xl border border-line bg-white" aria-labelledby="sec-lines">
-      <div class="border-b border-line px-5 py-4 sm:px-6">
-        <h2 id="sec-lines" class="text-base font-semibold text-ink">{{ t().invoices.lines }}</h2>
-        <p class="mt-0.5 text-sm text-ink-muted">{{ t().invoices.linesHint }}</p>
+      <div class="form-block border-b border-line">
+        <h2 id="sec-lines" class="form-heading mb-1">
+          <svg lucidePackage class="size-4" aria-hidden="true"></svg>
+          {{ t().invoices.lines }}
+        </h2>
+        <p class="text-sm text-ink-muted">{{ t().invoices.linesHint }}</p>
       </div>
       <!-- On phones the table scrolls sideways: the region takes focus so keyboards can scroll it. -->
       <div
@@ -175,20 +179,17 @@
           </tfoot>
         </table>
       </div>
-      <app-weight-summary class="border-t border-line px-5 py-4 sm:px-6" [lines]="weightLines()" />
+      <app-weight-summary class="border-t border-line px-5 py-4 sm:px-8" [lines]="weightLines()" />
     </section>
 
-    <div class="rounded-2xl border border-line bg-white px-5 py-4 sm:px-6">
-      <div aria-live="polite" class="mb-4 empty:hidden">
-        @if (error(); as key) {
-          <app-form-alert>{{ t().errors[key] }}</app-form-alert>
-        } @else if (pdfFailed()) {
-          <app-form-alert>{{ t().estimates.pdfFailed }}</app-form-alert>
-        }
-      </div>
+    <section class="form-block rounded-2xl border border-line bg-white" aria-labelledby="sec-doc">
+      <h2 id="sec-doc" class="form-heading">
+        <svg lucideFileDown class="size-4" aria-hidden="true"></svg>
+        {{ t().invoices.sectionPdf }}
+      </h2>
       <fieldset class="mb-4">
         <legend class="mb-2 text-sm font-semibold text-ink">{{ t().estimates.form.layout }}</legend>
-        <div class="grid gap-3 sm:grid-cols-2">
+        <div class="grid max-w-2xl gap-3 sm:grid-cols-2">
           <label
             class="flex cursor-pointer items-start gap-3 rounded-xl border border-line-strong px-4 py-3 has-checked:border-brand-600 has-checked:bg-brand-50"
           >
@@ -224,15 +225,6 @@
         </div>
       </fieldset>
       <div class="flex flex-wrap items-center gap-3">
-        <button type="submit" class="btn-primary" [disabled]="invoiceForm().submitting()">
-          @if (invoiceForm().submitting()) {
-            <svg lucideLoaderCircle class="size-4 animate-spin" aria-hidden="true"></svg>
-            {{ t().estimates.form.submitting }}
-          } @else {
-            {{ t().invoices.submit }}
-          }
-        </button>
-        <span class="mx-1 hidden h-6 w-px bg-line sm:block" aria-hidden="true"></span>
         <button
           type="button"
           class="btn-secondary"
@@ -261,10 +253,42 @@
         @if (dirty()) {
           <p id="pdf-hint" class="text-sm text-ink-muted">{{ t().estimates.form.pdfHint }}</p>
         }
+      </div>
+    </section>
+
+    <!-- Always at hand: the save bar sticks to the bottom of the screen while the form scrolls. -->
+    <div class="save-bar rounded-2xl border">
+      <div aria-live="polite" class="mb-3 empty:hidden">
+        @if (error(); as key) {
+          <app-form-alert>{{ t().errors[key] }}</app-form-alert>
+        } @else if (pdfFailed()) {
+          <app-form-alert>{{ t().estimates.pdfFailed }}</app-form-alert>
+        }
+      </div>
+      <div class="flex flex-wrap items-center gap-3">
+        <button
+          type="submit"
+          class="btn-primary max-sm:flex-1"
+          [disabled]="invoiceForm().submitting()"
+        >
+          @if (invoiceForm().submitting()) {
+            <svg lucideLoaderCircle class="size-4 animate-spin" aria-hidden="true"></svg>
+            {{ t().estimates.form.submitting }}
+          } @else {
+            {{ t().invoices.submit }}
+          }
+        </button>
+        <a routerLink="/invoices" class="btn-secondary">{{ t().invoices.cancel }}</a>
+        <app-save-shortcut [dirty]="dirty()" />
         @if (isAdmin()) {
-          <button type="button" class="btn-danger-ghost ml-auto" (click)="askDelete()">
+          <button
+            type="button"
+            class="btn-danger-ghost max-md:ml-auto max-sm:px-3"
+            [attr.aria-label]="t().invoices.delete"
+            (click)="askDelete()"
+          >
             <svg lucideTrash2 class="size-4" aria-hidden="true"></svg>
-            {{ t().invoices.delete }}
+            <span class="max-sm:hidden">{{ t().invoices.delete }}</span>
           </button>
         }
       </div>

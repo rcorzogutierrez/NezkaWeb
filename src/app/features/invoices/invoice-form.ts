@@ -17,8 +17,11 @@ import {
   LucideExternalLink,
   LucideFileDown,
   LucideLoaderCircle,
+  LucidePackage,
+  LucideReceipt,
   LucideTrash2,
 } from '@lucide/angular';
+import { SaveShortcut, SaveShortcutDirective } from '../../shared/ui/save-shortcut';
 import { type ErrorKey, errorKey } from '../../core/auth/auth-errors';
 import { AuthService } from '../../core/auth/auth.service';
 import {
@@ -78,6 +81,10 @@ function toModel(i: Invoice | null | undefined): Model {
     FormAlert,
     TextField,
     WeightSummary,
+    LucideReceipt,
+    LucidePackage,
+    SaveShortcut,
+    SaveShortcutDirective,
   ],
   templateUrl: './invoice-form.html',
 })

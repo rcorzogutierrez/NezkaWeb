@@ -103,7 +103,6 @@
     @apply inline-flex h-11 items-center gap-2 rounded-lg px-4 text-[0.9375rem] font-semibold text-danger-700 transition-colors duration-150 hover:bg-danger-50;
   }
 
-  /* A form section: its title beside the fields on wide screens, above them on narrow ones. */
   /* Native select and date inputs, matching the text fields. */
   .field-select {
     @apply block h-11 w-full rounded-lg border border-line-strong bg-white px-3 text-[0.9375rem] text-ink shadow-xs outline-hidden transition-[border-color,box-shadow] duration-150 focus:border-brand-600 focus:ring-3 focus:ring-brand-600/20 aria-invalid:border-danger-600;
@@ -140,14 +139,6 @@
   /* Small upper-case section headings in brand blue, with an icon. */
   .form-heading {
     @apply mb-4 flex items-center gap-2 text-[0.8125rem] font-bold tracking-wider text-brand-700 uppercase;
-  }
-
-  .form-section {
-    @apply grid gap-x-10 gap-y-4 px-6 py-6 sm:px-8 lg:grid-cols-[12rem_1fr];
-  }
-
-  .form-section-title {
-    @apply text-base font-semibold text-ink lg:pt-1;
   }
 
   .link {

@@ -2,7 +2,6 @@ import { Component, computed, effect, inject, input, signal, untracked } from '@
 import { Router, RouterLink } from '@angular/router';
 import {
   LucideArrowLeft,
-  LucideCheck,
   LucideLoaderCircle,
   LucidePackage,
   LucidePlus,
@@ -37,7 +36,6 @@ interface Line {
   imports: [
     RouterLink,
     LucideArrowLeft,
-    LucideCheck,
     LucideLoaderCircle,
     LucidePlus,
     LucideRepeat,
