@@ -1,8 +1,8 @@
-import { DestroyRef, Service, type WritableSignal, inject, signal } from '@angular/core';
-import { onAuthStateChanged } from 'firebase/auth';
+import { DestroyRef, Service, inject } from '@angular/core';
 import { AuthService } from '../auth/auth.service';
 import { FIREBASE_AUTH } from '../firebase/firebase.providers';
 import { FirestoreLoader } from '../firebase/firestore.loader';
+import { SharedListener } from '../firebase/shared-listener';
 import {
   PRICE_HISTORY_COLLECTION,
   PRICE_HISTORY_MAX_BY_NAME,
@@ -19,24 +19,12 @@ import {
   toProduce,
 } from './produce';
 
-/** How long the shared listener stays open after the last page that uses it closes. */
-const KEEP_ALIVE_MS = 5 * 60_000;
 /** Firestore takes at most 500 writes in one batch. */
 const BATCH_LIMIT = 450;
 /** Each price change on the Prices page writes the item and a history entry. */
 const CHANGES_PER_BATCH = 200;
 /** Most entries the history page reads at once. */
 const HISTORY_LIMIT = 2000;
-
-interface LiveList {
-  readonly uid: string | undefined;
-  readonly items: WritableSignal<readonly Produce[] | undefined>;
-  readonly error: WritableSignal<boolean>;
-  users: number;
-  idle?: ReturnType<typeof setTimeout>;
-  stop: (() => void) | null;
-  closed: boolean;
-}
 
 /** A price or availability change typed on the Prices page. */
 export interface ProduceChange {
@@ -53,66 +41,28 @@ export class ProduceService {
   private readonly session = inject(AuthService);
 
   /**
-   * One live listener shared by the Prices and Price list pages, like the products one: it costs
-   * one read per item when it starts and one per changed item after that, and stays open a few
-   * minutes after the last page leaves so going back and forth costs nothing.
+   * One live listener shared by the Prices, Price list, estimate and inventory pages, like the
+   * products one: going back and forth between them costs no new reads.
    */
-  private live: LiveList | null = null;
-
-  constructor() {
-    onAuthStateChanged(this.auth, (user) => {
-      if (this.live && user?.uid !== this.live.uid) this.close(this.live);
-    });
-  }
+  private readonly live = new SharedListener<readonly Produce[]>(
+    this.auth,
+    this.firestore,
+    ({ db, collection, onSnapshot }, next, fail) =>
+      onSnapshot(
+        collection(db, PRODUCE_COLLECTION),
+        (snap) => next(snap.docs.map((d) => toProduce(d.id, d.data())).sort(compareProduce)),
+        fail,
+      ),
+  );
 
   /** Every item, sorted by group and name, while the calling component is alive. */
   watchAll(destroyRef = inject(DestroyRef)) {
-    const live = (this.live ??= this.open());
-    live.users++;
-    clearTimeout(live.idle);
-    destroyRef.onDestroy(() => {
-      live.users--;
-      if (live.users > 0 || live !== this.live) return;
-      live.idle = setTimeout(() => this.close(live), KEEP_ALIVE_MS);
-    });
-    return { items: live.items.asReadonly(), error: live.error.asReadonly() };
-  }
-
-  private open(): LiveList {
-    const live: LiveList = {
-      uid: this.auth.currentUser?.uid,
-      items: signal(undefined),
-      error: signal(false),
-      users: 0,
-      stop: null,
-      closed: false,
-    };
-    const fail = () => {
-      live.error.set(true);
-      if (this.live === live) this.live = null;
-      live.stop?.();
-    };
-    this.firestore.load().then(({ db, collection, onSnapshot }) => {
-      if (live.closed) return;
-      live.stop = onSnapshot(
-        collection(db, PRODUCE_COLLECTION),
-        (snap) =>
-          live.items.set(snap.docs.map((d) => toProduce(d.id, d.data())).sort(compareProduce)),
-        fail,
-      );
-    }, fail);
-    return live;
-  }
-
-  private close(live: LiveList): void {
-    live.closed = true;
-    clearTimeout(live.idle);
-    live.stop?.();
-    if (this.live === live) this.live = null;
+    const { value, error } = this.live.watch(destroyRef);
+    return { items: value, error };
   }
 
   async get(id: string): Promise<Produce | null> {
-    const loaded = this.live?.items()?.find((p) => p.id === id);
+    const loaded = this.live.current()?.find((p) => p.id === id);
     if (loaded) return loaded;
     const { db, doc, getDoc } = await this.firestore.load();
     const snap = await getDoc(doc(db, PRODUCE_COLLECTION, id));

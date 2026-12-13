@@ -1,7 +1,8 @@
-import { DestroyRef, Service, inject, signal } from '@angular/core';
+import { DestroyRef, Service, inject } from '@angular/core';
 import type { Estimate } from '../estimates/estimate';
 import { FIREBASE_AUTH } from '../firebase/firebase.providers';
 import { FirestoreLoader } from '../firebase/firestore.loader';
+import { SharedListener } from '../firebase/shared-listener';
 import {
   INVOICES_COLLECTION,
   type Invoice,
@@ -20,32 +21,27 @@ export class InvoicesService {
   private readonly auth = inject(FIREBASE_AUTH);
   private readonly firestore = inject(FirestoreLoader);
 
+  /** One listener shared by every page that shows invoices. */
+  private readonly live = new SharedListener<readonly Invoice[]>(
+    this.auth,
+    this.firestore,
+    ({ db, collection, onSnapshot }, next, fail) =>
+      onSnapshot(
+        collection(db, INVOICES_COLLECTION),
+        (snap) => next(snap.docs.map((d) => toInvoice(d.id, d.data())).sort(compareInvoices)),
+        fail,
+      ),
+  );
+
   /** Live list, newest first, while the calling component is alive. */
   watchAll(destroyRef = inject(DestroyRef)) {
-    const invoices = signal<readonly Invoice[] | undefined>(undefined);
-    const error = signal(false);
-    let stop: (() => void) | null = null;
-    let destroyed = false;
-    destroyRef.onDestroy(() => {
-      destroyed = true;
-      stop?.();
-    });
-    this.firestore.load().then(
-      ({ db, collection, onSnapshot }) => {
-        if (destroyed) return;
-        stop = onSnapshot(
-          collection(db, INVOICES_COLLECTION),
-          (snap) =>
-            invoices.set(snap.docs.map((d) => toInvoice(d.id, d.data())).sort(compareInvoices)),
-          () => error.set(true),
-        );
-      },
-      () => error.set(true),
-    );
-    return { invoices: invoices.asReadonly(), error: error.asReadonly() };
+    const { value, error } = this.live.watch(destroyRef);
+    return { invoices: value, error };
   }
 
   async get(id: string): Promise<Invoice | null> {
+    const loaded = this.live.current()?.find((i) => i.id === id);
+    if (loaded) return loaded;
     const { db, doc, getDoc } = await this.firestore.load();
     const snap = await getDoc(doc(db, INVOICES_COLLECTION, id));
     return snap.exists() ? toInvoice(snap.id, snap.data()) : null;
@@ -61,7 +57,10 @@ export class InvoicesService {
     return first ? toInvoice(first.id, first.data()) : null;
   }
 
+  /** The next free number. A number taken meanwhile is caught by `createFromEstimate`. */
   async nextNumber(): Promise<string> {
+    const loaded = this.live.current();
+    if (loaded) return nextInvoiceNumber(loaded.map((i) => i.id));
     const { db, collection, getDocs } = await this.firestore.load();
     const snap = await getDocs(collection(db, INVOICES_COLLECTION));
     return nextInvoiceNumber(snap.docs.map((d) => d.id));

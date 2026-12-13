@@ -30,7 +30,14 @@ describe('ProductsService shared live catalog', () => {
     },
   };
   const docs = (...ids: string[]) => ({
-    docs: ids.map((id, i) => ({ id, data: () => ({ ref: String(i + 1), description: id }) })),
+    docs: ids.map((id, i) => ({
+      id,
+      data: () => ({
+        ref: String(i + 1),
+        description: id,
+        photoThumb: id === 'mango' ? 'thumb-mango' : '',
+      }),
+    })),
   });
 
   beforeEach(() => {
@@ -69,6 +76,9 @@ describe('ProductsService shared live catalog', () => {
     // list() and the duplicate check use it too: no extra reads.
     expect((await service.list()).map((p) => p.id)).toEqual(['mango', 'guava']);
     expect((await service.duplicates({ ref: '2', upc: '' })).ref?.id).toBe('guava');
+    // So do one product and the PDF thumbnails.
+    expect((await service.get('guava'))?.description).toBe('guava');
+    expect(await service.thumbs(['mango', 'guava'])).toEqual(new Map([['mango', 'thumb-mango']]));
     expect(getDocs).not.toHaveBeenCalled();
   });
 

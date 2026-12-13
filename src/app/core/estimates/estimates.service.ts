@@ -1,7 +1,8 @@
-import { DestroyRef, Service, inject, signal } from '@angular/core';
+import { DestroyRef, Service, inject } from '@angular/core';
 import type { Client } from '../clients/client';
 import { FIREBASE_AUTH } from '../firebase/firebase.providers';
 import { FirestoreLoader } from '../firebase/firestore.loader';
+import { SharedListener } from '../firebase/shared-listener';
 import {
   ESTIMATES_COLLECTION,
   ESTIMATE_NUMBERS_COLLECTION,
@@ -22,46 +23,47 @@ export class EstimatesService {
   private readonly auth = inject(FIREBASE_AUTH);
   private readonly firestore = inject(FirestoreLoader);
 
+  /** One listener shared by every page that shows estimates (Estimates, Home). */
+  private readonly live = new SharedListener<readonly Estimate[]>(
+    this.auth,
+    this.firestore,
+    ({ db, collection, onSnapshot }, next, fail) =>
+      onSnapshot(
+        collection(db, ESTIMATES_COLLECTION),
+        (snap) => next(snap.docs.map((d) => toEstimate(d.id, d.data())).sort(compareEstimates)),
+        fail,
+      ),
+  );
+
   /** Live list, newest first, while the calling component is alive. */
   watchAll(destroyRef = inject(DestroyRef)) {
-    const estimates = signal<readonly Estimate[] | undefined>(undefined);
-    const error = signal(false);
-    let stop: (() => void) | null = null;
-    let destroyed = false;
-    destroyRef.onDestroy(() => {
-      destroyed = true;
-      stop?.();
-    });
-    this.firestore.load().then(
-      ({ db, collection, onSnapshot }) => {
-        if (destroyed) return;
-        stop = onSnapshot(
-          collection(db, ESTIMATES_COLLECTION),
-          (snap) =>
-            estimates.set(snap.docs.map((d) => toEstimate(d.id, d.data())).sort(compareEstimates)),
-          () => error.set(true),
-        );
-      },
-      () => error.set(true),
-    );
-    return { estimates: estimates.asReadonly(), error: error.asReadonly() };
+    const { value, error } = this.live.watch(destroyRef);
+    return { estimates: value, error };
   }
 
   async get(id: string): Promise<Estimate | null> {
+    const loaded = this.live.current()?.find((e) => e.id === id);
+    if (loaded) return loaded;
     const { db, doc, getDoc } = await this.firestore.load();
     const snap = await getDoc(doc(db, ESTIMATES_COLLECTION, id));
     return snap.exists() ? toEstimate(snap.id, snap.data()) : null;
   }
 
-  private async numbers(): Promise<string[]> {
+  /**
+   * Every estimate number. Uses the live list when a page has it open, unless `fresh`: after a
+   * number turned out to be taken, the server is asked again so the retry sees the new one.
+   */
+  private async numbers(fresh = false): Promise<string[]> {
+    const loaded = fresh ? undefined : this.live.current();
+    if (loaded) return loaded.map((e) => e.number);
     const { db, collection, getDocs } = await this.firestore.load();
     const snap = await getDocs(collection(db, ESTIMATES_COLLECTION));
     return snap.docs.map((d) => String(d.data()['number'] ?? ''));
   }
 
   /** The next free PF-<year>-NNNN number. */
-  async nextNumber(year: number): Promise<string> {
-    return nextNumber(year, await this.numbers());
+  async nextNumber(year: number, fresh = false): Promise<string> {
+    return nextNumber(year, await this.numbers(fresh));
   }
 
   /**
@@ -85,7 +87,7 @@ export class EstimatesService {
           throw error;
         }
         const year = Number(clean.date.slice(0, 4));
-        clean = { ...clean, number: await this.nextNumber(year) };
+        clean = { ...clean, number: await this.nextNumber(year, true) };
       }
     }
   }
