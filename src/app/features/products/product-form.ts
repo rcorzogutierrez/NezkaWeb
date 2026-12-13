@@ -41,6 +41,7 @@ import {
   LucideX,
   LucideZoomIn,
 } from '@lucide/angular';
+import { SaveShortcut } from '../../shared/ui/save-shortcut';
 import { type ErrorKey, errorKey } from '../../core/auth/auth-errors';
 import { AuthService } from '../../core/auth/auth.service';
 import { I18nService } from '../../core/i18n/i18n.service';
@@ -193,6 +194,7 @@ const duplicateKey = (m: Pick<ProductModel, 'ref' | 'upc'>) =>
     LucideZoomIn,
     FormAlert,
     TextField,
+    SaveShortcut,
   ],
   templateUrl: './product-form.html',
   host: { '(document:keydown)': 'onKey($event)' },

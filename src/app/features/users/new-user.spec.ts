@@ -49,7 +49,7 @@ describe('NewUser', () => {
   it('creates a regular user with a temporary password by default', async () => {
     type(page, 'Name', 'Dora Gil');
     type(page, 'Email', 'Dora@Example.com');
-    const password = inputByLabel(page, 'Temporary password').value;
+    const password = inputByLabel(page, 'Password to hand over').value;
     expect(password).toMatch(/^[A-Za-z2-9]{4}-[A-Za-z2-9]{4}-[A-Za-z2-9]{4}$/);
     await send();
     expect(users.create).toHaveBeenCalledWith({
@@ -65,11 +65,11 @@ describe('NewUser', () => {
   it('accepts a password typed by the administrator, if it is long enough', async () => {
     type(page, 'Name', 'Dora Gil');
     type(page, 'Email', 'dora@example.com');
-    type(page, 'Temporary password', 'corta');
+    type(page, 'Password to hand over', 'corta');
     await send();
     expect(users.create).not.toHaveBeenCalled();
     expect(page.textContent).toContain('at least 6');
-    type(page, 'Temporary password', 'nezka1');
+    type(page, 'Password to hand over', 'nezka1');
     await send();
     expect(users.create).toHaveBeenCalledWith(
       expect.objectContaining({ temporaryPassword: 'nezka1' }),
@@ -102,7 +102,7 @@ describe('NewUser', () => {
     users.create.mockRejectedValueOnce(new FirebaseError('auth/email-already-in-use', 'x'));
     type(page, 'Name', 'Ana');
     type(page, 'Email', 'ana@example.com');
-    type(page, 'Temporary password', 'nezka1');
+    type(page, 'Password to hand over', 'nezka1');
     await send();
     expect(page.textContent).toContain('That email already has a sign-in from before');
     expect(page.querySelector('a[href*="authentication/users"]')).not.toBeNull();
