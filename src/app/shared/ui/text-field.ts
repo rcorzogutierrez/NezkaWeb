@@ -10,8 +10,21 @@ let nextId = 0;
   selector: 'app-text-field',
   imports: [FormField, LucideEye, LucideEyeOff],
   template: `
-    <label [for]="id" class="mb-1.5 block text-sm font-semibold text-ink">{{ label() }}</label>
+    <label
+      [for]="id"
+      class="mb-1.5 block text-sm font-semibold text-ink"
+      [class.marked]="markRequired()"
+      [class.whitespace-nowrap]="compact()"
+      >{{ label() }}</label
+    >
     <div class="relative">
+      @if (prefix()) {
+        <span
+          class="pointer-events-none absolute inset-y-0 left-0 grid w-8 place-items-center text-[0.9375rem] font-medium text-ink-muted"
+          aria-hidden="true"
+          >{{ prefix() }}</span
+        >
+      }
       <input
         [id]="id"
         [formField]="field()"
@@ -20,8 +33,15 @@ let nextId = 0;
         [attr.inputmode]="inputMode() ?? (type() === 'email' || type() === 'tel' ? type() : null)"
         [attr.aria-invalid]="showError()"
         [attr.aria-describedby]="describedBy()"
+        [attr.placeholder]="placeholder() ?? null"
         spellcheck="false"
-        class="block h-11 w-full rounded-lg border bg-white px-3.5 text-[0.9375rem] text-ink shadow-xs outline-hidden transition-[border-color,box-shadow] duration-150 placeholder:text-ink-subtle focus:border-brand-600 focus:ring-3 focus:ring-brand-600/20 disabled:bg-canvas disabled:text-ink-muted"
+        class="block w-full rounded-lg border bg-white px-3.5 text-[0.9375rem] text-ink shadow-xs outline-hidden transition-[border-color,box-shadow] duration-150 placeholder:text-ink-subtle focus:border-brand-600 focus:ring-3 focus:ring-brand-600/20 disabled:bg-canvas disabled:text-ink-muted"
+        [class.h-11]="!compact()"
+        [class.h-9]="compact()"
+        [class.pointer-coarse:h-11]="compact()"
+        [class.pl-8]="!!prefix()"
+        [class.text-right]="numeric()"
+        [class.tabular-nums]="numeric()"
         [class.pr-11]="type() === 'password'"
         [class.border-line-strong]="!showError()"
         [class.border-danger-600]="showError()"
@@ -60,6 +80,17 @@ export class TextField {
   readonly inputMode = input<string>();
   readonly autocomplete = input<string>();
   readonly hint = input<string>();
+  readonly placeholder = input<string>();
+  /** Text shown inside the field before the value, such as "$". */
+  readonly prefix = input<string>();
+  /** 36px tall with a mouse (44px on touch screens), for dense forms. */
+  readonly compact = input(false);
+  /** Numbers line up on the right. */
+  readonly numeric = input(false);
+  /** Shows a red asterisk after the label; the input itself carries `required`. */
+  readonly markRequired = input(false);
+  /** Id of a help line outside the field that also describes it. */
+  readonly describedByExtra = input<string>();
 
   protected readonly t = inject(I18nService).t;
   protected readonly id = `field-${nextId++}`;
@@ -101,7 +132,7 @@ export class TextField {
     }
   });
   protected readonly describedBy = computed(() => {
-    if (this.showError()) return `${this.id}-error`;
-    return this.hint() ? `${this.id}-hint` : null;
+    const own = this.showError() ? `${this.id}-error` : this.hint() ? `${this.id}-hint` : null;
+    return [own, this.describedByExtra()].filter(Boolean).join(' ') || null;
   });
 }
