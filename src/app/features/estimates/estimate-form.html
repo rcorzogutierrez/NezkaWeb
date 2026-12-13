@@ -27,17 +27,24 @@
 } @else if (notFound()) {
   <app-form-alert class="mt-8 max-w-2xl">{{ t().estimates.form.notFound }}</app-form-alert>
 } @else {
-  <form [formRoot]="estimateForm" class="mt-8 space-y-4" novalidate (submit)="onSubmitAttempt()">
+  <form
+    [formRoot]="estimateForm"
+    appSaveShortcut
+    class="mt-8 space-y-4"
+    novalidate
+    (submit)="onSubmitAttempt()"
+  >
     <div class="grid gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
       <!-- Header data -->
       <section
-        class="rounded-2xl border border-line bg-white px-5 py-5 sm:px-6"
+        class="form-block rounded-2xl border border-line bg-white"
         aria-labelledby="sec-details"
       >
-        <h2 id="sec-details" class="text-base font-semibold text-ink">
+        <h2 id="sec-details" class="form-heading">
+          <svg lucideFileText class="size-4" aria-hidden="true"></svg>
           {{ t().estimates.form.details }}
         </h2>
-        <div class="mt-4 grid grid-cols-2 gap-x-3 gap-y-4 sm:flex sm:flex-wrap sm:gap-x-4">
+        <div class="grid grid-cols-2 gap-x-3 gap-y-4 sm:flex sm:flex-wrap sm:gap-x-4">
           <div class="col-span-2 sm:w-full sm:max-w-md">
             <label
               for="estimate-client"
@@ -115,7 +122,7 @@
             [field]="estimateForm.reference"
             [compact]="true"
             [label]="t().estimates.form.reference"
-            [hint]="t().estimates.form.referenceHint"
+            [placeholder]="t().estimates.form.referenceHint"
             autocomplete="off"
           />
           <div class="col-span-2 sm:w-40">
@@ -131,6 +138,18 @@
                 <option [value]="s">{{ t().estimates.status[s] }}</option>
               }
             </select>
+          </div>
+          <div class="col-span-2 sm:w-full">
+            <label for="estimate-notes" class="mb-1.5 block text-sm font-semibold text-ink">{{
+              t().estimates.form.notes
+            }}</label>
+            <textarea
+              id="estimate-notes"
+              rows="2"
+              [formField]="estimateForm.notes"
+              [placeholder]="t().estimates.form.notesHint"
+              class="block w-full resize-y rounded-lg border border-line-strong bg-white px-3.5 py-2 text-[0.9375rem] leading-relaxed text-ink outline-hidden transition-[border-color,box-shadow] duration-150 placeholder:text-ink-subtle focus:border-brand-600 focus:ring-3 focus:ring-brand-600/20"
+            ></textarea>
           </div>
         </div>
       </section>
@@ -180,30 +199,17 @@
             <app-weight-summary class="border-t border-line pt-3" [lines]="weightLines()" />
           }
         </section>
-
-        <!-- Notes -->
-        <section class="rounded-2xl border border-line bg-white px-5 py-4 sm:px-6">
-          <label for="estimate-notes" class="mb-1.5 block text-base font-semibold text-ink">{{
-            t().estimates.form.notes
-          }}</label>
-          <textarea
-            id="estimate-notes"
-            rows="3"
-            [formField]="estimateForm.notes"
-            [placeholder]="t().estimates.form.notesHint"
-            class="block w-full resize-y rounded-lg border border-line-strong bg-white px-3.5 py-2.5 text-[0.9375rem] leading-relaxed text-ink outline-hidden transition-[border-color,box-shadow] duration-150 placeholder:text-ink-muted focus:border-brand-600 focus:ring-3 focus:ring-brand-600/20"
-          ></textarea>
-        </section>
       </div>
     </div>
 
     <!-- Products -->
     <section class="rounded-2xl border border-line bg-white" aria-labelledby="sec-products">
-      <div class="border-b border-line px-5 py-4 sm:px-6">
-        <h2 id="sec-products" class="text-base font-semibold text-ink">
+      <div class="form-block border-b border-line">
+        <h2 id="sec-products" class="form-heading mb-1">
+          <svg lucidePackage class="size-4" aria-hidden="true"></svg>
           {{ t().estimates.form.products }}
         </h2>
-        <p id="pick-hint" class="mt-0.5 text-sm text-ink-muted">
+        <p id="pick-hint" class="text-sm text-ink-muted">
           {{
             source() === 'produce'
               ? t().estimates.form.produceHint
@@ -637,20 +643,13 @@
       }
     </section>
 
-    <!-- Actions -->
-    <div class="rounded-2xl border border-line bg-white px-5 py-4 sm:px-6">
-      <div aria-live="polite" class="mb-4 empty:hidden">
-        @if (error(); as key) {
-          <app-form-alert>{{ t().errors[key] }}</app-form-alert>
-        } @else if (problems().length) {
-          <app-form-alert>
-            {{ t().estimates.form.errorsTitle }} {{ problems().join(' ') }}
-          </app-form-alert>
-        } @else if (pdfFailed()) {
-          <app-form-alert>{{ t().estimates.pdfFailed }}</app-form-alert>
-        }
-      </div>
-      @if (editing()) {
+    @if (editing()) {
+      <!-- The PDF and the invoice: only once the estimate is saved. -->
+      <section class="form-block rounded-2xl border border-line bg-white" aria-labelledby="sec-doc">
+        <h2 id="sec-doc" class="form-heading">
+          <svg lucideFileDown class="size-4" aria-hidden="true"></svg>
+          {{ t().estimates.form.sectionDocument }}
+        </h2>
         <fieldset class="mb-4">
           <legend class="mb-2 text-sm font-semibold text-ink">
             {{ t().estimates.form.layout }}
@@ -692,19 +691,7 @@
             </label>
           </div>
         </fieldset>
-      }
-      <div class="flex flex-wrap items-center gap-3">
-        <button type="submit" class="btn-primary" [disabled]="estimateForm().submitting()">
-          @if (estimateForm().submitting()) {
-            <svg lucideLoaderCircle class="size-4 animate-spin" aria-hidden="true"></svg>
-            {{ t().estimates.form.submitting }}
-          } @else {
-            {{ t().estimates.form.submit }}
-          }
-        </button>
-        <a routerLink="/estimates" class="btn-secondary">{{ t().estimates.form.cancel }}</a>
-        @if (editing()) {
-          <span class="mx-1 hidden h-6 w-px bg-line sm:block" aria-hidden="true"></span>
+        <div class="flex flex-wrap items-center gap-3">
           <button
             type="button"
             class="btn-secondary"
@@ -760,10 +747,50 @@
               </p>
             }
           }
+        </div>
+      </section>
+    }
+
+    <!-- Always at hand: the save bar sticks to the bottom of the screen while the form scrolls. -->
+    <div class="save-bar rounded-2xl border">
+      <div aria-live="polite" class="mb-3 empty:hidden">
+        @if (error(); as key) {
+          <app-form-alert>{{ t().errors[key] }}</app-form-alert>
+        } @else if (problems().length) {
+          <app-form-alert>
+            {{ t().estimates.form.errorsTitle }} {{ problems().join(' ') }}
+          </app-form-alert>
+        } @else if (pdfFailed()) {
+          <app-form-alert>{{ t().estimates.pdfFailed }}</app-form-alert>
+        }
+      </div>
+      <div class="flex flex-wrap items-center gap-3">
+        <button
+          type="submit"
+          class="btn-primary max-sm:flex-1"
+          [disabled]="estimateForm().submitting()"
+        >
+          @if (estimateForm().submitting()) {
+            <svg lucideLoaderCircle class="size-4 animate-spin" aria-hidden="true"></svg>
+            {{ t().estimates.form.submitting }}
+          } @else {
+            {{ t().estimates.form.submit }}
+          }
+        </button>
+        <a routerLink="/estimates" class="btn-secondary">{{ t().estimates.form.cancel }}</a>
+        <app-save-shortcut
+          [dirty]="editing() ? dirty() : estimateForm().dirty() || lines().length > 0"
+        />
+        @if (editing()) {
           @if (isAdmin()) {
-            <button type="button" class="btn-danger-ghost ml-auto" (click)="askDelete()">
+            <button
+              type="button"
+              class="btn-danger-ghost max-md:ml-auto max-sm:px-3"
+              [attr.aria-label]="t().estimates.form.delete"
+              (click)="askDelete()"
+            >
               <svg lucideTrash2 class="size-4" aria-hidden="true"></svg>
-              {{ t().estimates.form.delete }}
+              <span class="max-sm:hidden">{{ t().estimates.form.delete }}</span>
             </button>
           }
         }

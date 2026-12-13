@@ -16,58 +16,66 @@
   <app-form-alert class="mt-6 block">{{ t().inventory.loadFailed }}</app-form-alert>
 } @else {
   <form
-    class="mt-6 max-w-5xl rounded-2xl border border-line bg-white"
+    appSaveShortcut
+    class="form-card mt-6"
     novalidate
     (submit)="$event.preventDefault(); save()"
   >
-    <div
-      class="grid grid-cols-2 items-end gap-x-3 gap-y-3 border-b border-line px-4 py-4 sm:grid-cols-[11rem_1fr_14rem] sm:gap-x-4 sm:px-6 sm:py-5"
-    >
-      <div>
-        <label for="receive-day" class="block text-sm font-semibold">{{
-          t().inventory.date
-        }}</label>
-        <input
-          id="receive-day"
-          type="date"
-          class="field-select mt-1.5"
-          [value]="day()"
-          (input)="day.set($any($event.target).value)"
-        />
+    <section class="form-block border-b border-line" aria-labelledby="sec-arrival">
+      <h2 id="sec-arrival" class="form-heading">
+        <svg lucideTruck class="size-4" aria-hidden="true"></svg>
+        {{ t().inventory.sectionArrival }}
+      </h2>
+      <div class="grid grid-cols-2 items-start gap-x-3 gap-y-4 sm:flex sm:flex-wrap sm:gap-x-4">
+        <div class="sm:w-44">
+          <label for="receive-day" class="block text-sm font-semibold">{{
+            t().inventory.date
+          }}</label>
+          <input
+            id="receive-day"
+            type="date"
+            class="field-select mt-1.5 h-9 pointer-coarse:h-11"
+            [value]="day()"
+            (input)="day.set($any($event.target).value)"
+          />
+        </div>
+        <div class="max-sm:order-last max-sm:col-span-2 sm:w-72">
+          <label for="receive-supplier" class="block text-sm font-semibold">{{
+            t().inventory.supplier
+          }}</label>
+          <input
+            id="receive-supplier"
+            type="text"
+            maxlength="120"
+            autocomplete="off"
+            class="field-select mt-1.5 h-9 pointer-coarse:h-11"
+            [value]="supplier()"
+            (input)="supplier.set($any($event.target).value)"
+          />
+        </div>
+        <div class="sm:w-44">
+          <label for="receive-ref" class="block text-sm font-semibold">{{
+            t().inventory.receiptNo
+          }}</label>
+          <input
+            id="receive-ref"
+            type="text"
+            maxlength="120"
+            autocomplete="off"
+            class="field-select mt-1.5 h-9 pointer-coarse:h-11"
+            [value]="ref()"
+            (input)="ref.set($any($event.target).value)"
+          />
+        </div>
       </div>
-      <div class="max-sm:order-last max-sm:col-span-2">
-        <label for="receive-supplier" class="block text-sm font-semibold"
-          >{{ t().inventory.supplier }}
-          <span class="font-normal text-ink-muted">{{ t().inventory.optional }}</span></label
-        >
-        <input
-          id="receive-supplier"
-          type="text"
-          maxlength="120"
-          autocomplete="off"
-          class="field-select mt-1.5"
-          [value]="supplier()"
-          (input)="supplier.set($any($event.target).value)"
-        />
-      </div>
-      <div>
-        <label for="receive-ref" class="block text-sm font-semibold"
-          >{{ t().inventory.receiptNo }}
-          <span class="font-normal text-ink-muted">{{ t().inventory.optional }}</span></label
-        >
-        <input
-          id="receive-ref"
-          type="text"
-          maxlength="120"
-          autocomplete="off"
-          class="field-select mt-1.5"
-          [value]="ref()"
-          (input)="ref.set($any($event.target).value)"
-        />
-      </div>
-    </div>
+    </section>
 
-    <div class="px-4 py-4 sm:px-6">
+    <section class="form-block" aria-labelledby="sec-goods">
+      <h2 id="sec-goods" class="form-heading">
+        <svg lucidePackage class="size-4" aria-hidden="true"></svg>
+        {{ t().inventory.sectionGoods }}
+      </h2>
+      <p class="-mt-2 mb-3 text-sm text-ink-muted">{{ t().inventory.costNote }}</p>
       @if (lines().length) {
         <table class="w-full text-left text-[0.9375rem]">
           <caption class="sr-only">
@@ -229,9 +237,9 @@
           <p class="mt-1 text-sm text-ink-muted">{{ t().inventory.nothingToRepeat }}</p>
         }
       </div>
-    </div>
+    </section>
 
-    <div class="sticky bottom-0 z-10 rounded-b-2xl border-t border-line bg-white px-4 py-3 sm:px-6">
+    <div class="save-bar">
       <div aria-live="polite" class="mb-3 empty:hidden">
         @if (error(); as key) {
           <app-form-alert>{{ t().errors[key] }}</app-form-alert>
@@ -239,30 +247,22 @@
           <app-form-alert>{{ t().inventory.fixLines }}</app-form-alert>
         }
       </div>
-      <div class="flex flex-wrap items-center justify-between gap-3">
+      <div class="flex flex-wrap items-center gap-3">
+        <button
+          type="submit"
+          class="btn-primary max-sm:flex-1"
+          [disabled]="saving() || !lines().length"
+        >
+          @if (saving()) {
+            <svg lucideLoaderCircle class="size-4 animate-spin" aria-hidden="true"></svg>
+          }
+          {{ t().inventory.saveReceipt }}
+        </button>
+        <a routerLink="/inventory" class="btn-secondary">{{ t().inventory.cancel }}</a>
         <p class="text-sm text-ink-muted max-sm:basis-full" aria-live="polite">
           {{ t().inventory.receiveTotals(lines().length, totals().boxes, totals().money) }}
         </p>
-        <p class="hidden max-w-[46ch] text-sm text-ink-muted lg:block">
-          {{ t().inventory.costNote }}
-        </p>
-        <div class="flex gap-2 max-sm:w-full">
-          <a routerLink="/inventory" class="btn-secondary max-sm:flex-1">{{
-            t().inventory.cancel
-          }}</a>
-          <button
-            type="submit"
-            class="btn-primary max-sm:flex-[2]"
-            [disabled]="saving() || !lines().length"
-          >
-            @if (saving()) {
-              <svg lucideLoaderCircle class="size-4 animate-spin" aria-hidden="true"></svg>
-            } @else {
-              <svg lucideCheck class="size-[1.125rem]" aria-hidden="true"></svg>
-            }
-            {{ t().inventory.saveReceipt }}
-          </button>
-        </div>
+        <app-save-shortcut [dirty]="lines().length > 0" />
       </div>
     </div>
   </form>

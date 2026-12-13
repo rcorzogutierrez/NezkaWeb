@@ -27,88 +27,98 @@
 } @else if (notFound()) {
   <app-form-alert class="mt-8 max-w-2xl">{{ t().produce.form.notFound }}</app-form-alert>
 } @else {
-  <form
-    [formRoot]="produceForm"
-    class="mt-8 max-w-3xl rounded-2xl border border-line bg-white"
-    novalidate
-  >
-    <div class="grid grid-cols-2 gap-x-3 gap-y-4 px-5 py-6 sm:flex sm:flex-wrap sm:gap-x-4 sm:px-8">
-      <app-text-field
-        class="col-span-2 sm:w-full sm:max-w-md"
-        [field]="produceForm.name"
-        [label]="t().produce.form.name"
-        [hint]="t().produce.form.nameHint"
-        [placeholder]="t().produce.form.namePlaceholder"
-        [markRequired]="true"
-        [compact]="true"
-        autocomplete="off"
-      />
-      <app-text-field
-        class="sm:w-40"
-        [field]="produceForm.code"
-        [label]="t().produce.form.code"
-        [hint]="t().produce.form.codeHint"
-        [placeholder]="t().produce.form.codePlaceholder"
-        [compact]="true"
-        autocomplete="off"
-      />
-      <app-text-field
-        #unitField
-        class="sm:w-52"
-        [field]="produceForm.unit"
-        [label]="t().produce.form.unit"
-        [hint]="t().produce.form.unitHint"
-        [placeholder]="t().produce.form.unitPlaceholder"
-        [compact]="true"
-        autocomplete="off"
-      />
-      <div class="sm:w-44">
-        <label for="produce-category" class="mb-1.5 block text-sm font-semibold text-ink">{{
-          t().produce.form.category
-        }}</label>
-        <select
-          id="produce-category"
-          class="field-select h-9 pointer-coarse:h-11"
-          [formField]="produceForm.category"
-        >
-          @for (c of categories; track c) {
-            <option [value]="c">{{ t().produce.categories[c] }}</option>
-          }
-        </select>
-      </div>
-      <app-text-field
-        class="sm:w-40"
-        [field]="produceForm.price"
-        [label]="t().produce.form.price"
-        [hint]="t().produce.form.priceHint"
-        prefix="$"
-        [numeric]="true"
-        [compact]="true"
-        inputMode="decimal"
-        autocomplete="off"
-      />
-      <label class="col-span-2 flex cursor-pointer items-start gap-3 sm:w-full">
-        <input
-          type="checkbox"
-          [formField]="produceForm.active"
-          aria-describedby="produce-active-hint"
-          class="mt-0.5 size-[1.125rem] shrink-0 accent-brand-600"
-        />
-        <span>
-          <span class="block text-[0.9375rem] font-semibold text-ink">{{
-            t().produce.form.active
-          }}</span>
-          <span id="produce-active-hint" class="mt-0.5 block text-sm text-ink-muted">{{
-            t().produce.form.activeHint
-          }}</span>
-        </span>
-      </label>
+  <form [formRoot]="produceForm" appSaveShortcut class="form-card" novalidate>
+    <div class="divide-y divide-line">
+      <section class="form-block" aria-labelledby="sec-item">
+        <h2 id="sec-item" class="form-heading">
+          <svg lucideCarrot class="size-4" aria-hidden="true"></svg>
+          {{ t().produce.form.sectionItem }}
+        </h2>
+        <div class="grid grid-cols-2 gap-x-3 gap-y-4 sm:flex sm:flex-wrap sm:gap-x-4">
+          <app-text-field
+            class="col-span-2 sm:w-full sm:max-w-md"
+            [field]="produceForm.name"
+            [label]="t().produce.form.name"
+            [hint]="t().produce.form.nameHint"
+            [placeholder]="t().produce.form.namePlaceholder"
+            [markRequired]="true"
+            [compact]="true"
+            autocomplete="off"
+          />
+          <app-text-field
+            class="sm:w-40"
+            [field]="produceForm.code"
+            [label]="t().produce.form.code"
+            [hint]="t().produce.form.codeHint"
+            [placeholder]="t().produce.form.codePlaceholder"
+            [compact]="true"
+            autocomplete="off"
+          />
+          <div class="sm:w-44">
+            <label for="produce-category" class="mb-1.5 block text-sm font-semibold text-ink">{{
+              t().produce.form.category
+            }}</label>
+            <select
+              id="produce-category"
+              class="field-select h-9 pointer-coarse:h-11"
+              [formField]="produceForm.category"
+            >
+              @for (c of categories; track c) {
+                <option [value]="c">{{ t().produce.categories[c] }}</option>
+              }
+            </select>
+          </div>
+        </div>
+      </section>
+      <section class="form-block" aria-labelledby="sec-sale">
+        <h2 id="sec-sale" class="form-heading">
+          <svg lucideDollarSign class="size-4" aria-hidden="true"></svg>
+          {{ t().produce.form.sectionSale }}
+        </h2>
+        <div class="grid grid-cols-2 gap-x-3 gap-y-4 sm:flex sm:flex-wrap sm:gap-x-4">
+          <app-text-field
+            #unitField
+            class="sm:w-52"
+            [field]="produceForm.unit"
+            [label]="t().produce.form.unit"
+            [hint]="t().produce.form.unitHint"
+            [placeholder]="t().produce.form.unitPlaceholder"
+            [compact]="true"
+            autocomplete="off"
+          />
+          <app-text-field
+            class="sm:w-40"
+            [field]="produceForm.price"
+            [label]="t().produce.form.price"
+            [hint]="t().produce.form.priceHint"
+            prefix="$"
+            [numeric]="true"
+            [compact]="true"
+            inputMode="decimal"
+            autocomplete="off"
+          />
+          <label class="col-span-2 flex cursor-pointer items-start gap-3 sm:w-full">
+            <input
+              type="checkbox"
+              [formField]="produceForm.active"
+              aria-describedby="produce-active-hint"
+              class="mt-0.5 size-[1.125rem] shrink-0 accent-brand-600"
+            />
+            <span>
+              <span class="block text-[0.9375rem] font-semibold text-ink">{{
+                t().produce.form.active
+              }}</span>
+              <span id="produce-active-hint" class="mt-0.5 block text-sm text-ink-muted">{{
+                t().produce.form.activeHint
+              }}</span>
+            </span>
+          </label>
+        </div>
+      </section>
     </div>
 
     <!-- Always at hand: the save bar sticks to the bottom of the screen while the form scrolls. -->
-    <div
-      class="sticky bottom-0 z-10 rounded-b-2xl border-t border-line bg-white/95 px-5 py-3 shadow-[0_-10px_24px_-16px_rgb(14_31_82/0.35)] backdrop-blur sm:px-8"
-    >
+    <div class="save-bar">
       <div aria-live="polite" class="mb-3 empty:hidden">
         @if (error(); as key) {
           <app-form-alert>{{ t().errors[key] }}</app-form-alert>
@@ -128,10 +138,11 @@
           }
         </button>
         <a routerLink="/produce" class="btn-secondary">{{ t().produce.form.cancel }}</a>
+        <app-save-shortcut [dirty]="produceForm().dirty()" />
         @if (editing() && isAdmin()) {
           <button
             type="button"
-            class="btn-danger-ghost ml-auto max-sm:px-3"
+            class="btn-danger-ghost max-md:ml-auto max-sm:px-3"
             [attr.aria-label]="t().produce.form.delete"
             (click)="askDelete()"
           >

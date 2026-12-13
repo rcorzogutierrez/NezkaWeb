@@ -27,14 +27,13 @@
 } @else if (notFound()) {
   <app-form-alert class="mt-8 max-w-2xl">{{ t().clients.form.notFound }}</app-form-alert>
 } @else {
-  <form
-    [formRoot]="clientForm"
-    class="mt-8 max-w-5xl rounded-2xl border border-line bg-white"
-    novalidate
-  >
+  <form [formRoot]="clientForm" appSaveShortcut class="form-card" novalidate>
     <div class="divide-y divide-line">
-      <section class="form-section" aria-labelledby="sec-general">
-        <h2 id="sec-general" class="form-section-title">{{ t().clients.form.general }}</h2>
+      <section class="form-block" aria-labelledby="sec-general">
+        <h2 id="sec-general" class="form-heading">
+          <svg lucideBuilding2 class="size-4" aria-hidden="true"></svg>
+          {{ t().clients.form.general }}
+        </h2>
         <div class="grid grid-cols-2 gap-x-3 gap-y-4 sm:flex sm:flex-wrap sm:gap-x-4">
           <app-text-field
             class="col-span-2 sm:w-full sm:max-w-md"
@@ -69,8 +68,11 @@
         </div>
       </section>
 
-      <section class="form-section" aria-labelledby="sec-contact">
-        <h2 id="sec-contact" class="form-section-title">{{ t().clients.form.contact }}</h2>
+      <section class="form-block" aria-labelledby="sec-contact">
+        <h2 id="sec-contact" class="form-heading">
+          <svg lucidePhone class="size-4" aria-hidden="true"></svg>
+          {{ t().clients.form.contact }}
+        </h2>
         <div class="grid grid-cols-2 gap-x-3 gap-y-4 sm:flex sm:flex-wrap sm:gap-x-4">
           <app-text-field
             class="col-span-2 sm:w-80"
@@ -100,8 +102,11 @@
         </div>
       </section>
 
-      <section class="form-section" aria-labelledby="sec-address">
-        <h2 id="sec-address" class="form-section-title">{{ t().clients.form.address }}</h2>
+      <section class="form-block" aria-labelledby="sec-address">
+        <h2 id="sec-address" class="form-heading">
+          <svg lucideMapPin class="size-4" aria-hidden="true"></svg>
+          {{ t().clients.form.address }}
+        </h2>
         <div class="grid grid-cols-2 gap-x-3 gap-y-4 sm:flex sm:flex-wrap sm:gap-x-4">
           <app-text-field
             class="col-span-2 sm:w-full sm:max-w-md"
@@ -144,8 +149,11 @@
         </div>
       </section>
 
-      <section class="form-section" aria-labelledby="sec-notes">
-        <h2 id="sec-notes" class="form-section-title">{{ t().clients.form.notesSection }}</h2>
+      <section class="form-block" aria-labelledby="sec-notes">
+        <h2 id="sec-notes" class="form-heading">
+          <svg lucideNotebookPen class="size-4" aria-hidden="true"></svg>
+          {{ t().clients.form.notesSection }}
+        </h2>
         <div class="space-y-5">
           <div>
             <label for="client-notes" class="sr-only">{{ t().clients.form.notes }}</label>
@@ -178,9 +186,7 @@
     </div>
 
     <!-- Always at hand: the save bar sticks to the bottom of the screen while the form scrolls. -->
-    <div
-      class="sticky bottom-0 z-10 rounded-b-2xl border-t border-line bg-white/95 px-5 py-3 shadow-[0_-10px_24px_-16px_rgb(14_31_82/0.35)] backdrop-blur sm:px-8"
-    >
+    <div class="save-bar">
       <div aria-live="polite" class="mb-3 empty:hidden">
         @if (error(); as key) {
           <app-form-alert>{{ t().errors[key] }}</app-form-alert>
@@ -204,10 +210,11 @@
           }
         </button>
         <a routerLink="/clients" class="btn-secondary">{{ t().clients.form.cancel }}</a>
+        <app-save-shortcut [dirty]="clientForm().dirty()" />
         @if (editing() && isAdmin()) {
           <button
             type="button"
-            class="btn-danger-ghost ml-auto max-sm:px-3"
+            class="btn-danger-ghost max-md:ml-auto max-sm:px-3"
             [attr.aria-label]="t().clients.form.delete"
             (click)="askDelete()"
           >
