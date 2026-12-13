@@ -40,7 +40,7 @@ import { TextField } from '../../shared/ui/text-field';
 
     <a
       routerLink="/login"
-      class="link mt-7 inline-flex items-center gap-1.5 text-[0.9375rem] font-semibold"
+      class="link mt-7 inline-flex items-center gap-1.5 text-[0.9375rem] font-semibold pointer-coarse:min-h-11"
     >
       <svg lucideArrowLeft class="size-4" aria-hidden="true"></svg>
       {{ t().auth.reset.back }}

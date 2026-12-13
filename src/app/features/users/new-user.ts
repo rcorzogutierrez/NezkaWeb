@@ -44,7 +44,10 @@ const CONSOLE_USERS_URL =
     TextField,
   ],
   template: `
-    <a routerLink="/users" class="link inline-flex items-center gap-1.5 text-sm font-semibold">
+    <a
+      routerLink="/users"
+      class="link inline-flex items-center gap-1.5 text-sm font-semibold pointer-coarse:min-h-11"
+    >
       <svg lucideArrowLeft class="size-4" aria-hidden="true"></svg>
       {{ t().users.form.back }}
     </a>
