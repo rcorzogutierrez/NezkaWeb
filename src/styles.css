@@ -114,6 +114,17 @@
     @apply block h-10 w-full min-w-20 rounded-lg border border-line-strong bg-white px-3 text-right text-[0.9375rem] text-ink tabular-nums outline-hidden transition-[border-color,box-shadow] duration-150 focus:border-brand-600 focus:ring-3 focus:ring-brand-600/20 pointer-coarse:h-11;
   }
 
+  /* Required field: a red asterisk after the label, silent for screen readers (the input says it). */
+  .marked::after {
+    content: '*' / '';
+    @apply ml-1 font-bold text-danger-600;
+  }
+
+  /* Dense forms (product): small upper-case section headings in brand blue, with an icon. */
+  .form-heading {
+    @apply mb-4 flex items-center gap-2 text-[0.8125rem] font-bold tracking-wider text-brand-700 uppercase;
+  }
+
   .form-section {
     @apply grid gap-x-10 gap-y-4 px-6 py-6 sm:px-8 lg:grid-cols-[12rem_1fr];
   }

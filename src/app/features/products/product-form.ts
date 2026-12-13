@@ -1,3 +1,4 @@
+import { DOCUMENT } from '@angular/common';
 import {
   Component,
   DestroyRef,
@@ -28,9 +29,15 @@ import {
   LucideArrowLeft,
   LucideChevronLeft,
   LucideChevronRight,
+  LucideDollarSign,
   LucideImagePlus,
   LucideLoaderCircle,
+  LucideNotebookPen,
+  LucidePackage,
+  LucideScanBarcode,
   LucideTrash2,
+  LucideTruck,
+  LucideUpload,
   LucideX,
   LucideZoomIn,
 } from '@lucide/angular';
@@ -173,9 +180,15 @@ const duplicateKey = (m: Pick<ProductModel, 'ref' | 'upc'>) =>
     LucideArrowLeft,
     LucideChevronLeft,
     LucideChevronRight,
+    LucideDollarSign,
     LucideImagePlus,
     LucideLoaderCircle,
+    LucideNotebookPen,
+    LucidePackage,
+    LucideScanBarcode,
     LucideTrash2,
+    LucideTruck,
+    LucideUpload,
     LucideX,
     LucideZoomIn,
     FormAlert,
@@ -207,6 +220,14 @@ export class ProductForm {
   });
 
   protected readonly editing = computed(() => !!this.id());
+  /** The Ref. is required, except when editing an older product saved without one. */
+  protected readonly refRequired = computed(
+    () => !this.editing() || !!this.existing.value()?.ref.trim(),
+  );
+  /** Apple keyboards save with ⌘ S instead of Ctrl S. */
+  protected readonly isMac = /Mac|iPhone|iPad/.test(
+    inject(DOCUMENT).defaultView?.navigator.platform ?? '',
+  );
   protected readonly loading = computed(() => this.editing() && this.existing.isLoading());
   protected readonly notFound = computed(
     () => this.editing() && !this.existing.isLoading() && this.existing.value() === null,
@@ -389,7 +410,7 @@ export class ProductForm {
       required(path.description);
       // The reference is the supplier's, typed by hand. Old products saved without one can still
       // be edited without it.
-      required(path.ref, { when: () => !this.editing() || !!this.existing.value()?.ref.trim() });
+      required(path.ref, { when: () => this.refRequired() });
       for (const f of PRODUCT_TEXT_FIELDS) maxLength(path[f], PRODUCT_MAX_LENGTH[f]);
       validate(path.size, ({ value, valueOf }) => {
         const unit = valueOf(path.sizeUnit);
@@ -486,7 +507,7 @@ export class ProductForm {
   protected readonly pendingMove = signal<Product | null>(null);
   /** Set by "Save and continue": the product to open after saving. */
   private readonly saveThen = signal<Product | null>(null);
-  private readonly dirty = computed(
+  protected readonly dirty = computed(
     () => this.productForm().dirty() || this.photo().kind !== 'keep',
   );
 
@@ -527,8 +548,23 @@ export class ProductForm {
     }
   }
 
-  /** ← → move between products when the focus is not in a field and no dialog is open. */
+  /**
+   * Ctrl S (⌘ S on a Mac) saves from anywhere in the form. ← → move between products when the
+   * focus is not in a field and no dialog is open.
+   */
   protected onKey(event: KeyboardEvent): void {
+    if (
+      event.key.toLowerCase() === 's' &&
+      (event.ctrlKey || event.metaKey) &&
+      !event.altKey &&
+      !event.shiftKey
+    ) {
+      event.preventDefault();
+      if (document.querySelector('dialog[open]') || this.productForm().submitting()) return;
+      if (this.photoBusy()) return;
+      void submit(this.productForm);
+      return;
+    }
     if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
     if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.defaultPrevented)
       return;
