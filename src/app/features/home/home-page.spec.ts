@@ -7,24 +7,19 @@ import {
   testUser,
 } from '../../../testing/auth-service.mock';
 import {
-  createClientsServiceMock,
-  provideClientsServiceMock,
-  testClient,
-} from '../../../testing/clients-service.mock';
-import {
-  createEstimatesServiceMock,
-  provideEstimatesServiceMock,
-  testEstimate,
-} from '../../../testing/estimates-service.mock';
+  createInvoicesServiceMock,
+  provideInvoicesServiceMock,
+  testInvoice,
+} from '../../../testing/invoices-service.mock';
 import {
   createProductsServiceMock,
   provideProductsServiceMock,
   testProduct,
 } from '../../../testing/products-service.mock';
 import {
-  createUsersServiceMock,
-  provideUsersServiceMock,
-} from '../../../testing/users-service.mock';
+  createShowcaseServiceMock,
+  provideShowcaseServiceMock,
+} from '../../../testing/showcase-service.mock';
 import {
   createInventoryServiceMock,
   provideInventoryServiceMock,
@@ -37,42 +32,71 @@ import {
 } from '../../../testing/produce-service.mock';
 import { useLanguage } from '../../../testing/setup';
 import type { Stock } from '../../core/inventory/inventory';
+import { todayIso } from '../../core/estimates/estimate';
+import type { Invoice } from '../../core/invoices/invoice';
 import type { UserProfile } from '../../core/users/user-profile';
 import { HomePage } from './home-page';
 
 describe('HomePage', () => {
   let page: HTMLElement;
-  const year = new Date().getFullYear();
+  const now = new Date();
+  const year = now.getFullYear();
+  const today = todayIso(now);
+  const daysAgo = (n: number) => todayIso(new Date(now.getTime() - n * 24 * 60 * 60 * 1000));
+
+  /** One open invoice from today, one paid, and one open that fell due 4 days ago. */
+  const someInvoices = [
+    testInvoice({
+      id: '121291',
+      number: '121291',
+      date: today,
+      dueDate: '9999-12-31',
+      total: 4420,
+    }),
+    testInvoice({
+      id: '121290',
+      number: '121290',
+      clientId: 'cafe',
+      clientName: 'Café Habana',
+      date: today,
+      status: 'paid',
+      total: 720,
+    }),
+    testInvoice({
+      id: '121286',
+      number: '121286',
+      clientId: 'sedano',
+      clientName: "Sedano's",
+      date: daysAgo(19),
+      dueDate: daysAgo(4),
+      total: 7320,
+    }),
+  ];
 
   async function open(
     user: UserProfile,
     language: 'en' | 'es' = 'en',
-    empty = false,
+    invoices: readonly Invoice[] = someInvoices,
     stock: readonly Stock[] = [],
+    complete = false,
   ) {
-    const users = createUsersServiceMock([user, testUser({ uid: 'b', active: false })]);
+    const showcase = createShowcaseServiceMock({
+      items: [{ ref: '99', description: 'Gone', size: '', pack: '', photoUrl: '' }],
+      showPrices: false,
+    });
     TestBed.configureTestingModule({
       providers: [
         provideRouter([{ path: '', component: HomePage }]),
         provideAuthServiceMock(createAuthServiceMock(user)),
-        provideClientsServiceMock(createClientsServiceMock(empty ? [] : [testClient()])),
-        provideProductsServiceMock(createProductsServiceMock(empty ? [] : [testProduct()])),
-        provideEstimatesServiceMock(
-          createEstimatesServiceMock(
-            empty
+        provideProductsServiceMock(
+          createProductsServiceMock(
+            complete
               ? []
-              : [
-                  testEstimate({ date: `${year}-01-15`, status: 'draft' }),
-                  testEstimate({
-                    id: 'e2',
-                    number: 'PF-0002',
-                    date: `${year}-01-10`,
-                    status: 'sent',
-                  }),
-                ],
+              : [testProduct({ createdAt: { toMillis: () => now.getTime() } as never })],
           ),
         ),
-        provideUsersServiceMock(users),
+        provideInvoicesServiceMock(createInvoicesServiceMock(invoices)),
+        provideShowcaseServiceMock(showcase),
         provideProduceServiceMock(
           createProduceServiceMock([
             testProduce(),
@@ -86,53 +110,67 @@ describe('HomePage', () => {
     const harness = await RouterTestingHarness.create('/');
     await harness.fixture.whenStable();
     page = harness.routeNativeElement as HTMLElement;
-    return users;
+    return showcase;
   }
+
+  const band = () => page.querySelector('#home-summary + ul')?.textContent ?? '';
 
   it('greets by first name and offers the quick actions', async () => {
     await open(testUser());
     expect(page.querySelector('h1')?.textContent).toMatch(/Good (morning|afternoon|evening), Ana/);
-    const actions = [...page.querySelectorAll('nav a')].map((a) => a.getAttribute('href'));
-    expect(actions).toEqual(['/estimates/new', '/clients/new', '/products/new', '/price-list']);
+    const actions = [...page.querySelectorAll('nav a')].map((a) => a.textContent?.trim());
+    expect(actions).toEqual(['New invoice', 'New client', 'New product', 'Price list']);
+    expect(page.textContent).not.toMatch(/estimate/i);
   });
 
-  it('shows the figures, recent estimates and what needs attention', async () => {
+  it('shows what to collect, what is overdue and what was invoiced', async () => {
     await open(testUser());
-    const band = page.querySelector('#home-summary + ul')!.textContent!;
-    expect(band).toContain('Active clients');
-    expect(band).toContain(`Quoted in ${year}`);
-    expect(band).toContain('$480.00');
-    expect(page.textContent).toContain('PF-0002');
-    expect(page.textContent).toContain('1 draft not sent');
-    expect(page.textContent).toContain('1 estimate waiting for an answer');
+    expect(band()).toContain('To collect');
+    expect(band()).toContain('$11,740.00');
+    expect(band()).toContain('2 open invoices');
+    expect(band()).toContain('Overdue');
+    expect(band()).toContain('$7,320.00');
+    expect(band()).toContain("1 invoice · Sedano's");
+    expect(band()).toContain(`Invoiced in ${year}`);
+    expect(page.textContent).toContain('121291');
+    expect(page.textContent).toContain('1 overdue invoice');
+    expect(page.textContent).toContain("Sedano's · $7,320.00 · due 4 days ago");
     expect(page.textContent).toContain('1 product with missing data');
-    expect(page.textContent).toContain('Tree Logistics');
+    expect(page.textContent).toContain(`Top clients by amount invoiced in ${year}`);
+    expect(page.textContent).toContain('$720.00 collected');
+    expect(page.textContent).toContain('New products');
   });
 
-  it('keeps administration for administrators', async () => {
-    const users = await open(testUser());
-    expect(page.textContent).not.toContain('Administration');
-    expect(users.watchAll).not.toHaveBeenCalled();
+  it('hides figures at zero and says all is caught up, in Spanish too', async () => {
+    const paid = someInvoices.map((i) => ({ ...i, status: 'paid' as const }));
+    await open(testUser(), 'es', paid, [], true);
+    expect(band()).not.toContain('Por cobrar');
+    expect(band()).not.toContain('Vencidas');
+    expect(band()).toContain(`Facturado en ${year}`);
+    expect(band()).not.toMatch(/\$0\.00/);
+    expect(page.textContent).toContain('Todo al día');
+    expect(page.textContent).not.toContain('Por atender');
+    expect(page.textContent).not.toContain('Productos nuevos');
   });
 
-  it('shows the team to administrators, in Spanish too', async () => {
-    await open(testUser({ role: 'admin' }), 'es');
-    expect(page.textContent).toContain('Administración');
-    expect(page.textContent).toContain('1 usuario activo de 2');
-    expect(page.textContent).toContain('Clientes activos');
+  it('shows no figures and no zeros before the first invoice', async () => {
+    await open(testUser(), 'es', [], [], true);
+    expect(page.querySelector('#home-summary')).toBeNull();
+    expect(page.textContent).toContain('Todavía no hay facturas.');
+    expect(page.textContent).not.toContain('Clientes con más facturado');
+    expect(page.textContent).not.toMatch(/\b0\b|\$0\.00/);
   });
 
-  it('says something useful instead of zeros', async () => {
-    await open(testUser(), 'es', true);
-    const band = page.querySelector('#home-summary + ul')!.textContent!;
-    expect(band).toContain('Ninguno');
-    expect(band).toContain('Agrega el primer cliente');
-    expect(band).toContain('Agrega el primer producto');
-    expect(band).toContain('Todo al día, nada por cerrar');
-    expect(band).toContain('Sin cotizar');
-    expect(band).not.toMatch(/\b0\b|\$0\.00/);
-    expect(page.textContent).toContain('Todavía no hay estimados');
-    expect(page.textContent).toContain('Todo al día. No hay borradores');
+  it('tells administrators about website changes not published', async () => {
+    const showcase = await open(testUser({ role: 'admin' }));
+    expect(showcase.watch).toHaveBeenCalled();
+    expect(page.textContent).toContain('2 changes not published on the website');
+  });
+
+  it('does not read the website for other users', async () => {
+    const showcase = await open(testUser());
+    expect(showcase.watch).not.toHaveBeenCalled();
+    expect(page.textContent).not.toContain('not published');
   });
 
   it('shows nothing about the inventory until it is used', async () => {
@@ -141,7 +179,7 @@ describe('HomePage', () => {
   });
 
   it('lists what to order, with the order ready for WhatsApp', async () => {
-    await open(testUser(), 'en', false, [
+    await open(testUser(), 'en', someInvoices, [
       testStock({ id: 'mango', qty: 0, min: 6 }),
       testStock({ id: 'leek', qty: 9, min: 4 }),
     ]);
