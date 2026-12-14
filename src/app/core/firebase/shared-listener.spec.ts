@@ -1,7 +1,6 @@
 import { type DestroyRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { ClientsService } from '../clients/clients.service';
-import { EstimatesService } from '../estimates/estimates.service';
 import { InvoicesService } from '../invoices/invoices.service';
 import { FIREBASE_AUTH } from './firebase.providers';
 import { FirestoreLoader } from './firestore.loader';
@@ -17,7 +16,7 @@ const snapOf = (rows: Record<string, unknown>[]) => ({
   docs: rows.map((r) => ({ id: String(r['id']), data: () => r })),
 });
 
-describe('Shared listeners for clients, estimates and invoices', () => {
+describe('Shared listeners for clients and invoices', () => {
   let emitSnap: (snap: unknown) => void;
   const onSnapshot = vi.fn((_q: unknown, next: (snap: unknown) => void) => {
     emitSnap = next;
@@ -61,18 +60,6 @@ describe('Shared listeners for clients, estimates and invoices', () => {
   it('reads clients from the server when no page has them open', async () => {
     const service = TestBed.inject(ClientsService);
     expect(await service.nameTaken('Nadie')).toBe(false);
-    expect(getDocs).toHaveBeenCalledTimes(1);
-  });
-
-  it('suggests the next estimate number from the live list, and asks the server on a retry', async () => {
-    const service = TestBed.inject(EstimatesService);
-    service.watchAll(page().ref);
-    await vi.waitFor(() => expect(onSnapshot).toHaveBeenCalledTimes(1));
-    emitSnap(snapOf([{ id: 'e1', number: 'PF-2026-1027', date: '2026-12-01', lines: [] }]));
-
-    expect(await service.nextNumber(2026)).toBe('PF-2026-1028');
-    expect(getDocs).not.toHaveBeenCalled();
-    await service.nextNumber(2026, true);
     expect(getDocs).toHaveBeenCalledTimes(1);
   });
 

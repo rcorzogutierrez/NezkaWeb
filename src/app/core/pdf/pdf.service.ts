@@ -19,36 +19,15 @@ export class PdfService {
   private readonly products = inject(ProductsService);
   private brand: Promise<BrandImages> | null = null;
 
-  /** The proforma of an estimate, with the client's address and (in color) the photos. */
-  proforma(estimate: Estimate, layout: PdfLayout = 'full'): Promise<Blob> {
-    return this.proformas([estimate], layout);
+  /** An invoice: the client's address, its lines, and P.O., terms, due date and ship to. */
+  invoice(invoice: Invoice, layout: PdfLayout = 'full'): Promise<Blob> {
+    return this.invoices([invoice], layout);
   }
 
-  /** Several proformas in one PDF, each starting on its own page, in the given order. */
-  async proformas(list: readonly Estimate[], layout: PdfLayout = 'full'): Promise<Blob> {
-    const estimates = await this.linked(list);
-    const clientIds = [...new Set(estimates.map((e) => e.clientId).filter(Boolean))];
-    const [lazy, brand, clients, photos] = await Promise.all([
-      import('./pdf.lazy'),
-      this.brandImages(),
-      Promise.all(clientIds.map((id) => this.clients.get(id).catch(() => null))),
-      layout === 'simple'
-        ? new Map<string, PdfImage>()
-        : this.photos(estimates.flatMap((e) => e.lines.map((l) => l.productId).filter(Boolean))),
-    ]);
-    const byId = new Map(clientIds.map((id, i) => [id, clients[i] ?? null]));
-    const inputs = estimates.map((estimate) => ({
-      estimate,
-      client: byId.get(estimate.clientId) ?? null,
-      photos,
-    }));
-    return lazy.proformasPdf(inputs, brand, layout);
-  }
-
-  /** An invoice, drawn like its estimate's proforma plus P.O., terms, due date and ship to. */
-  async invoice(invoice: Invoice, layout: PdfLayout = 'full'): Promise<Blob> {
-    const asEstimate: Estimate = {
-      id: invoice.estimateId,
+  /** Several invoices in one PDF, each starting on its own page, in the given order. */
+  async invoices(list: readonly Invoice[], layout: PdfLayout = 'full'): Promise<Blob> {
+    const asDocuments: Estimate[] = list.map((invoice) => ({
+      id: invoice.id,
       number: invoice.number,
       clientId: invoice.clientId,
       clientName: invoice.clientName,
@@ -60,24 +39,30 @@ export class PdfService {
       lines: invoice.lines,
       totalBoxes: invoice.totalBoxes,
       total: invoice.total,
-    };
-    const [estimate] = await this.linked([asEstimate]);
-    const [lazy, brand, client, photos] = await Promise.all([
+    }));
+    const documents = await this.linked(asDocuments);
+    const clientIds = [...new Set(documents.map((d) => d.clientId).filter(Boolean))];
+    const [lazy, brand, clients, photos] = await Promise.all([
       import('./pdf.lazy'),
       this.brandImages(),
-      estimate.clientId ? this.clients.get(estimate.clientId).catch(() => null) : null,
+      Promise.all(clientIds.map((id) => this.clients.get(id).catch(() => null))),
       layout === 'simple'
         ? new Map<string, PdfImage>()
-        : this.photos(estimate.lines.map((l) => l.productId).filter(Boolean)),
+        : this.photos(documents.flatMap((d) => d.lines.map((l) => l.productId).filter(Boolean))),
     ]);
-    const extras = {
-      poNumber: invoice.poNumber,
-      terms: invoice.terms,
-      dueDate: invoice.dueDate,
-      shipTo: invoice.shipTo,
-      estimateNumber: invoice.estimateNumber,
-    };
-    return lazy.proformasPdf([{ estimate, client, photos, invoice: extras }], brand, layout);
+    const byId = new Map(clientIds.map((id, i) => [id, clients[i] ?? null]));
+    const inputs = documents.map((estimate, i) => ({
+      estimate,
+      client: byId.get(estimate.clientId) ?? null,
+      photos,
+      invoice: {
+        poNumber: list[i].poNumber,
+        terms: list[i].terms,
+        dueDate: list[i].dueDate,
+        shipTo: list[i].shipTo,
+      },
+    }));
+    return lazy.proformasPdf(inputs, brand, layout);
   }
 
   /** The catalog of the given products, in that order, with or without prices. */
@@ -127,7 +112,7 @@ export class PdfService {
     setTimeout(() => URL.revokeObjectURL(url), 10 * 60_000);
   }
 
-  /** Estimates whose lines lost their product get it back, so the PDF shows the photos. */
+  /** Lines that lost their product get it back, so the PDF shows the photos. */
   private async linked(estimates: readonly Estimate[]): Promise<readonly Estimate[]> {
     if (estimates.every((e) => e.lines.every((l) => l.productId))) return estimates;
     const products = await this.products.list().catch(() => []);

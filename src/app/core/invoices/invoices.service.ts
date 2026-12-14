@@ -1,5 +1,6 @@
 import { DestroyRef, Service, inject } from '@angular/core';
-import type { Estimate } from '../estimates/estimate';
+import type { Client } from '../clients/client';
+import { totals } from '../estimates/estimate';
 import { FIREBASE_AUTH } from '../firebase/firebase.providers';
 import { FirestoreLoader } from '../firebase/firestore.loader';
 import { SharedListener } from '../firebase/shared-listener';
@@ -9,7 +10,6 @@ import {
   type InvoiceData,
   InvoiceNumberTakenError,
   compareInvoices,
-  invoiceFromEstimate,
   nextInvoiceNumber,
   normalizeInvoice,
   toInvoice,
@@ -47,17 +47,7 @@ export class InvoicesService {
     return snap.exists() ? toInvoice(snap.id, snap.data()) : null;
   }
 
-  /** The invoice made from an estimate, if there is one. */
-  async forEstimate(estimateId: string): Promise<Invoice | null> {
-    const { db, collection, getDocs, query, where } = await this.firestore.load();
-    const snap = await getDocs(
-      query(collection(db, INVOICES_COLLECTION), where('estimateId', '==', estimateId)),
-    );
-    const first = snap.docs[0];
-    return first ? toInvoice(first.id, first.data()) : null;
-  }
-
-  /** The next free number. A number taken meanwhile is caught by `createFromEstimate`. */
+  /** The next free number. A number taken meanwhile is caught by `create`. */
   async nextNumber(): Promise<string> {
     const loaded = this.live.current();
     if (loaded) return nextInvoiceNumber(loaded.map((i) => i.id));
@@ -67,22 +57,22 @@ export class InvoicesService {
   }
 
   /**
-   * Turns an estimate into a new invoice with the next number. If someone takes that number at
-   * the same moment, it tries the following one. Returns the new invoice's number (its id).
+   * Saves a new invoice with the next number. If someone takes that number at the same moment,
+   * it tries the following one. Returns the new invoice's number (its id).
    */
-  async createFromEstimate(estimate: Estimate): Promise<string> {
+  async create(data: InvoiceData, client: Client): Promise<string> {
     const { db, doc, runTransaction, serverTimestamp } = await this.firestore.load();
     const uid = this.auth.currentUser?.uid ?? null;
+    const values = this.toDocument(data, client);
     let number = await this.nextNumber();
     for (let attempt = 0; ; attempt++) {
       const ref = doc(db, INVOICES_COLLECTION, number);
-      const values = invoiceFromEstimate(estimate, number);
       try {
         await runTransaction(db, async (tx) => {
           if ((await tx.get(ref)).exists()) throw new InvoiceNumberTakenError(number);
           tx.set(ref, {
             ...values,
-            lines: values.lines.map((l) => ({ ...l })),
+            number,
             createdAt: serverTimestamp(),
             createdBy: uid,
             updatedAt: serverTimestamp(),
@@ -97,13 +87,35 @@ export class InvoicesService {
     }
   }
 
-  async update(id: string, data: InvoiceData): Promise<void> {
+  /**
+   * Saves the changes. A paid invoice (`headerOnly`) keeps its client, lines and totals: only
+   * the printed details and the status change, as the rules require.
+   */
+  async update(id: string, data: InvoiceData, client: Client, headerOnly = false): Promise<void> {
     const { db, doc, updateDoc, serverTimestamp } = await this.firestore.load();
+    const values = this.toDocument(data, client);
+    const { date, reference, poNumber, terms, dueDate, shipTo, status, notes } = values;
     await updateDoc(doc(db, INVOICES_COLLECTION, id), {
-      ...normalizeInvoice(data),
+      ...(headerOnly
+        ? { date, reference, poNumber, terms, dueDate, shipTo, status, notes }
+        : values),
       updatedAt: serverTimestamp(),
       updatedBy: this.auth.currentUser?.uid ?? null,
     });
+  }
+
+  /** What gets stored: the data, the client's name and the totals the lists show. */
+  private toDocument(data: InvoiceData, client: Client) {
+    const clean = normalizeInvoice(data);
+    const sums = totals(clean.lines);
+    return {
+      ...clean,
+      lines: clean.lines.map((l) => ({ ...l })),
+      clientName: client.name,
+      clientBranch: client.branch,
+      totalBoxes: sums.boxes,
+      total: sums.total,
+    };
   }
 
   /** Administrators only (enforced by the rules). */

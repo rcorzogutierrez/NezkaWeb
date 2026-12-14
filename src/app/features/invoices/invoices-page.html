@@ -1,13 +1,19 @@
-<header class="max-w-2xl">
-  <h1 class="text-[1.75rem] leading-tight font-bold tracking-tight text-ink">
-    {{ t().invoices.title }}
-  </h1>
-  <p class="mt-1.5 text-base text-ink-muted">{{ t().invoices.intro }}</p>
+<header class="flex flex-wrap items-end justify-between gap-4">
+  <div class="max-w-2xl">
+    <h1 class="text-[1.75rem] leading-tight font-bold tracking-tight text-ink">
+      {{ t().invoices.title }}
+    </h1>
+    <p class="mt-1.5 text-base text-ink-muted">{{ t().invoices.intro }}</p>
+  </div>
+  <a routerLink="new" class="btn-primary max-sm:w-full">
+    <svg lucidePlus class="size-[1.125rem]" aria-hidden="true"></svg>
+    {{ t().invoices.new }}
+  </a>
 </header>
 
 <div aria-live="polite" class="mt-6 empty:hidden">
   @if (pdfFailed()) {
-    <app-form-alert>{{ t().estimates.pdfFailed }}</app-form-alert>
+    <app-form-alert>{{ t().invoices.pdfFailed }}</app-form-alert>
   }
 </div>
 
@@ -48,18 +54,82 @@
           <p class="mx-auto mt-1.5 max-w-[46ch] text-[0.9375rem] leading-relaxed text-ink-muted">
             {{ t().invoices.emptyBody }}
           </p>
-          <a routerLink="/estimates" class="btn-secondary mt-6">{{ t().invoices.toEstimates }}</a>
+          <a routerLink="new" class="btn-primary mt-6">
+            <svg lucidePlus class="size-[1.125rem]" aria-hidden="true"></svg>
+            {{ t().invoices.new }}
+          </a>
         </div>
       } @else if (shown().length === 0) {
         <p class="px-6 py-10 text-center text-[0.9375rem] text-ink-muted">
           {{ t().invoices.noMatches }}
         </p>
       } @else {
+        @if (markedShown().length; as n) {
+          <div
+            class="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-line bg-brand-50/60 px-4 py-2.5 sm:px-5"
+            role="region"
+            [attr.aria-label]="t().invoices.markedRegion"
+          >
+            <p class="mr-auto text-sm font-semibold text-ink" aria-live="polite">
+              {{ t().invoices.marked(n) }}
+            </p>
+            <button
+              type="button"
+              class="btn-ghost"
+              [attr.aria-busy]="busyId() === 'marked'"
+              [disabled]="busyId() !== null"
+              (click)="markedPdf('download')"
+            >
+              @if (busyId() === 'marked') {
+                <svg lucideLoaderCircle class="size-4 animate-spin" aria-hidden="true"></svg>
+              } @else {
+                <svg lucideFileDown class="size-4" aria-hidden="true"></svg>
+              }
+              {{ t().invoices.markedDownload }}
+            </button>
+            <button
+              type="button"
+              class="btn-ghost"
+              [disabled]="busyId() !== null"
+              (click)="markedPdf('open')"
+            >
+              <svg lucideExternalLink class="size-4" aria-hidden="true"></svg>
+              {{ t().invoices.markedOpen }}
+            </button>
+            <button type="button" class="btn-ghost" (click)="markAll(false)">
+              <svg lucideX class="size-4" aria-hidden="true"></svg>
+              {{ t().invoices.markedClear }}
+            </button>
+          </div>
+        }
+        <label
+          class="flex min-h-11 w-fit cursor-pointer items-center gap-3 border-b border-line px-4 text-sm font-semibold text-ink-muted select-none sm:px-5"
+        >
+          <input
+            type="checkbox"
+            class="size-4 cursor-pointer accent-brand-600 pointer-coarse:size-6"
+            [checked]="allMarked()"
+            [indeterminate]="markedShown().length > 0 && !allMarked()"
+            (change)="markAll($any($event.target).checked)"
+          />
+          {{ t().invoices.markAll }}
+        </label>
         <ul #list tabindex="-1" class="scroll-mt-4 divide-y divide-line outline-hidden">
           @for (i of pageRows(); track i.id) {
             <li
               class="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 max-lg:relative max-lg:active:bg-brand-50/60 sm:px-5"
             >
+              <label
+                class="relative z-10 -my-2.5 -ml-2.5 inline-grid shrink-0 cursor-pointer place-items-center p-2.5"
+              >
+                <input
+                  type="checkbox"
+                  class="size-4 cursor-pointer accent-brand-600 pointer-coarse:size-6"
+                  [checked]="isMarked(i.id)"
+                  [attr.aria-label]="t().invoices.markNamed(i.number)"
+                  (change)="toggleMark(i.id, $any($event.target).checked)"
+                />
+              </label>
               <div class="min-w-0 flex-1 basis-56">
                 <a
                   [routerLink]="i.id"
@@ -67,7 +137,8 @@
                   >{{ t().invoices.numbered(i.number) }}</a
                 >
                 <p class="truncate text-sm text-ink-muted">
-                  {{ i.clientName }} · {{ date(i.date) }} · {{ i.estimateNumber }}
+                  {{ i.clientName }} · {{ date(i.date)
+                  }}{{ i.reference ? ' · ' + i.reference : '' }}
                 </p>
               </div>
               <span

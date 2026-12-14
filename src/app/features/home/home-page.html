@@ -9,8 +9,7 @@
     class="grid w-full grid-cols-2 gap-2.5 sm:flex sm:w-auto sm:flex-wrap"
     [attr.aria-label]="t().home.quickActions"
   >
-    <!-- Until invoices can be made directly, a new invoice starts as an estimate. -->
-    <a routerLink="/estimates/new" class="btn-primary col-span-2">
+    <a routerLink="/invoices/new" class="btn-primary col-span-2">
       <svg lucideFilePlus class="size-[1.125rem]" aria-hidden="true"></svg>
       {{ t().home.newInvoice }}
     </a>
@@ -154,7 +153,7 @@
             <p class="mx-auto max-w-[42ch] text-[0.9375rem] text-ink-muted">
               {{ t().home.recentEmpty }}
             </p>
-            <a routerLink="/estimates/new" class="btn-primary mt-5">
+            <a routerLink="/invoices/new" class="btn-primary mt-5">
               <svg lucideFilePlus class="size-[1.125rem]" aria-hidden="true"></svg>
               {{ t().home.newInvoice }}
             </a>

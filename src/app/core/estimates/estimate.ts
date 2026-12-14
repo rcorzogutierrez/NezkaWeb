@@ -1,5 +1,4 @@
 import type { Timestamp } from 'firebase/firestore';
-import { fold } from '../clients/client';
 import type { Produce } from '../produce/produce';
 import { type Product, type WeightUnit, isWeightUnit, productKey } from '../products/product';
 
@@ -56,7 +55,7 @@ export interface EstimateData {
   readonly lines: readonly EstimateLine[];
 }
 
-/** Document `estimates/{id}`: a proforma issued to a client. */
+/** What the PDF draws: an invoice passes as one (client, number, date, lines and totals). */
 export interface Estimate extends EstimateData {
   readonly id: string;
   /** Copied from the client when saving, so lists and PDFs need no extra reads. */
@@ -68,51 +67,8 @@ export interface Estimate extends EstimateData {
   readonly updatedAt?: Timestamp;
 }
 
-export const ESTIMATES_COLLECTION = 'estimates';
-
-/**
- * One document per estimate number, keyed by the number in lower case, holding the id of the
- * estimate that owns it. The rules only accept an estimate whose number is reserved for it, so
- * two estimates can never share a number, even when two people save at the same moment.
- */
-export const ESTIMATE_NUMBERS_COLLECTION = 'estimateNumbers';
-
-/** The id of a number's reservation document: the same number, ignoring case. */
-export function numberKey(number: string): string {
-  return number.trim().toLowerCase();
-}
-
-/** The rules need a number that starts with a letter or digit and has no "/". */
-export function isValidNumber(number: string): boolean {
-  return /^[A-Za-z0-9][^/]*$/.test(number.trim());
-}
-
-/** Thrown by `EstimatesService.save` when another estimate already has the number. */
-export class EstimateNumberTakenError extends Error {
-  constructor(readonly number: string) {
-    super(`Estimate number taken: ${number}`);
-    this.name = 'EstimateNumberTakenError';
-  }
-}
-
-/** Limits `firestore.rules` checks too. */
-export const ESTIMATE_MAX_LENGTH = { number: 30, reference: 200, notes: 2000 } as const;
 export const MAX_LINES = 300;
 export const MAX_BOXES = 1_000_000;
-
-const NUMBER_PREFIX = (year: number) => `PF-${year}-`;
-
-/** Next number in the PF-<year>-NNNN series; the desktop app started after 1000. */
-export function nextNumber(year: number, existing: readonly string[]): string {
-  const prefix = NUMBER_PREFIX(year);
-  const used = existing
-    .filter((n) => n.startsWith(prefix))
-    .map((n) => n.slice(prefix.length))
-    .filter((n) => /^\d+$/.test(n))
-    .map(Number);
-  const next = Math.max(1000, ...used) + 1;
-  return `${prefix}${String(next).padStart(4, '0')}`;
-}
 
 /** Today in the person's time zone, as `yyyy-mm-dd`. */
 export function todayIso(now = new Date()): string {
@@ -247,27 +203,6 @@ export function linkLines(
   );
 }
 
-/** Adds a product, or more boxes to its line when it is already on the estimate. */
-export function addProduct(
-  lines: readonly EstimateLine[],
-  product: Product,
-  boxes = 1,
-): EstimateLine[] {
-  const index = lines.findIndex((l) => l.productId === product.id);
-  if (index < 0) return [...lines, lineFromProduct(product, boxes)];
-  return lines.map((l, i) => (i === index ? { ...l, boxes: l.boxes + boxes } : l));
-}
-
-/** A rejected estimate no longer counts as quoted, like in the desktop app. */
-export function isActive(e: Pick<Estimate, 'status'>): boolean {
-  return e.status !== 'rejected';
-}
-
-/** Draft or sent: still waiting for the client. */
-export function isPending(e: Pick<Estimate, 'status'>): boolean {
-  return e.status === 'draft' || e.status === 'sent';
-}
-
 function text(data: Record<string, unknown>, key: string): string {
   const v = data[key];
   return typeof v === 'string' ? v : '';
@@ -297,86 +232,22 @@ export function toLine(data: Record<string, unknown>): EstimateLine {
   };
 }
 
-export function toEstimate(id: string, data: Record<string, unknown>): Estimate {
-  const status = data['status'] as EstimateStatus;
-  const lines = Array.isArray(data['lines'])
-    ? (data['lines'] as Record<string, unknown>[]).map(toLine)
-    : [];
-  const sums = totals(lines);
-  return {
-    id,
-    number: text(data, 'number'),
-    clientId: text(data, 'clientId'),
-    clientName: text(data, 'clientName'),
-    clientBranch: text(data, 'clientBranch'),
-    date: text(data, 'date'),
-    reference: text(data, 'reference'),
-    status: ESTIMATE_STATUSES.includes(status) ? status : 'draft',
-    notes: text(data, 'notes'),
-    lines,
-    totalBoxes: sums.boxes,
-    total: sums.total,
-    createdAt: data['createdAt'] as Timestamp | undefined,
-    updatedAt: data['updatedAt'] as Timestamp | undefined,
-  };
-}
-
-/** Text trimmed, boxes whole, prices in cents: what gets stored. */
-export function normalizeEstimate(data: EstimateData): EstimateData {
-  return {
-    number: data.number.trim(),
-    clientId: data.clientId,
-    date: data.date,
-    reference: data.reference.trim(),
-    status: data.status,
-    notes: data.notes.trim(),
-    lines: data.lines.map((l) => ({
-      kind: l.kind,
-      productId: l.productId,
-      produceId: l.produceId,
-      ref: l.ref,
-      description: l.description,
-      upc: l.upc,
-      size: l.size,
-      pack: l.pack,
-      boxes: Math.round(l.boxes),
-      pricePerBox: Math.round(l.pricePerBox * 100) / 100,
-      pricePerUnit: Math.round((l.pricePerUnit || 0) * 100) / 100,
-      listPrice: Math.round((l.listPrice || 0) * 100) / 100,
-      boxWeight: l.boxWeight || 0,
-      boxWeightUnit: l.boxWeightUnit ?? 'lb',
-    })),
-  };
-}
-
-/** Number, client, reference, or any product's description, ref or UPC. */
-export function matchesEstimateSearch(e: Estimate, search: string): boolean {
-  const words = fold(search).split(/\s+/).filter(Boolean);
-  if (!words.length) return true;
-  const haystack = fold(
-    [
-      e.number,
-      e.clientName,
-      e.clientBranch,
-      e.reference,
-      ...e.lines.flatMap((l) => [l.ref, l.description, l.upc]),
-    ].join(' '),
-  );
-  return words.every((w) => haystack.includes(w));
-}
-
-/** Newest first: by date, then by number. */
-export function compareEstimates(a: Estimate, b: Estimate): number {
-  return b.date.localeCompare(a.date) || b.number.localeCompare(a.number);
-}
-
-/** `Invoice_PF-2026-1028_Tree Logistics.pdf`: the document is printed as an invoice. */
-export function proformaFileName(e: Pick<Estimate, 'number' | 'clientName'>): string {
-  const safe = (s: string) => s.replace(/[\\/:*?"<>|]+/g, '').trim();
-  return `Invoice_${safe(e.number)}_${safe(e.clientName) || 'client'}.pdf`;
-}
-
-/** Several in one file: `Invoices_2026-11-24.pdf`. */
-export function proformasFileName(date: string): string {
-  return `Invoices_${date}.pdf`;
+/** Boxes whole, prices in cents: how lines are stored. */
+export function normalizeLines(lines: readonly EstimateLine[]): EstimateLine[] {
+  return lines.map((l) => ({
+    kind: l.kind,
+    productId: l.productId,
+    produceId: l.produceId,
+    ref: l.ref,
+    description: l.description,
+    upc: l.upc,
+    size: l.size,
+    pack: l.pack,
+    boxes: Math.round(l.boxes),
+    pricePerBox: Math.round(l.pricePerBox * 100) / 100,
+    pricePerUnit: Math.round((l.pricePerUnit || 0) * 100) / 100,
+    listPrice: Math.round((l.listPrice || 0) * 100) / 100,
+    boxWeight: l.boxWeight || 0,
+    boxWeightUnit: l.boxWeightUnit ?? 'lb',
+  }));
 }

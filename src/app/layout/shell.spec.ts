@@ -63,7 +63,6 @@ describe('Shell', () => {
     expect(navLabels()).toEqual([
       'Home',
       'Clients',
-      'Estimates',
       'Invoices',
       'Products',
       'Catalog',
@@ -106,7 +105,6 @@ describe('Shell', () => {
     expect(navLabels()).toEqual([
       'Inicio',
       'Clientes',
-      'Estimados',
       'Facturas',
       'Productos',
       'Catálogo',

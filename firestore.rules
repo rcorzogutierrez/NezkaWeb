@@ -83,7 +83,7 @@ service cloud.firestore {
 
       // Admins remove someone else from the app (their sign-in stays in Firebase Auth, which
       // only the console or the Admin SDK can delete). Nobody deletes themselves, so the admin
-      // doing it is always left. Estimates keep the author's id.
+      // doing it is always left. Invoices keep the author's id.
       allow delete: if isAdmin() && uid != request.auth.uid;
     }
 
@@ -377,88 +377,19 @@ service cloud.firestore {
       allow delete: if docId == 'nezka' && isAdmin();
     }
 
-    // Estimates (proformas): every active user reads, creates and edits them; only
-    // administrators delete. Lines are a list of product snapshots; the app checks each line.
-    function validEstimate(data) {
-      return data.keys().hasOnly(['number', 'clientId', 'clientName', 'clientBranch', 'date',
-          'reference', 'status', 'notes', 'lines', 'totalBoxes', 'total',
-          'createdAt', 'createdBy', 'updatedAt', 'updatedBy'])
-        && data.number is string && data.number.size() > 0 && data.number.size() <= 30
-        && data.number.matches('^[A-Za-z0-9][^/]*$')
+    // Estimates (proformas) were dropped on 14 Dec 2026: invoices are made directly. Their old
+    // collections, estimates and estimateNumbers, are no longer readable or writable.
+
+    // Invoices: the document id is the invoice number (digits, the company's own series), so
+    // numbers never repeat. Every active user reads, creates and edits them; admins delete.
+    // While open, everything can change; once paid, the client, lines and totals stay as they are.
+    function validInvoice(id, data) {
+      return data.keys().hasOnly(['number', 'clientId', 'clientName', 'clientBranch',
+          'reference', 'lines', 'totalBoxes', 'total', 'date', 'poNumber', 'terms', 'dueDate',
+          'shipTo', 'status', 'notes', 'createdAt', 'createdBy', 'updatedAt', 'updatedBy'])
+        && data.number == id && id.matches('^[0-9]{1,12}$')
         && data.clientId is string && data.clientId.size() > 0
         && exists(/databases/$(database)/documents/clients/$(data.clientId))
-        && shortText(data, 'clientName', 200)
-        && shortText(data, 'clientBranch', 200)
-        && data.date is string && data.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
-        && shortText(data, 'reference', 200)
-        && data.status in ['draft', 'sent', 'accepted', 'rejected']
-        && shortText(data, 'notes', 2000)
-        && data.lines is list && data.lines.size() > 0 && data.lines.size() <= 300
-        && data.totalBoxes is int && data.totalBoxes > 0
-        && data.total is number && data.total >= 0
-        && data.updatedAt == request.time
-        && data.updatedBy == request.auth.uid;
-    }
-
-    function estimatePath(id) {
-      return /databases/$(database)/documents/estimates/$(id);
-    }
-
-    function numberPath(number) {
-      return /databases/$(database)/documents/estimateNumbers/$(number.lower());
-    }
-
-    // The estimate's number is reserved for it in the same write (see estimateNumbers).
-    function ownsNumber(estimateId, number) {
-      return existsAfter(numberPath(number))
-        && getAfter(numberPath(number)).data.estimateId == estimateId;
-    }
-
-    match /estimates/{estimateId} {
-      allow read: if isActive();
-      allow create: if isActive()
-        && validEstimate(request.resource.data)
-        && ownsNumber(estimateId, request.resource.data.number)
-        && request.resource.data.createdAt == request.time
-        && request.resource.data.createdBy == request.auth.uid;
-      allow update: if isActive()
-        && validEstimate(request.resource.data)
-        && ownsNumber(estimateId, request.resource.data.number)
-        && request.resource.data.createdAt == resource.data.createdAt
-        && request.resource.data.createdBy == resource.data.createdBy;
-      allow delete: if isAdmin();
-    }
-
-    // Estimate numbers: one document per number (its id is the number in lower case) that
-    // names the estimate owning it. A reservation is created only together with that estimate,
-    // never changed, and removed only when the estimate no longer has that number. So two
-    // estimates can never share a number, even when two people save at once.
-    match /estimateNumbers/{key} {
-      allow get: if isActive();
-      allow create: if isActive()
-        && request.resource.data.keys().hasOnly(['estimateId'])
-        && request.resource.data.estimateId is string
-        && existsAfter(estimatePath(request.resource.data.estimateId))
-        && getAfter(estimatePath(request.resource.data.estimateId)).data.number.lower() == key;
-      allow update: if false;
-      allow delete: if isActive()
-        && (!existsAfter(estimatePath(resource.data.estimateId))
-          || getAfter(estimatePath(resource.data.estimateId)).data.number.lower() != key);
-    }
-
-    // Invoices: made from an accepted estimate, whose client and lines they copy. The document
-    // id is the invoice number (digits, the company's own series), so numbers never repeat.
-    // Every active user reads, creates and edits the header (date, P.O., terms, due date,
-    // ship to, status, notes); the client, lines and totals stay as created. Admins delete.
-    function validInvoice(id, data) {
-      return data.keys().hasOnly(['number', 'estimateId', 'estimateNumber', 'clientId',
-          'clientName', 'clientBranch', 'reference', 'lines', 'totalBoxes', 'total', 'date',
-          'poNumber', 'terms', 'dueDate', 'shipTo', 'status', 'notes',
-          'createdAt', 'createdBy', 'updatedAt', 'updatedBy'])
-        && data.number == id && id.matches('^[0-9]{1,12}$')
-        && data.estimateId is string && data.estimateId.size() > 0
-        && shortText(data, 'estimateNumber', 30)
-        && data.clientId is string && data.clientId.size() > 0
         && shortText(data, 'clientName', 200)
         && shortText(data, 'clientBranch', 200)
         && shortText(data, 'reference', 200)
@@ -480,13 +411,16 @@ service cloud.firestore {
       allow read: if isActive();
       allow create: if isActive()
         && validInvoice(invoiceId, request.resource.data)
-        && exists(/databases/$(database)/documents/estimates/$(request.resource.data.estimateId))
         && request.resource.data.createdAt == request.time
         && request.resource.data.createdBy == request.auth.uid;
       allow update: if isActive()
         && validInvoice(invoiceId, request.resource.data)
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['date', 'poNumber',
-            'terms', 'dueDate', 'shipTo', 'status', 'notes', 'updatedAt', 'updatedBy']);
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.createdBy == resource.data.createdBy
+        && (resource.data.status == 'open'
+          || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['date',
+            'reference', 'poNumber', 'terms', 'dueDate', 'shipTo', 'status', 'notes',
+            'updatedAt', 'updatedBy']));
       allow delete: if isAdmin();
     }
 

@@ -14,7 +14,7 @@ const productForm = () => import('./features/products/product-form').then((m) =>
 
 const produceForm = () => import('./features/produce/produce-form').then((m) => m.ProduceForm);
 
-const estimateForm = () => import('./features/estimates/estimate-form').then((m) => m.EstimateForm);
+const invoiceForm = () => import('./features/invoices/invoice-form').then((m) => m.InvoiceForm);
 
 /**
  * Every URL is in English. `title` holds a key under `nav`/`auth` that PageTitleStrategy
@@ -103,19 +103,6 @@ export const routes: Routes = [
         ],
       },
       {
-        path: 'estimates',
-        children: [
-          {
-            path: '',
-            title: 'nav.estimates',
-            loadComponent: () =>
-              import('./features/estimates/estimates-page').then((m) => m.EstimatesPage),
-          },
-          { path: 'new', title: 'estimates.form.newTitle', loadComponent: estimateForm },
-          { path: ':id', title: 'estimates.form.editTitle', loadComponent: estimateForm },
-        ],
-      },
-      {
         path: 'invoices',
         children: [
           {
@@ -124,12 +111,8 @@ export const routes: Routes = [
             loadComponent: () =>
               import('./features/invoices/invoices-page').then((m) => m.InvoicesPage),
           },
-          {
-            path: ':id',
-            title: 'invoices.details',
-            loadComponent: () =>
-              import('./features/invoices/invoice-form').then((m) => m.InvoiceForm),
-          },
+          { path: 'new', title: 'invoices.form.newTitle', loadComponent: invoiceForm },
+          { path: ':id', title: 'invoices.form.editTitle', loadComponent: invoiceForm },
         ],
       },
       {

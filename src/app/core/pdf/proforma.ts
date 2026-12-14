@@ -37,8 +37,6 @@ export interface InvoiceExtras {
   /** ISO date. */
   readonly dueDate: string;
   readonly shipTo: string;
-  /** The estimate it came from. */
-  readonly estimateNumber: string;
 }
 
 export interface ProformaInput {

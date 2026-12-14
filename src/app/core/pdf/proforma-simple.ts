@@ -202,14 +202,13 @@ function heading(p: Painter, input: ProformaInput, brand: BrandImages): number {
   return 96;
 }
 
-/** P.O., Terms, Due Date and Estimate, on the right under the addresses, like the paper one. */
+/** P.O., Terms and Due Date, on the right under the addresses, like the paper one. */
 function invoiceTable(p: Painter, input: ProformaInput, y: number): number {
   const invoice = input.invoice!;
   const cells: [string, string][] = [
     ['P.O. No.', invoice.poNumber],
     ['Terms', invoice.terms],
     ['Due Date', displayDate(invoice.dueDate, 'en')],
-    ['Estimate', invoice.estimateNumber],
   ];
   const w = 90;
   const x0 = PAGE_W - MARGIN - cells.length * w;

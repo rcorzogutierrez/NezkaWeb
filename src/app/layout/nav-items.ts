@@ -1,7 +1,6 @@
 import {
   LucideBookOpen,
   LucideCarrot,
-  LucideFileText,
   LucideGlobe,
   LucideHistory,
   LucideHouse,
@@ -30,7 +29,7 @@ export interface NavGroup {
 }
 
 /**
- * Clients, estimates and invoices are shared; then each business has its own group: Nezka (branded
+ * Clients and invoices are shared; then each business has its own group: Nezka (branded
  * products with photo and UPC) and Produce (fresh fruits and vegetables).
  */
 export const NAV_GROUPS: readonly NavGroup[] = [
@@ -38,7 +37,6 @@ export const NAV_GROUPS: readonly NavGroup[] = [
     items: [
       { path: '/', label: 'home', icon: LucideHouse, exact: true },
       { path: '/clients', label: 'clients', icon: LucideUsers },
-      { path: '/estimates', label: 'estimates', icon: LucideFileText },
       { path: '/invoices', label: 'invoices', icon: LucideReceipt },
     ],
   },
