@@ -4,7 +4,7 @@
 
 ### NezkaWeb
 
-Clientes, productos y proformas de **Elpidio Jr. Produce Co.**, desde cualquier dispositivo.
+Clientes, productos, proformas, facturas e inventario de **Elpidio Jr. Produce Co.**, desde cualquier dispositivo.
 
 [**nezka-web.web.app**](https://nezka-web.web.app)
 
@@ -27,16 +27,20 @@ NezkaWeb es la versión web de [nezka-invoice](https://github.com/rcorzogutierre
 
 ## Qué hace
 
-|                        |                                                                                                                                                                                                   |
-| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Inicio**             | Saludo, totales del año, estimados recientes, clientes con más cotizado, productos nuevos y lo que está pendiente (borradores, estimados sin respuesta, datos que faltan).                        |
-| **Clientes**           | Lista con búsqueda y filtros, formulario completo, aviso de nombres repetidos e importación desde QuickBooks (Excel, CSV o IIF) con vista previa.                                                 |
-| **Productos**          | Catálogo con foto, Ref., UPC, tamaño, pack, cajas por pallet y precio por caja y por unidad. Filtro de datos faltantes y exportación a Excel para el proveedor.                                   |
-| **Estimados**          | Proformas con la serie `PF-año-número`, estados (borrador, enviado, aceptado, rechazado) y PDF con el mismo formato de siempre, uno o varios a la vez.                                            |
-| **Catálogo**           | PDF del catálogo con fotos, con o sin precios, eligiendo qué productos entran.                                                                                                                    |
-| **Usuarios**           | Solo administradores. Alta con contraseña temporal o por correo, roles, activar o desactivar y borrar cuentas.                                                                                    |
-| **Español e inglés**   | Se cambia en cualquier momento desde el menú o la pantalla de acceso.                                                                                                                             |
-| **App en el teléfono** | Se instala desde el navegador (Android: «Instalar app»; iPhone: Compartir › «Agregar a inicio») y abre a pantalla completa con su ícono. Avisa cuando hay versión nueva y cuando no hay internet. |
+|                        |                                                                                                                                                                                                                                                                                                           |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Inicio**             | Saludo, totales del año, estimados recientes, clientes con más cotizado, productos nuevos, inventario de Produce y lo que está pendiente (borradores, estimados sin respuesta, datos que faltan).                                                                                                         |
+| **Clientes**           | Lista con búsqueda y filtros, formulario completo, aviso de nombres repetidos e importación desde QuickBooks (Excel, CSV o IIF) con vista previa.                                                                                                                                                         |
+| **Productos (Nezka)**  | Foto, Ref., Código de QuickBooks, UPC, categoría, tamaño (valor y unidad), pack, peso bruto por caja, cajas por pallet y precio por caja y por unidad. Búsqueda por Ref. exacta o Código, filtros de categoría y datos faltantes, Anterior/Siguiente en la ficha y exportación a Excel para el proveedor. |
+| **Estimados**          | Proformas con la serie `PF-año-número`, estados (borrador, enviado, aceptado, rechazado), líneas de Nezka por caja y de Produce por unidad, peso total en kg y lb, y PDF Completo (color, con fotos) o Simple (blanco y negro), uno o varios a la vez.                                                    |
+| **Facturas**           | Se crean desde un estimado aceptado y siguen el número de la empresa (121286 en adelante), con el mismo PDF Completo o Simple.                                                                                                                                                                            |
+| **Catálogo**           | Lista con detalle de cada producto y PDF con fotos, con o sin precios, por categoría y eligiendo qué productos entran. Se comparte por WhatsApp, correo o el menú del teléfono.                                                                                                                           |
+| **Produce**            | Frutas y vegetales frescos: precios con filtros e historial de cambios, lista de precios en PDF o como imagen y texto para WhatsApp.                                                                                                                                                                      |
+| **Inventario**         | Cajas de cada producto de Produce: entradas de mercancía, ventas importadas del informe de QuickBooks, conteos y movimientos.                                                                                                                                                                             |
+| **Página web**         | Publica los productos activos de Nezka (y, si quieres, su precio) en la sección Nezka de elpidiojrproduce.us, mostrando antes los cambios sin publicar.                                                                                                                                                   |
+| **Usuarios**           | Solo administradores. Alta con contraseña temporal o por correo, roles, activar o desactivar y borrar cuentas.                                                                                                                                                                                            |
+| **Español e inglés**   | Se cambia en cualquier momento desde el menú o la pantalla de acceso.                                                                                                                                                                                                                                     |
+| **App en el teléfono** | Se instala desde el navegador (Android: «Instalar app»; iPhone: Compartir › «Agregar a inicio») y abre a pantalla completa con su ícono. Avisa cuando hay versión nueva y cuando no hay internet.                                                                                                         |
 
 **Seguridad.** Se entra con correo y contraseña; no hay registro público. La sesión se cierra sola tras 15 minutos sin uso, con un aviso un minuto antes. Las reglas de Firestore y Storage protegen los datos, y Hosting envía una política de seguridad (CSP) que solo deja cargar código propio y hablar con Firebase. También apaga cámara, micrófono y ubicación (`Permissions-Policy`), aísla la ventana (`Cross-Origin-Opener-Policy`) y prueba Trusted Types en modo solo-reporte: hoy solo avisa en la consola, porque el registro del service worker todavía no pasa por una política.
 
@@ -47,7 +51,7 @@ NezkaWeb es la versión web de [nezka-invoice](https://github.com/rcorzogutierre
 - **Angular 22**: componentes standalone, sin zone.js, signals, Signal Forms y rutas con carga diferida.
 - **Firebase** con la librería oficial `firebase` (sin AngularFire): Auth, Firestore, Storage para las fotos y Hosting.
 - **Tailwind CSS v4** con los colores de la proforma: azul `#1e3f9e` y rojo `#d7191f`.
-- **jsPDF** para la proforma y el catálogo, generados en el navegador.
+- **jsPDF** para la proforma, la factura, el catálogo y la lista de precios, generados en el navegador.
 - Iconos de **Lucide**. Pruebas con **Vitest**, **ESLint** y **Prettier**.
 
 ---
@@ -109,9 +113,10 @@ La configuración web de Firebase (`src/environments/environment.ts`) no es secr
 ```
 src/app/
 ├─ core/        Servicios y lógica: auth, sesión, Firebase, clientes, productos,
-│               estimados, usuarios, inicio, PDF, Excel e idiomas
-├─ features/    Pantallas: inicio, clientes, productos, estimados, catálogo,
-│               usuarios y acceso
+│               estimados, facturas, produce, inventario, página web, usuarios,
+│               inicio, PDF, Excel e idiomas
+├─ features/    Pantallas: inicio, clientes, productos, estimados, facturas,
+│               catálogo, produce, inventario, página web, usuarios y acceso
 ├─ layout/      Marco de la app con el menú lateral
 └─ shared/ui/   Piezas de interfaz reutilizables
 firestore-tests/   Pruebas de las reglas de seguridad
