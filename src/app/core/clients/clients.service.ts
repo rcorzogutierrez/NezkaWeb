@@ -1,6 +1,7 @@
-import { DestroyRef, Service, inject, signal } from '@angular/core';
+import { DestroyRef, Service, inject } from '@angular/core';
 import { FIREBASE_AUTH } from '../firebase/firebase.providers';
 import { FirestoreLoader } from '../firebase/firestore.loader';
+import { SharedListener } from '../firebase/shared-listener';
 import {
   CLIENTS_COLLECTION,
   type Client,
@@ -16,43 +17,41 @@ export class ClientsService {
   private readonly auth = inject(FIREBASE_AUTH);
   private readonly firestore = inject(FirestoreLoader);
 
+  /** One listener shared by every page that shows clients (Clients, Home, the estimate form). */
+  private readonly live = new SharedListener<readonly Client[]>(
+    this.auth,
+    this.firestore,
+    ({ db, collection, onSnapshot }, next, fail) =>
+      onSnapshot(
+        collection(db, CLIENTS_COLLECTION),
+        (snap) =>
+          next(
+            snap.docs
+              .map((d) => toClient(d.id, d.data()))
+              .sort((a, b) => fold(a.name).localeCompare(fold(b.name))),
+          ),
+        fail,
+      ),
+  );
+
   /** Live list of clients, sorted by name, while the calling component is alive. */
   watchAll(destroyRef = inject(DestroyRef)) {
-    const clients = signal<readonly Client[] | undefined>(undefined);
-    const error = signal(false);
-    let stop: (() => void) | null = null;
-    let destroyed = false;
-    destroyRef.onDestroy(() => {
-      destroyed = true;
-      stop?.();
-    });
-    this.firestore.load().then(
-      ({ db, collection, onSnapshot }) => {
-        if (destroyed) return;
-        stop = onSnapshot(
-          collection(db, CLIENTS_COLLECTION),
-          (snap) =>
-            clients.set(
-              snap.docs
-                .map((d) => toClient(d.id, d.data()))
-                .sort((a, b) => fold(a.name).localeCompare(fold(b.name))),
-            ),
-          () => error.set(true),
-        );
-      },
-      () => error.set(true),
-    );
-    return { clients: clients.asReadonly(), error: error.asReadonly() };
+    const { value, error } = this.live.watch(destroyRef);
+    return { clients: value, error };
   }
 
   async get(id: string): Promise<Client | null> {
+    const loaded = this.live.current()?.find((c) => c.id === id);
+    if (loaded) return loaded;
     const { db, doc, getDoc } = await this.firestore.load();
     const snap = await getDoc(doc(db, CLIENTS_COLLECTION, id));
     return snap.exists() ? toClient(snap.id, snap.data()) : null;
   }
 
-  /** Every client, once (not live). */
+  /** Every client, once (not live). Uses the live list when a page already has it open. */
   async list(): Promise<Client[]> {
+    const loaded = this.live.current();
+    if (loaded) return [...loaded];
     const { db, collection, getDocs } = await this.firestore.load();
     const snap = await getDocs(collection(db, CLIENTS_COLLECTION));
     return snap.docs.map((d) => toClient(d.id, d.data()));
@@ -60,12 +59,8 @@ export class ClientsService {
 
   /** True when another client already has this name (ignoring case and accents). */
   async nameTaken(name: string, exceptId?: string): Promise<boolean> {
-    const { db, collection, getDocs } = await this.firestore.load();
     const wanted = fold(name);
-    const snap = await getDocs(collection(db, CLIENTS_COLLECTION));
-    return snap.docs.some(
-      (d) => d.id !== exceptId && fold(String(d.data()['name'] ?? '')) === wanted,
-    );
+    return (await this.list()).some((c) => c.id !== exceptId && fold(c.name) === wanted);
   }
 
   /** Saves a new client and returns its id. */

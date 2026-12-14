@@ -1,11 +1,11 @@
-import { DestroyRef, Service, type WritableSignal, inject, signal } from '@angular/core';
-import { onAuthStateChanged } from 'firebase/auth';
+import { DestroyRef, Service, inject } from '@angular/core';
 import type { DocumentReference, Transaction } from 'firebase/firestore';
 import { AuthService } from '../auth/auth.service';
 import { fold } from '../clients/client';
 import { todayIso } from '../estimates/estimate';
 import { FIREBASE_AUTH } from '../firebase/firebase.providers';
 import { FirestoreLoader } from '../firebase/firestore.loader';
+import { SharedListener } from '../firebase/shared-listener';
 import type { Produce } from '../produce/produce';
 import {
   type AdjustKind,
@@ -28,8 +28,6 @@ import {
 } from './inventory';
 import { type ItemMap, type SalesLine, itemKey, reportSpan } from './qb-sales';
 
-/** How long the shared listener stays open after the last page that uses it closes. */
-const KEEP_ALIVE_MS = 5 * 60_000;
 /**
  * Lines per transaction: each line writes a movement and its stock (and a sales line for
  * QuickBooks), and Firestore takes at most 500 writes at once.
@@ -37,16 +35,6 @@ const KEEP_ALIVE_MS = 5 * 60_000;
 const LINES_PER_TX = 120;
 /** Most movements loaded at once on the movements screen. */
 const MOVES_LIMIT = 2000;
-
-interface LiveStock {
-  readonly uid: string | undefined;
-  readonly stock: WritableSignal<ReadonlyMap<string, Stock> | undefined>;
-  readonly error: WritableSignal<boolean>;
-  users: number;
-  idle?: ReturnType<typeof setTimeout>;
-  stop: (() => void) | null;
-  closed: boolean;
-}
 
 /** One line of goods received. */
 export interface ReceiptLine {
@@ -101,60 +89,22 @@ export class InventoryService {
   private readonly session = inject(AuthService);
   private readonly firestore = inject(FirestoreLoader);
 
-  private live: LiveStock | null = null;
-
-  constructor() {
-    onAuthStateChanged(this.auth, (user) => {
-      if (this.live && user?.uid !== this.live.uid) this.close(this.live);
-    });
-  }
-
-  /**
-   * The stock of every item, by item id, while the calling component is alive. One listener
-   * shared by the inventory screens and the home page.
-   */
-  watchStock(destroyRef = inject(DestroyRef)) {
-    const live = (this.live ??= this.open());
-    live.users++;
-    clearTimeout(live.idle);
-    destroyRef.onDestroy(() => {
-      live.users--;
-      if (live.users > 0 || live !== this.live) return;
-      live.idle = setTimeout(() => this.close(live), KEEP_ALIVE_MS);
-    });
-    return { stock: live.stock.asReadonly(), error: live.error.asReadonly() };
-  }
-
-  private open(): LiveStock {
-    const live: LiveStock = {
-      uid: this.auth.currentUser?.uid,
-      stock: signal(undefined),
-      error: signal(false),
-      users: 0,
-      stop: null,
-      closed: false,
-    };
-    const fail = () => {
-      live.error.set(true);
-      if (this.live === live) this.live = null;
-      live.stop?.();
-    };
-    this.firestore.load().then(({ db, collection, onSnapshot }) => {
-      if (live.closed) return;
-      live.stop = onSnapshot(
+  /** The stock of every item, one listener shared by the inventory screens and the home page. */
+  private readonly live = new SharedListener<ReadonlyMap<string, Stock>>(
+    this.auth,
+    this.firestore,
+    ({ db, collection, onSnapshot }, next, fail) =>
+      onSnapshot(
         collection(db, STOCK_COLLECTION),
-        (snap) => live.stock.set(new Map(snap.docs.map((d) => [d.id, toStock(d.id, d.data())]))),
+        (snap) => next(new Map(snap.docs.map((d) => [d.id, toStock(d.id, d.data())]))),
         fail,
-      );
-    }, fail);
-    return live;
-  }
+      ),
+  );
 
-  private close(live: LiveStock): void {
-    live.closed = true;
-    clearTimeout(live.idle);
-    live.stop?.();
-    if (this.live === live) this.live = null;
+  /** The stock of every item, by item id, while the calling component is alive. */
+  watchStock(destroyRef = inject(DestroyRef)) {
+    const { value, error } = this.live.watch(destroyRef);
+    return { stock: value, error };
   }
 
   private who() {

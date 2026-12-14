@@ -1,4 +1,4 @@
-import { DestroyRef, Service, inject, signal } from '@angular/core';
+import { DestroyRef, Service, inject } from '@angular/core';
 import { FirebaseError, getApps, initializeApp } from 'firebase/app';
 import {
   type Auth,
@@ -17,6 +17,7 @@ import {
   startAppCheck,
 } from '../firebase/firebase.providers';
 import { FirestoreLoader } from '../firebase/firestore.loader';
+import { SharedListener } from '../firebase/shared-listener';
 import {
   SETUP_DOC,
   USERS_COLLECTION,
@@ -81,28 +82,22 @@ export class UsersService {
   private readonly env = inject(APP_ENVIRONMENT);
   private provisioningAuth: Auth | null = null;
 
+  /** One listener shared by the Users page and Home (administrators only, by the rules). */
+  private readonly live = new SharedListener<readonly UserProfile[]>(
+    this.auth,
+    this.firestore,
+    ({ db, collection, query, orderBy, onSnapshot }, next, fail) =>
+      onSnapshot(
+        query(collection(db, USERS_COLLECTION), orderBy('name')),
+        (snap) => next(snap.docs.map((d) => toUserProfile(d.id, d.data()))),
+        fail,
+      ),
+  );
+
   /** Live list of users, sorted by name, while the calling component is alive. */
   watchAll(destroyRef = inject(DestroyRef)) {
-    const users = signal<readonly UserProfile[] | undefined>(undefined);
-    const error = signal(false);
-    let stop: (() => void) | null = null;
-    let destroyed = false;
-    destroyRef.onDestroy(() => {
-      destroyed = true;
-      stop?.();
-    });
-    this.firestore.load().then(
-      ({ db, collection, query, orderBy, onSnapshot }) => {
-        if (destroyed) return;
-        stop = onSnapshot(
-          query(collection(db, USERS_COLLECTION), orderBy('name')),
-          (snap) => users.set(snap.docs.map((d) => toUserProfile(d.id, d.data()))),
-          () => error.set(true),
-        );
-      },
-      () => error.set(true),
-    );
-    return { users: users.asReadonly(), error: error.asReadonly() };
+    const { value, error } = this.live.watch(destroyRef);
+    return { users: value, error };
   }
 
   /**
