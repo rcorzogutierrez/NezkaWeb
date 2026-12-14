@@ -37,6 +37,11 @@ import { DEFAULT_PAGE_SIZE, Paginator, pageSlice } from '../../shared/ui/paginat
 })
 export class PriceHistoryPage {
   private readonly produce = inject(ProduceService);
+  private readonly items = this.produce.watchAll();
+  /** QuickBooks code per item, so the search finds a change by its item's code. */
+  private readonly codes = computed(
+    () => new Map((this.items.items() ?? []).map((p) => [p.id, p.code])),
+  );
   private readonly i18n = inject(I18nService);
   private readonly files = inject(PdfService);
   protected readonly t = this.i18n.t;
@@ -74,7 +79,7 @@ export class PriceHistoryPage {
       (c) =>
         (!group || c.category === group) &&
         (!person || c.by === person) &&
-        matchesChangeSearch(c, this.search()),
+        matchesChangeSearch(c, this.search(), this.codes().get(c.produceId)),
     );
   });
 

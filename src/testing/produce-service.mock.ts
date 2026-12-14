@@ -44,6 +44,7 @@ export function createProduceServiceMock(
     items,
     watchAll: vi.fn(() => ({ items: items.asReadonly(), error: signal(false).asReadonly() })),
     get: vi.fn(async (id: string) => items()?.find((p) => p.id === id) ?? null),
+    setCodes: vi.fn(async (codes: readonly { id: string; code: string }[]) => void codes),
     save: vi.fn(
       async (...args: [string | undefined, ProduceData, Produce?]) => args[0] ?? 'new-id',
     ),

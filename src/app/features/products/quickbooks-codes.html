@@ -1,0 +1,230 @@
+<section
+  class="mt-6 rounded-2xl border border-brand-200 bg-brand-50 px-4 py-4 sm:px-5"
+  aria-labelledby="qb-codes-title"
+>
+  <h2 id="qb-codes-title" class="flex items-center gap-2 font-bold text-ink">
+    <svg lucideHash class="size-[1.125rem]" aria-hidden="true"></svg>
+    {{ t().products.qbCodes.title }}
+  </h2>
+  <p class="mt-1 max-w-2xl text-sm text-ink-muted">{{ t().products.qbCodes.intro }}</p>
+
+  <fieldset class="mt-3 flex rounded-lg bg-white/70 p-1 sm:inline-flex">
+    <legend class="sr-only">{{ t().products.qbCodes.tabsLabel }}</legend>
+    @for (k of tabs; track k) {
+      <label
+        class="relative flex h-9 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-md px-2.5 text-sm font-semibold whitespace-nowrap text-ink-muted transition-colors select-none hover:text-ink has-checked:bg-white has-checked:text-ink has-checked:shadow-sm has-focus-visible:ring-2 has-focus-visible:ring-brand-600 sm:px-3 pointer-coarse:h-11"
+      >
+        <input
+          type="radio"
+          name="qb-codes-tab"
+          class="sr-only"
+          [value]="k"
+          [checked]="tab() === k"
+          (change)="setTab(k)"
+        />
+        {{ t().products.qbCodes.tabs[k] }}
+        <span class="text-xs font-medium tabular-nums">{{ counts()[k] }}</span>
+      </label>
+    }
+  </fieldset>
+
+  <div #list tabindex="-1" class="mt-3 overflow-hidden rounded-xl border border-line bg-white">
+    @switch (tab()) {
+      @case ('ready') {
+        @if (work().ready.length) {
+          <table class="w-full text-left text-sm">
+            <thead
+              class="border-b border-line bg-canvas text-xs tracking-wide text-ink-muted uppercase"
+            >
+              <tr>
+                <th scope="col" class="w-16 px-3 py-2 font-semibold">
+                  {{ t().products.qbCodes.colRef }}
+                </th>
+                <th scope="col" class="px-3 py-2 font-semibold">
+                  {{ t().products.qbCodes.colProduct }}
+                </th>
+                <th scope="col" class="px-3 py-2 font-semibold">
+                  {{ t().products.qbCodes.colCode }}
+                </th>
+                <th scope="col" class="px-3 py-2 font-semibold max-md:hidden">
+                  {{ t().products.qbCodes.colQuickBooks }}
+                </th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-line">
+              @for (r of readyRows(); track r.product.id) {
+                <tr>
+                  <td class="px-3 py-2 text-ink-muted tabular-nums">{{ r.product.ref }}</td>
+                  <td class="px-3 py-2 text-ink">{{ r.product.description }}</td>
+                  <td class="px-3 py-2 font-mono font-semibold text-brand-700">{{ r.code }}</td>
+                  <td class="px-3 py-2 text-ink-muted max-md:hidden">{{ r.name }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+          <app-paginator
+            [total]="work().ready.length"
+            [(page)]="page"
+            [(size)]="pageSize"
+            [focusTarget]="list"
+          />
+        } @else {
+          <p class="px-4 py-3 text-sm text-ink-muted">{{ t().products.qbCodes.empty }}</p>
+        }
+      }
+      @case ('choose') {
+        @if (work().choose.length) {
+          <ul class="divide-y divide-line">
+            @for (c of chooseRows(); track c.product.id) {
+              <li class="grid gap-x-6 gap-y-2 px-4 py-3 md:grid-cols-[1fr_minmax(0,24rem)]">
+                <div class="min-w-0">
+                  <p class="font-semibold text-ink">
+                    <span class="text-ink-muted tabular-nums">{{ c.product.ref }} · </span
+                    >{{ c.product.description }}
+                  </p>
+                  <p class="mt-0.5 flex items-start gap-1.5 text-sm text-amber-800">
+                    <svg lucideInfo class="mt-0.5 size-4 shrink-0" aria-hidden="true"></svg>
+                    {{ t().products.qbCodes.why[c.why] }}
+                  </p>
+                </div>
+                <fieldset>
+                  <legend class="sr-only">
+                    {{ t().products.qbCodes.chooseFor(c.product.description) }}
+                  </legend>
+                  @for (o of c.options; track o[0]) {
+                    <label
+                      class="flex min-h-8 cursor-pointer items-center gap-2.5 text-sm pointer-coarse:min-h-11"
+                    >
+                      <input
+                        type="radio"
+                        class="size-4 shrink-0 accent-brand-600"
+                        [name]="productKey(c.product.id)"
+                        [checked]="pickedCode(productKey(c.product.id)) === o[0]"
+                        (change)="pick(productKey(c.product.id), o[0])"
+                      />
+                      <span
+                        ><span class="font-mono font-semibold text-brand-700">{{ o[0] }}</span>
+                        <span class="text-ink-muted"> · {{ o[1] }}</span></span
+                      >
+                    </label>
+                  }
+                  <label
+                    class="flex min-h-8 cursor-pointer items-center gap-2.5 text-sm text-ink pointer-coarse:min-h-11"
+                  >
+                    <input
+                      type="radio"
+                      class="size-4 shrink-0 accent-brand-600"
+                      [name]="productKey(c.product.id)"
+                      [checked]="pickedCode(productKey(c.product.id)) === ''"
+                      (change)="pick(productKey(c.product.id), '')"
+                    />
+                    {{ t().products.qbCodes.noCode }}
+                  </label>
+                </fieldset>
+              </li>
+            }
+          </ul>
+          <app-paginator
+            [total]="work().choose.length"
+            [(page)]="page"
+            [(size)]="pageSize"
+            [focusTarget]="list"
+          />
+        } @else {
+          <p class="px-4 py-3 text-sm text-ink-muted">{{ t().products.qbCodes.empty }}</p>
+        }
+      }
+      @case ('produce') {
+        @if (work().produce; as produce) {
+          <p class="border-b border-line px-4 py-2.5 text-sm text-ink-muted">
+            {{ t().products.qbCodes.produceIntro }}
+            @if (produce.unmatched) {
+              {{ t().products.qbCodes.produceNoMatch(produce.unmatched) }}
+            }
+          </p>
+          @if (produce.choose.length) {
+            <ul class="divide-y divide-line">
+              @for (c of produceRows(); track c.item.id) {
+                <li class="grid gap-x-6 gap-y-2 px-4 py-3 md:grid-cols-[1fr_minmax(0,24rem)]">
+                  <p class="min-w-0 font-semibold text-ink">{{ produceName(c.item) }}</p>
+                  <fieldset>
+                    <legend class="sr-only">
+                      {{ t().products.qbCodes.chooseFor(produceName(c.item)) }}
+                    </legend>
+                    @for (o of c.options; track o[0]) {
+                      <label
+                        class="flex min-h-8 cursor-pointer items-center gap-2.5 text-sm pointer-coarse:min-h-11"
+                      >
+                        <input
+                          type="radio"
+                          class="size-4 shrink-0 accent-brand-600"
+                          [name]="produceKey(c.item.id)"
+                          [checked]="pickedCode(produceKey(c.item.id)) === o[0]"
+                          (change)="pick(produceKey(c.item.id), o[0])"
+                        />
+                        <span
+                          ><span class="font-mono font-semibold text-brand-700">{{ o[0] }}</span>
+                          <span class="text-ink-muted"> · {{ o[1] }}</span></span
+                        >
+                      </label>
+                    }
+                    <label
+                      class="flex min-h-8 cursor-pointer items-center gap-2.5 text-sm text-ink pointer-coarse:min-h-11"
+                    >
+                      <input
+                        type="radio"
+                        class="size-4 shrink-0 accent-brand-600"
+                        [name]="produceKey(c.item.id)"
+                        [checked]="pickedCode(produceKey(c.item.id)) === ''"
+                        (change)="pick(produceKey(c.item.id), '')"
+                      />
+                      {{ t().products.qbCodes.noCode }}
+                    </label>
+                  </fieldset>
+                </li>
+              }
+            </ul>
+            <app-paginator
+              [total]="produce.choose.length"
+              [(page)]="page"
+              [(size)]="pageSize"
+              [focusTarget]="list"
+            />
+          } @else {
+            <p class="px-4 py-3 text-sm text-ink-muted">{{ t().products.qbCodes.empty }}</p>
+          }
+        } @else {
+          <p class="flex items-center gap-2 px-4 py-3 text-sm text-ink-muted" role="status">
+            <svg lucideLoaderCircle class="size-4 animate-spin" aria-hidden="true"></svg>
+            {{ t().products.qbCodes.produceLoading }}
+          </p>
+        }
+      }
+    }
+  </div>
+
+  @if (tab() !== 'ready') {
+    <p class="mt-2 text-sm text-ink-muted">{{ t().products.qbCodes.skipHint }}</p>
+  }
+
+  <!-- Stays in view while the person goes down a long page of choices. -->
+  <div
+    class="sticky bottom-0 -mx-4 mt-3 -mb-4 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-b-2xl border-t border-brand-200 bg-brand-50/95 px-4 py-3 backdrop-blur-sm sm:-mx-5 sm:px-5"
+  >
+    <button
+      type="button"
+      class="btn-primary max-sm:w-full"
+      [attr.aria-busy]="saving()"
+      [disabled]="saving() || !canSave()"
+      (click)="save()"
+    >
+      @if (saving()) {
+        <svg lucideLoaderCircle class="size-4 animate-spin" aria-hidden="true"></svg>
+      }
+      {{ total() ? t().products.qbCodes.load(total()) : t().products.qbCodes.saveSkips }}
+    </button>
+    <p class="text-sm text-ink-muted" aria-live="polite">
+      {{ t().products.qbCodes.summary(work().ready.length, chosen()) }}
+    </p>
+  </div>
+</section>

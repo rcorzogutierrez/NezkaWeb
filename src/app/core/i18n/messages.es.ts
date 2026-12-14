@@ -258,7 +258,7 @@ export const es = {
     failed: 'No se pudo crear el PDF. Inténtalo de nuevo.',
     empty: 'Marca al menos un producto para crear el catálogo.',
     search: 'Buscar',
-    searchPlaceholder: 'Descripción, ref., UPC o notas…',
+    searchPlaceholder: 'Descripción, ref., código, UPC o notas…',
     markAll: 'Marcar todos',
     markNone: 'Desmarcar todos',
     markVisibleHint: 'Afecta a todos los productos de la búsqueda actual, en todas las páginas.',
@@ -917,7 +917,7 @@ export const es = {
     intro: 'El catálogo con foto, UPC, presentación y precio por caja.',
     new: 'Nuevo producto',
     search: 'Buscar',
-    searchPlaceholder: 'Descripción, ref., UPC o notas…',
+    searchPlaceholder: 'Descripción, ref., código, UPC o notas…',
     filterLabel: 'Mostrar',
     filters: { all: 'Todos', active: 'Activos', inactive: 'Inactivos' },
     missingLabel: 'Datos que faltan',
@@ -927,6 +927,48 @@ export const es = {
     categoryAll: 'Todas las categorías',
     categoryNone: 'Sin categoría',
     categoryOption: (name: string, n: number) => `${name} (${n})`,
+    qbCodes: {
+      title: 'Códigos de QuickBooks',
+      intro:
+        'Del item list de QuickBooks (7 dic). Se guardan en el campo Código de cada producto. Los que ya tienen código no se tocan.',
+      tabsLabel: 'Qué códigos ver',
+      tabs: { ready: 'Listos', choose: 'Para decidir', produce: 'Produce' },
+      colRef: 'Ref.',
+      colProduct: 'Producto en la app',
+      colCode: 'Código',
+      colQuickBooks: 'Nombre en QuickBooks',
+      why: {
+        several: 'QuickBooks tiene más de un código para este producto.',
+        shared: 'QuickBooks usa el mismo código para otro producto.',
+        name: 'El nombre en QuickBooks no es igual; confirma que es el mismo.',
+        size: 'QuickBooks dice otro tamaño.',
+      },
+      chooseFor: (name: string) => `Código para ${name}`,
+      noCode: 'Sin código por ahora',
+      produceIntro:
+        'Productos de Produce sin código, con los de QuickBooks que más se parecen. Elige el correcto.',
+      produceNoMatch: (n: number) =>
+        n === 1
+          ? '1 producto de Produce no se parece a ninguno de QuickBooks; ponle el código a mano en Precios.'
+          : `${n} productos de Produce no se parecen a ninguno de QuickBooks; ponles el código a mano en Precios.`,
+      produceLoading: 'Buscando parecidos en QuickBooks…',
+      empty: 'Nada que revisar aquí.',
+      load: (n: number) => (n === 1 ? 'Cargar 1 código' : `Cargar ${n} códigos`),
+      summary: (ready: number, chosen: number) =>
+        !ready && !chosen
+          ? 'Elige un código, o marca "Sin código por ahora".'
+          : !ready
+            ? `${chosen} que elegiste.`
+            : chosen
+              ? `${ready} listos + ${chosen} que elegiste.`
+              : `${ready} listos. Los de "Para decidir" y Produce se cargan solo si eliges uno.`,
+      saveSkips: 'Guardar lo marcado',
+      skipHint:
+        'Si marcas "Sin código por ahora", ese producto no se vuelve a preguntar en este equipo. Lo que no marques sigue aquí.',
+      loaded: (n: number) =>
+        n === 1 ? 'Cargamos 1 código de QuickBooks.' : `Cargamos ${n} códigos de QuickBooks.`,
+      failed: 'No pudimos cargar los códigos. Inténtalo de nuevo.',
+    },
     categories: {
       title: 'Categorías sugeridas',
       intro: (n: number) =>
@@ -1074,6 +1116,7 @@ export const es = {
     noUpc: 'Sin UPC',
     noPhoto: 'Sin foto',
     upc: (upc: string) => `UPC ${upc}`,
+    code: (code: string) => `Código ${code}`,
     active: 'Activo',
     inactive: 'Inactivo',
     edit: 'Editar',
@@ -1144,6 +1187,9 @@ export const es = {
       weightPlaceholder: 'Ej. 12.5',
       weightUnit: 'Unidad de peso',
       ref: 'Ref.',
+      code: 'Código',
+      codeHint: 'El de QuickBooks.',
+      codePlaceholder: 'Ej. NCHTJ',
       upc: 'UPC',
       description: 'Descripción',
       size: 'Tamaño',
@@ -1309,7 +1355,7 @@ export const es = {
       summaryTotal: 'Total USD',
       products: 'Productos',
       productsHint:
-        'Busca por descripción, ref. o UPC. Si el producto ya está, se suman las cajas.',
+        'Busca por descripción, ref., código o UPC. Si el producto ya está, se suman las cajas.',
       pick: 'Producto del catálogo',
       pickPlaceholder: 'Escribe para buscar un producto…',
       pickNone: 'Ningún producto activo coincide.',

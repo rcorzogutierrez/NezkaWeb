@@ -1,4 +1,13 @@
-import { Component, computed, inject, input, linkedSignal, signal } from '@angular/core';
+import {
+  Component,
+  DOCUMENT,
+  computed,
+  inject,
+  input,
+  linkedSignal,
+  resource,
+  signal,
+} from '@angular/core';
 import { NgOptimizedImage } from '@angular/common';
 import { Router, RouterLink } from '@angular/router';
 import {
@@ -50,11 +59,18 @@ import {
   readStatus,
 } from '../../core/products/list-filter';
 import { pendingUpcConfirmations } from '../../core/products/upc-confirm';
+import { pendingProductCodes } from '../../core/products/quickbooks-codes';
+import { ProduceService } from '../../core/produce/produce.service';
+import { pendingProduceCodes } from '../../core/produce/quickbooks-match';
+import { type CodesWork, QuickbooksCodes } from './quickbooks-codes';
 import { fold } from '../../core/clients/client';
 import { FormAlert } from '../../shared/ui/form-alert';
 import { type Notice, NoticeService } from '../../shared/ui/notice.service';
 import { Paginator, pageOf, pageSizeOf, pageSlice } from '../../shared/ui/paginator';
 import { StatusBadge } from '../../shared/ui/status-badge';
+
+/** Device storage of the produce items and products left without a QuickBooks code. */
+const SKIPPED_CODES_KEY = 'nezka.qbCodes.skipped';
 
 /** The catalog with photos, search, status and missing-data filters and pages (all kept in the URL). */
 @Component({
@@ -77,6 +93,7 @@ import { StatusBadge } from '../../shared/ui/status-badge';
     LucideX,
     FormAlert,
     Paginator,
+    QuickbooksCodes,
     StatusBadge,
   ],
   templateUrl: './products-page.html',
@@ -231,6 +248,71 @@ export class ProductsPage {
     }
   }
 
+  // QuickBooks codes from the item list: products by Ref., produce items by name. Items the
+  // person left "without a code for now" are remembered on this device and not asked again.
+  private readonly storage = inject(DOCUMENT).defaultView?.localStorage ?? null;
+  private readonly produce = inject(ProduceService).watchAll();
+  protected readonly skippedCodes = signal<ReadonlySet<string>>(this.readSkipped());
+  /** The item list is only fetched while some produce item still has no code. */
+  private readonly quickbooksItems = resource({
+    params: () => {
+      const skipped = this.skippedCodes();
+      return (this.produce.items() ?? []).some((p) => !p.code.trim() && !skipped.has(p.id))
+        ? true
+        : undefined;
+    },
+    loader: async () => (await import('../../core/produce/quickbooks-items')).QUICKBOOKS_ITEMS,
+  });
+  protected readonly codesWork = computed<CodesWork>(() => {
+    const skipped = this.skippedCodes();
+    const products = pendingProductCodes(this.products() ?? [], skipped);
+    const produce = this.produce.items();
+    const pendingProduce = (produce ?? []).filter((p) => !p.code.trim() && !skipped.has(p.id));
+    const items = this.quickbooksItems.value();
+    return {
+      ...products,
+      produce: !produce
+        ? undefined
+        : !pendingProduce.length
+          ? { choose: [], unmatched: 0 }
+          : items
+            ? pendingProduceCodes(produce, items, skipped)
+            : undefined,
+    };
+  });
+  protected readonly hasCodesWork = computed(() => {
+    const w = this.codesWork();
+    return !!(w.ready.length || w.choose.length || w.produce?.choose.length);
+  });
+
+  private readSkipped(): ReadonlySet<string> {
+    try {
+      const raw: unknown = JSON.parse(this.storage?.getItem(SKIPPED_CODES_KEY) ?? '[]');
+      return new Set(Array.isArray(raw) ? raw.filter((x) => typeof x === 'string') : []);
+    } catch {
+      return new Set();
+    }
+  }
+
+  protected skipCodes(ids: readonly string[]): void {
+    if (!ids.length) return;
+    const next = new Set([...this.skippedCodes(), ...ids]);
+    this.skippedCodes.set(next);
+    try {
+      this.storage?.setItem(SKIPPED_CODES_KEY, JSON.stringify([...next]));
+    } catch {
+      // Private mode or full storage: they are asked again next time, nothing else breaks.
+    }
+  }
+
+  protected codesLoaded(n: number | null): void {
+    this.notice.set(
+      n === null
+        ? { tone: 'error', text: () => this.t().products.qbCodes.failed }
+        : { tone: 'success', text: () => this.t().products.qbCodes.loaded(n) },
+    );
+  }
+
   // Sizes saved as free text become number + unit, after the person checks the changes.
   protected readonly sizes = computed(() => sortOutSizes(this.products() ?? []));
 
@@ -243,6 +325,7 @@ export class ProductsPage {
       this.pendingUpcs().length ? p.upcConfirm.title : '',
       this.suggestedCategories().length ? p.categories.title : '',
       this.supplierWeights().length ? p.supplierWeights.title : '',
+      this.hasCodesWork() ? p.qbCodes.title : '',
     ].filter(Boolean);
   });
   protected readonly savingSizes = signal(false);

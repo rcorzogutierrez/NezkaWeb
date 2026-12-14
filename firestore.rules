@@ -130,13 +130,14 @@ service cloud.firestore {
 
     // Products: every active user reads, creates and edits them; only administrators delete.
     function validProduct(data) {
-      return data.keys().hasOnly(['ref', 'description', 'upc', 'size', 'pack', 'qtyPerPallet',
+      return data.keys().hasOnly(['ref', 'code', 'description', 'upc', 'size', 'pack', 'qtyPerPallet',
           'pricePerBox', 'pricePerUnit', 'boxWeight', 'boxWeightUnit', 'sizeValue', 'sizeUnit',
           'notes', 'category', 'active', 'photoPath', 'photoUrl', 'photoThumb', 'createdAt',
           'createdBy', 'updatedAt', 'updatedBy'])
         && data.description is string && data.description.size() > 0
         && data.description.size() <= 200
         && shortText(data, 'ref', 20)
+        && (!('code' in data) || shortText(data, 'code', 20))
         && shortText(data, 'upc', 40)
         && shortText(data, 'size', 60)
         && shortText(data, 'pack', 40)

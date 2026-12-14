@@ -251,7 +251,7 @@ export const en: Messages = {
     failed: 'Could not create the PDF. Try again.',
     empty: 'Check at least one product to create the catalog.',
     search: 'Search',
-    searchPlaceholder: 'Description, ref., UPC or notes…',
+    searchPlaceholder: 'Description, ref., code, UPC or notes…',
     markAll: 'Check all',
     markNone: 'Uncheck all',
     markVisibleHint: 'Applies to every product in the current search, on all pages.',
@@ -905,7 +905,7 @@ export const en: Messages = {
     intro: 'The catalog with photo, UPC, packaging and price per case.',
     new: 'New product',
     search: 'Search',
-    searchPlaceholder: 'Description, ref., UPC or notes…',
+    searchPlaceholder: 'Description, ref., code, UPC or notes…',
     filterLabel: 'Show',
     filters: { all: 'All', active: 'Active', inactive: 'Inactive' },
     missingLabel: 'Missing data',
@@ -915,6 +915,47 @@ export const en: Messages = {
     categoryAll: 'All categories',
     categoryNone: 'No category',
     categoryOption: (name, n) => `${name} (${n})`,
+    qbCodes: {
+      title: 'QuickBooks codes',
+      intro:
+        "From the QuickBooks item list (Dec 7). They go in each product's Code field. Products that already have a code are not touched.",
+      tabsLabel: 'Which codes to show',
+      tabs: { ready: 'Ready', choose: 'To decide', produce: 'Produce' },
+      colRef: 'Ref.',
+      colProduct: 'Product in the app',
+      colCode: 'Code',
+      colQuickBooks: 'Name in QuickBooks',
+      why: {
+        several: 'QuickBooks has more than one code for this product.',
+        shared: 'QuickBooks uses the same code for another product.',
+        name: 'The QuickBooks name is not the same; check it is the same product.',
+        size: 'QuickBooks gives another size.',
+      },
+      chooseFor: (name) => `Code for ${name}`,
+      noCode: 'No code for now',
+      produceIntro:
+        'Produce items without a code, with the QuickBooks items that look most like them. Pick the right one.',
+      produceNoMatch: (n) =>
+        n === 1
+          ? '1 produce item looks like nothing in QuickBooks; type its code on the Prices page.'
+          : `${n} produce items look like nothing in QuickBooks; type their codes on the Prices page.`,
+      produceLoading: 'Looking for matches in QuickBooks…',
+      empty: 'Nothing to check here.',
+      load: (n) => (n === 1 ? 'Load 1 code' : `Load ${n} codes`),
+      summary: (ready, chosen) =>
+        !ready && !chosen
+          ? 'Pick a code, or mark "No code for now".'
+          : !ready
+            ? `${chosen} you chose.`
+            : chosen
+              ? `${ready} ready + ${chosen} you chose.`
+              : `${ready} ready. Those to decide and Produce are loaded only if you pick one.`,
+      saveSkips: 'Save what you marked',
+      skipHint:
+        'If you mark "No code for now", that item is not asked again on this device. What you leave unmarked stays here.',
+      loaded: (n) => (n === 1 ? 'Loaded 1 QuickBooks code.' : `Loaded ${n} QuickBooks codes.`),
+      failed: 'We could not load the codes. Try again.',
+    },
     categories: {
       title: 'Suggested categories',
       intro: (n) =>
@@ -1059,6 +1100,7 @@ export const en: Messages = {
     noUpc: 'No UPC',
     noPhoto: 'No photo',
     upc: (upc) => `UPC ${upc}`,
+    code: (code) => `Code ${code}`,
     active: 'Active',
     inactive: 'Inactive',
     edit: 'Edit',
@@ -1129,6 +1171,9 @@ export const en: Messages = {
       weightPlaceholder: 'e.g. 12.5',
       weightUnit: 'Weight unit',
       ref: 'Ref.',
+      code: 'Code',
+      codeHint: 'The QuickBooks one.',
+      codePlaceholder: 'e.g. NCHTJ',
       upc: 'UPC',
       description: 'Description',
       size: 'Size',
@@ -1293,7 +1338,7 @@ export const en: Messages = {
       summaryTotal: 'Total USD',
       products: 'Products',
       productsHint:
-        'Search by description, ref. or UPC. If the product is already listed, the boxes are added.',
+        'Search by description, ref., code or UPC. If the product is already listed, the boxes are added.',
       pick: 'Catalog product',
       pickPlaceholder: 'Type to search a product…',
       pickNone: 'No active product matches.',

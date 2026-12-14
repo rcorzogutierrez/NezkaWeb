@@ -80,10 +80,11 @@ export function historyStats(changes: readonly PriceChange[]): {
 }
 
 /** Name and unit, ignoring case and accents. */
-export function matchesChangeSearch(c: PriceChange, search: string): boolean {
+/** `code` is the item's QuickBooks code today (changes do not keep it). */
+export function matchesChangeSearch(c: PriceChange, search: string, code = ''): boolean {
   const words = fold(search).split(/\s+/).filter(Boolean);
   if (!words.length) return true;
-  const text = fold(`${c.name} ${c.unit}`);
+  const text = fold(`${code} ${c.name} ${c.unit}`);
   return words.every((w) => text.includes(w));
 }
 

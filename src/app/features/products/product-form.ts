@@ -743,11 +743,21 @@ function compareRows(existing: Product, incoming: ProductData, t: Messages): Com
   };
   const text = (
     label: string,
-    key: 'ref' | 'description' | 'upc' | 'size' | 'pack' | 'qtyPerPallet' | 'notes' | 'category',
+    key:
+      | 'ref'
+      | 'code'
+      | 'description'
+      | 'upc'
+      | 'size'
+      | 'pack'
+      | 'qtyPerPallet'
+      | 'notes'
+      | 'category',
   ) => row(label, existing[key], incoming[key], result[key]);
   const status = (active: boolean) => (active ? f.compareActive : f.compareInactive);
   return [
     text(f.ref, 'ref'),
+    text(f.code, 'code'),
     text(f.description, 'description'),
     text(f.upc, 'upc'),
     text(f.size, 'size'),

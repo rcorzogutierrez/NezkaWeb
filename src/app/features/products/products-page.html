@@ -271,6 +271,14 @@
           }
         }
 
+        @if (hasCodesWork()) {
+          <app-quickbooks-codes
+            [work]="codesWork()"
+            (loaded)="codesLoaded($event)"
+            (skipped)="skipCodes($event)"
+          />
+        }
+
         @if (supplierWeights(); as pending) {
           @if (pending.length) {
             <section
@@ -581,6 +589,9 @@
                     >{{ p.description }}</a
                   >
                   <p class="text-sm text-ink-muted tabular-nums">
+                    @if (p.code) {
+                      {{ t().products.code(p.code) }} ·
+                    }
                     {{ p.upc ? t().products.upc(p.upc) : t().products.noUpc }}
                   </p>
                   @if (p.category) {

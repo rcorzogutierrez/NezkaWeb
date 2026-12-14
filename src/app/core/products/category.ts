@@ -100,7 +100,7 @@ const SUGGESTED: readonly (readonly [string, readonly string[]])[] = [
 ];
 
 /** "07" and "7" are the same reference. */
-function refKey(ref: string): string {
+export function refKey(ref: string): string {
   const r = ref.trim().toLowerCase();
   return /^\d+$/.test(r) ? String(Number(r)) : r;
 }
