@@ -123,8 +123,6 @@ export class TextField {
         return this.t().weight.invalid;
       case 'sizeNumber':
         return this.t().products.form.sizeNumberInvalid;
-      case 'estimateNumber':
-        return this.t().estimates.form.numberInvalid;
       case 'maxLength':
         return v.maxLength((error as unknown as { maxLength: number }).maxLength);
       default:

@@ -1,11 +1,11 @@
-import { testEstimate } from '../../../testing/estimates-service.mock';
-import { testInvoice } from '../../../testing/invoices-service.mock';
+import { testInvoice, testLine } from '../../../testing/invoices-service.mock';
 import {
   dueFromTerms,
   invoiceFileName,
-  invoiceFromEstimate,
   isValidInvoiceNumber,
   matchesInvoiceSearch,
+  newInvoiceData,
+  normalizeInvoice,
   nextInvoiceNumber,
   toInvoice,
 } from './invoice';
@@ -24,20 +24,17 @@ describe('invoice helpers', () => {
     expect(dueFromTerms('2026-12-07', 'COD')).toBeNull();
   });
 
-  it('copies the client and lines of the estimate, Net 15 by default', () => {
-    const e = testEstimate({ id: 'e9', number: 'PF-2026-1042', status: 'accepted' });
-    const inv = invoiceFromEstimate(e, '121286', '2026-12-07');
-    expect(inv).toMatchObject({
-      number: '121286',
-      estimateId: 'e9',
-      estimateNumber: 'PF-2026-1042',
-      clientId: e.clientId,
-      terms: 'Net 15',
-      dueDate: '2026-12-22',
-      status: 'open',
-      total: e.total,
+  it('starts a new invoice today, Net 15, and stores it trimmed with prices in cents', () => {
+    const blank = newInvoiceData('2026-12-07');
+    expect(blank).toMatchObject({ terms: 'Net 15', dueDate: '2026-12-22', status: 'open' });
+    const clean = normalizeInvoice({
+      ...blank,
+      clientId: 'tree',
+      poNumber: ' 4471 ',
+      lines: [testLine({ pricePerBox: 24.004 })],
     });
-    expect(inv.lines).toHaveLength(e.lines.length);
+    expect(clean.poNumber).toBe('4471');
+    expect(clean.lines[0].pricePerBox).toBe(24);
   });
 
   it('reads documents defensively and searches them', () => {

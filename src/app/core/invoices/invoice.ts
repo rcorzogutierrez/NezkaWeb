@@ -1,10 +1,9 @@
 import type { Timestamp } from 'firebase/firestore';
 import { fold } from '../clients/client';
 import {
-  type Estimate,
   type EstimateLine,
   isIsoDate,
-  normalizeEstimate,
+  normalizeLines,
   toLine,
   todayIso,
   totals,
@@ -14,10 +13,13 @@ import {
 export const INVOICE_STATUSES = ['open', 'paid'] as const;
 export type InvoiceStatus = (typeof INVOICE_STATUSES)[number];
 
-/** What a person edits on an invoice. Its lines come from the estimate it was made from. */
+/** What a person edits on an invoice: the client, its products and the printed details. */
 export interface InvoiceData {
+  readonly clientId: string;
   /** ISO date, `yyyy-mm-dd`. */
   readonly date: string;
+  /** Free text for the client ("Order of Dec 12"); may be empty. */
+  readonly reference: string;
   /** Purchase order number from the client; may be empty. */
   readonly poNumber: string;
   /** "Net 15", as printed. */
@@ -28,22 +30,19 @@ export interface InvoiceData {
   readonly shipTo: string;
   readonly status: InvoiceStatus;
   readonly notes: string;
+  /** Nezka lines (per box) and Produce lines (per unit), as on the PDF. */
+  readonly lines: readonly EstimateLine[];
 }
 
 /**
  * Document `invoices/{number}`: the id IS the invoice number, so two invoices can never share
- * one. Made from an accepted estimate, whose client and lines it copies.
+ * one. The client's name is copied so lists and PDFs need no extra reads.
  */
 export interface Invoice extends InvoiceData {
   readonly id: string;
   readonly number: string;
-  readonly estimateId: string;
-  readonly estimateNumber: string;
-  readonly clientId: string;
   readonly clientName: string;
   readonly clientBranch: string;
-  readonly reference: string;
-  readonly lines: readonly EstimateLine[];
   readonly totalBoxes: number;
   readonly total: number;
   readonly createdAt?: Timestamp;
@@ -57,7 +56,13 @@ export const FIRST_INVOICE_NUMBER = 121286;
 export const DEFAULT_TERMS = 'Net 15';
 
 /** Limits `firestore.rules` checks too. */
-export const INVOICE_MAX_LENGTH = { poNumber: 40, terms: 40, shipTo: 300, notes: 2000 } as const;
+export const INVOICE_MAX_LENGTH = {
+  reference: 200,
+  poNumber: 40,
+  terms: 40,
+  shipTo: 300,
+  notes: 2000,
+} as const;
 
 /** Next number of the series: one after the highest numeric one, never below the first. */
 export function nextInvoiceNumber(existing: readonly string[]): string {
@@ -78,40 +83,35 @@ export function dueFromTerms(date: string, terms: string): string | null {
   return due.toISOString().slice(0, 10);
 }
 
-/** A new invoice for an estimate: same client and lines, dated today, Net 15. */
-export function invoiceFromEstimate(e: Estimate, number: string, today = todayIso()) {
-  const lines = normalizeEstimate({ ...e, lines: e.lines }).lines;
-  const sums = totals(lines);
+/** A blank invoice, dated today, Net 15. */
+export function newInvoiceData(today = todayIso()): InvoiceData {
   return {
-    number,
-    estimateId: e.id,
-    estimateNumber: e.number,
-    clientId: e.clientId,
-    clientName: e.clientName,
-    clientBranch: e.clientBranch,
-    reference: e.reference,
-    lines,
-    totalBoxes: sums.boxes,
-    total: sums.total,
+    clientId: '',
     date: today,
+    reference: '',
     poNumber: '',
     terms: DEFAULT_TERMS,
     dueDate: dueFromTerms(today, DEFAULT_TERMS) ?? today,
     shipTo: '',
-    status: 'open' as InvoiceStatus,
+    status: 'open',
     notes: '',
+    lines: [],
   };
 }
 
+/** Text trimmed, boxes whole, prices in cents: what gets stored. */
 export function normalizeInvoice(data: InvoiceData): InvoiceData {
   return {
+    clientId: data.clientId,
     date: data.date,
+    reference: data.reference.trim(),
     poNumber: data.poNumber.trim(),
     terms: data.terms.trim(),
     dueDate: data.dueDate,
     shipTo: data.shipTo.trim(),
     status: data.status,
     notes: data.notes.trim(),
+    lines: normalizeLines(data.lines),
   };
 }
 
@@ -129,8 +129,6 @@ export function toInvoice(id: string, data: Record<string, unknown>): Invoice {
   return {
     id,
     number: text(data, 'number') || id,
-    estimateId: text(data, 'estimateId'),
-    estimateNumber: text(data, 'estimateNumber'),
     clientId: text(data, 'clientId'),
     clientName: text(data, 'clientName'),
     clientBranch: text(data, 'clientBranch'),
@@ -155,7 +153,7 @@ export function compareInvoices(a: Invoice, b: Invoice): number {
   return b.date.localeCompare(a.date) || Number(b.number) - Number(a.number);
 }
 
-/** Number, client, P.O., estimate or any line. */
+/** Number, client, reference, P.O. or any line. */
 export function matchesInvoiceSearch(i: Invoice, search: string): boolean {
   const words = fold(search).split(/\s+/).filter(Boolean);
   if (!words.length) return true;
@@ -164,9 +162,9 @@ export function matchesInvoiceSearch(i: Invoice, search: string): boolean {
       i.number,
       i.clientName,
       i.clientBranch,
+      i.reference,
       i.poNumber,
-      i.estimateNumber,
-      ...i.lines.flatMap((l) => [l.ref, l.description]),
+      ...i.lines.flatMap((l) => [l.ref, l.description, l.upc]),
     ].join(' '),
   );
   return words.every((w) => haystack.includes(w));
