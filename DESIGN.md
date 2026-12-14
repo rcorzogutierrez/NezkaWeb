@@ -49,6 +49,7 @@ Figtree Variable, self-hosted via `@fontsource-variable/figtree`, one family for
 - Produce pages carry a small green eyebrow ("Produce · frescos", `success-700`) over the title, so it is clear which business a page belongs to.
 - Produce has no photos: stock rotates daily. The Prices page edits prices in place in the table, rows grouped by kind with a `brand-50` group band; changes collect in a sticky bar and are saved together.
 - The price list PDF reuses the catalog letterhead (logo, address, mascots, title band) and prints two columns grouped by kind, each group under a blue band. Items without a price are left out unless asked, then printed as "Call".
+- The inventory PDF ("Stock on Hand") uses the same letterhead and title band, one column grouped by kind under blue bands (Item, Pack, Cases, Status), with the date and time and what the screen was filtered to. It prints every row that matches, not only the page shown.
 
 ## Icons
 

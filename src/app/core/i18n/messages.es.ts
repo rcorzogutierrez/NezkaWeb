@@ -550,6 +550,22 @@ export const es = {
     invoiceRange: (first: string, last: string) => `facturas ${first}–${last}`,
     invoiceOne: (num: string) => `factura ${num}`,
 
+    // Print or share what is on screen
+    exportLabel: 'Imprimir o compartir la lista',
+    exportScope: (n: number) => `Lo que ves: ${n} ${n === 1 ? 'producto' : 'productos'}`,
+    print: 'Imprimir / PDF',
+    share: 'Compartir',
+    exportBusy: 'Preparando el PDF…',
+    exportFailed: 'No se pudo crear el PDF. Inténtalo otra vez.',
+    shareSubject: 'Inventario de Elpidio Jr. Produce Co.',
+    shareText: 'Le envío el inventario de hoy de Elpidio Jr. Produce Co.',
+    shareReady: 'El PDF está listo. Toca el botón para elegir WhatsApp, correo u otra app.',
+    shareNow: 'Compartir PDF',
+    shareDownloaded: (file: string) =>
+      `Este equipo no puede enviar el archivo directamente, así que se descargó «${file}». Abre WhatsApp o el correo y adjúntalo al mensaje.`,
+    shareWhatsapp: 'Abrir WhatsApp',
+    shareEmail: 'Escribir correo',
+
     // Panel of one item
     close: 'Cerrar',
     onHand: 'Hay ahora',

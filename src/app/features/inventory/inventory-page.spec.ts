@@ -16,12 +16,18 @@ import {
   testProduce,
 } from '../../../testing/produce-service.mock';
 import { useLanguage } from '../../../testing/setup';
+import { PdfService } from '../../core/pdf/pdf.service';
 import { InventoryPage } from './inventory-page';
 
 describe('InventoryPage', () => {
   let harness: RouterTestingHarness;
   let page: HTMLElement;
   let inventory: InventoryServiceMock;
+  const pdf = {
+    stockList: vi.fn(async () => new Blob(['%PDF'])),
+    download: vi.fn(),
+    open: vi.fn(),
+  };
 
   async function open() {
     inventory = createInventoryServiceMock(
@@ -44,6 +50,7 @@ describe('InventoryPage', () => {
           ]),
         ),
         provideInventoryServiceMock(inventory),
+        { provide: PdfService, useValue: pdf },
       ],
     });
     useLanguage('en');
@@ -112,5 +119,38 @@ describe('InventoryPage', () => {
         '',
       ),
     );
+  });
+
+  it('shares the PDF of what is on screen, every page of it', async () => {
+    await open();
+    pdf.stockList.mockClear();
+    pdf.download.mockClear();
+    buttonByText(page, 'Out 1').click();
+    await settle();
+    expect(page.textContent).toContain('What you see: 1 item');
+    buttonByText(page, 'Share').click();
+    await vi.waitFor(() => expect(pdf.download).toHaveBeenCalled());
+    const input = (pdf.stockList.mock.lastCall as unknown[] | undefined)?.[0] as {
+      rows: { item: { name: string } }[];
+      scope: string;
+    };
+    expect(input.rows.map((r) => r.item.name)).toEqual(['Mango Tommy']);
+    expect(input.scope).toBe('Out of stock');
+    await settle();
+    expect(page.textContent).toContain('Open WhatsApp');
+  });
+
+  it('opens the PDF in a new tab to print it', async () => {
+    await open();
+    pdf.open.mockClear();
+    const tab = { close: vi.fn() } as unknown as Window;
+    const spy = vi.spyOn(window, 'open').mockReturnValue(tab);
+    buttonByText(page, 'Print / PDF').click();
+    await vi.waitFor(() => expect(pdf.open).toHaveBeenCalledWith(expect.any(File), tab));
+    expect((pdf.stockList.mock.lastCall as unknown[] | undefined)?.[0]).toMatchObject({
+      scope: '',
+      rows: expect.arrayContaining([expect.anything()]),
+    });
+    spy.mockRestore();
   });
 });
