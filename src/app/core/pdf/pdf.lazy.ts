@@ -5,6 +5,7 @@ import { CATALOG_TITLE, type CatalogInput, drawCatalog } from './catalog';
 import { PRICE_LIST_TITLE, type PriceListInput, drawPriceList } from './price-list';
 import { type ProformaInput, drawProforma } from './proforma';
 import { drawSimpleProforma } from './proforma-simple';
+import { STOCK_LIST_TITLE, type StockListInput, drawStockList } from './stock-list';
 
 function newDocument(title: string): jsPDF {
   const doc = new jsPDF({ unit: 'pt', format: 'letter', compress: true });
@@ -46,5 +47,12 @@ export function catalogPdf(input: CatalogInput, brand: BrandImages): Blob {
 export function priceListPdf(input: PriceListInput, brand: BrandImages): Blob {
   const doc = newDocument(PRICE_LIST_TITLE);
   drawPriceList(doc, input, brand);
+  return doc.output('blob');
+}
+
+/** What fresh produce is in stock, in cases. */
+export function stockListPdf(input: StockListInput, brand: BrandImages): Blob {
+  const doc = newDocument(STOCK_LIST_TITLE);
+  drawStockList(doc, input, brand);
   return doc.output('blob');
 }

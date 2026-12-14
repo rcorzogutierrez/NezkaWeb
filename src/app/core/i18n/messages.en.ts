@@ -545,6 +545,22 @@ export const en: Messages = {
     invoiceRange: (first: string, last: string) => `invoices ${first}–${last}`,
     invoiceOne: (num: string) => `invoice ${num}`,
 
+    // Print or share what is on screen
+    exportLabel: 'Print or share the list',
+    exportScope: (n: number) => `What you see: ${n} ${n === 1 ? 'item' : 'items'}`,
+    print: 'Print / PDF',
+    share: 'Share',
+    exportBusy: 'Preparing the PDF…',
+    exportFailed: "The PDF couldn't be made. Please try again.",
+    shareSubject: 'Elpidio Jr. Produce Co. inventory',
+    shareText: "Here is today's inventory of Elpidio Jr. Produce Co.",
+    shareReady: 'The PDF is ready. Tap the button to pick WhatsApp, email or another app.',
+    shareNow: 'Share PDF',
+    shareDownloaded: (file: string) =>
+      `This device can't send the file directly, so "${file}" was downloaded. Open WhatsApp or your email and attach it to the message.`,
+    shareWhatsapp: 'Open WhatsApp',
+    shareEmail: 'Write email',
+
     close: 'Close',
     onHand: 'On hand now',
     receiveThis: 'Receive goods of this item',

@@ -46,6 +46,8 @@ import {
 } from '../../shared/ui/paginator';
 import { StockLevelBadge } from './stock-badges';
 import { StockDialog } from './stock-dialog';
+import { StockExport } from './stock-export';
+import { stockListScope } from '../../core/pdf/stock-list';
 import { daysAgo, importSpan } from './inventory-text';
 
 type Row =
@@ -71,6 +73,7 @@ type Row =
     Paginator,
     StockLevelBadge,
     StockDialog,
+    StockExport,
   ],
   templateUrl: './inventory-page.html',
 })
@@ -142,6 +145,11 @@ export class InventoryPage {
       )
       .sort(stockSorter(this.sortBy()));
   });
+
+  /** What the list is narrowed to, in English, for the printed PDF. */
+  protected readonly scope = computed(() =>
+    stockListScope(this.category(), this.checkOn(), this.search()),
+  );
 
   protected readonly pageNumber = linkedSignal(() => pageOf(this.page()));
   protected readonly pageSize = linkedSignal(() => pageSizeOf(this.size()));

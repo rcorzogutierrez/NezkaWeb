@@ -6,6 +6,7 @@ import type { Produce } from '../produce/produce';
 import type { Product } from '../products/product';
 import { ProductsService } from '../products/products.service';
 import type { BrandImages, PdfImage } from './pdf-kit';
+import type { StockListInput } from './stock-list';
 
 /** Color with photos, or black and white without them (saves ink). */
 export type PdfLayout = 'full' | 'simple';
@@ -98,6 +99,12 @@ export class PdfService {
   async priceList(items: readonly Produce[], date: string): Promise<Blob> {
     const [lazy, brand] = await Promise.all([import('./pdf.lazy'), this.brandImages()]);
     return lazy.priceListPdf({ items, date }, brand);
+  }
+
+  /** The stock on hand of fresh produce, as the inventory screen shows it. */
+  async stockList(input: StockListInput): Promise<Blob> {
+    const [lazy, brand] = await Promise.all([import('./pdf.lazy'), this.brandImages()]);
+    return lazy.stockListPdf(input, brand);
   }
 
   /** Saves the file with its name, as the browser's download. */
