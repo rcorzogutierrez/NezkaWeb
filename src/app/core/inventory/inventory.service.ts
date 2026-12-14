@@ -1,5 +1,5 @@
 import { DestroyRef, Service, inject } from '@angular/core';
-import type { DocumentReference, Transaction } from 'firebase/firestore';
+import type { DocumentReference, QueryDocumentSnapshot, Transaction } from 'firebase/firestore';
 import { AuthService } from '../auth/auth.service';
 import { fold } from '../clients/client';
 import { todayIso } from '../estimates/estimate';
@@ -33,6 +33,9 @@ import { type ItemMap, type SalesLine, itemKey, reportSpan } from './qb-sales';
  * QuickBooks), and Firestore takes at most 500 writes at once.
  */
 const LINES_PER_TX = 120;
+/** Movements read per step when looking for the last goods received, and the most in all. */
+const LAST_RECEIPT_PAGE = 20;
+const LAST_RECEIPT_SCAN = 300;
 /** Most movements loaded at once on the movements screen. */
 const MOVES_LIMIT = 2000;
 
@@ -385,17 +388,29 @@ export class InventoryService {
     return snap.docs.map((d) => toMove(d.id, d.data())).sort(compareMoves);
   }
 
-  /** The lines of the last goods received, to repeat them. */
+  /**
+   * The lines of the last goods received, to repeat them. Reads the newest movements a few at a
+   * time (the last entry is almost always among the first) instead of 300 at once, and stops at
+   * the same 300 as before when there is no entry.
+   */
   async lastReceipt(): Promise<readonly Move[]> {
-    const { db, collection, getDocs, query, where, orderBy, limit } = await this.firestore.load();
-    const recent = await getDocs(
-      query(collection(db, MOVES_COLLECTION), orderBy('at', 'desc'), limit(300)),
-    );
-    const last = recent.docs.map((d) => toMove(d.id, d.data())).find((m) => m.kind === 'in');
+    const { db, collection, getDocs, query, where, orderBy, limit, startAfter } =
+      await this.firestore.load();
+    const moves = collection(db, MOVES_COLLECTION);
+    let last: Move | undefined;
+    let after: QueryDocumentSnapshot | undefined;
+    for (let read = 0; !last && read < LAST_RECEIPT_SCAN; read += LAST_RECEIPT_PAGE) {
+      const page = await getDocs(
+        after
+          ? query(moves, orderBy('at', 'desc'), startAfter(after), limit(LAST_RECEIPT_PAGE))
+          : query(moves, orderBy('at', 'desc'), limit(LAST_RECEIPT_PAGE)),
+      );
+      last = page.docs.map((d) => toMove(d.id, d.data())).find((m) => m.kind === 'in');
+      after = page.docs.at(-1);
+      if (page.docs.length < LAST_RECEIPT_PAGE) break;
+    }
     if (!last) return [];
-    const snap = await getDocs(
-      query(collection(db, MOVES_COLLECTION), where('entryId', '==', last.entryId)),
-    );
+    const snap = await getDocs(query(moves, where('entryId', '==', last.entryId)));
     return snap.docs.map((d) => toMove(d.id, d.data())).filter((m) => m.kind === 'in');
   }
 
