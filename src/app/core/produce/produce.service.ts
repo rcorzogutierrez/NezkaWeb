@@ -12,6 +12,7 @@ import {
 } from './price-history';
 import {
   PRODUCE_COLLECTION,
+  PRODUCE_MAX,
   type Produce,
   type ProduceData,
   compareProduce,
@@ -179,6 +180,24 @@ export class ProduceService {
         : query(base, orderBy('at', 'desc'), limit(HISTORY_LIMIT)),
     );
     return snap.docs.map((d) => toPriceChange(d.id, d.data()));
+  }
+
+  /** Gives several items their QuickBooks code (upper case, like the form saves it). */
+  async setCodes(items: readonly { readonly id: string; readonly code: string }[]): Promise<void> {
+    if (!items.length) return;
+    const { db, doc, writeBatch, serverTimestamp } = await this.firestore.load();
+    const uid = this.auth.currentUser?.uid ?? null;
+    for (let i = 0; i < items.length; i += BATCH_LIMIT) {
+      const batch = writeBatch(db);
+      for (const { id, code } of items.slice(i, i + BATCH_LIMIT)) {
+        batch.update(doc(db, PRODUCE_COLLECTION, id), {
+          code: code.trim().toUpperCase().slice(0, PRODUCE_MAX.code),
+          updatedAt: serverTimestamp(),
+          updatedBy: uid,
+        });
+      }
+      await batch.commit();
+    }
   }
 
   /** Loads the starting list into an empty collection. */

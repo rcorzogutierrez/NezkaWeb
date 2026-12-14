@@ -158,6 +158,24 @@ export class ProductsService {
     await batch.commit();
   }
 
+  /** Gives several products their QuickBooks code, in one write per 400 products. */
+  async setCodes(items: readonly { readonly id: string; readonly code: string }[]) {
+    if (!items.length) return;
+    const { db, doc, writeBatch, serverTimestamp } = await this.firestore.load();
+    const uid = this.auth.currentUser?.uid ?? null;
+    for (let i = 0; i < items.length; i += 400) {
+      const batch = writeBatch(db);
+      for (const { id, code } of items.slice(i, i + 400)) {
+        batch.update(doc(db, PRODUCTS_COLLECTION, id), {
+          code: code.trim(),
+          updatedAt: serverTimestamp(),
+          updatedBy: uid,
+        });
+      }
+      await batch.commit();
+    }
+  }
+
   /** Gives several products their category, in one write per 400 products. */
   async setCategories(items: readonly { readonly id: string; readonly category: string }[]) {
     if (!items.length) return;

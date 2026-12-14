@@ -6,6 +6,11 @@ import {
   provideProductsServiceMock,
   testProduct,
 } from '../../../testing/products-service.mock';
+import {
+  createProduceServiceMock,
+  provideProduceServiceMock,
+  testProduce,
+} from '../../../testing/produce-service.mock';
 import { buttonByText } from '../../../testing/dom';
 import { useLanguage } from '../../../testing/setup';
 import { PdfService } from '../../core/pdf/pdf.service';
@@ -38,13 +43,20 @@ describe('ProductsPage', () => {
   const files = { download: vi.fn() };
 
   let products: ReturnType<typeof createProductsServiceMock>;
+  let produce: ReturnType<typeof createProduceServiceMock>;
 
-  async function open(url: string, list = [mango, guava, old]) {
+  async function open(
+    url: string,
+    list = [mango, guava, old],
+    produceList = [testProduce({ code: 'LK' })],
+  ) {
     products = createProductsServiceMock(list);
+    produce = createProduceServiceMock(produceList);
     TestBed.configureTestingModule({
       providers: [
         provideRouter([{ path: 'products', component: ProductsPage }], withComponentInputBinding()),
         provideProductsServiceMock(products),
+        provideProduceServiceMock(produce),
         { provide: PdfService, useValue: files },
       ],
     });
@@ -53,7 +65,8 @@ describe('ProductsPage', () => {
     page = harness.routeNativeElement as HTMLElement;
   }
 
-  const rows = () => [...page.querySelectorAll('tbody tr')];
+  // The product list, not the tables of the data tasks above it.
+  const rows = () => [...page.querySelectorAll('tbody tr')].filter((r) => !r.closest('details'));
   const names = () =>
     rows().map((r) =>
       r
@@ -145,9 +158,8 @@ describe('ProductsPage', () => {
     await open('/products?missing=photo');
     const counter = page.querySelector('[role=status]');
     expect(counter?.textContent?.trim()).toBe('Showing 1 of 3 products');
-    expect(counter?.compareDocumentPosition(page.querySelector('table')!)).toBe(
-      Node.DOCUMENT_POSITION_FOLLOWING,
-    );
+    const list = [...page.querySelectorAll('table')].find((t) => !t.closest('details'))!;
+    expect(counter?.compareDocumentPosition(list)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
     buttonByText(page, 'Clear filters').click();
     await harness.fixture.whenStable();
     expect(names()).toHaveLength(3);
@@ -187,7 +199,13 @@ describe('ProductsPage', () => {
 
   describe('pages', () => {
     const many = Array.from({ length: 60 }, (_, i) =>
-      testProduct({ id: `p${i + 1}`, ref: String(i + 1), description: `Item ${i + 1}` }),
+      // With a code, so the QuickBooks codes task (and its own pages) stays out of the way.
+      testProduct({
+        id: `p${i + 1}`,
+        ref: String(i + 1),
+        code: `C${i + 1}`,
+        description: `Item ${i + 1}`,
+      }),
     );
 
     it('draws 25 rows a page and moves between pages', async () => {
@@ -348,5 +366,71 @@ describe('ProductsPage', () => {
     buttonByText(page, 'Confirm 1 UPC').click();
     await harness.fixture.whenStable();
     expect(products.setNotes).toHaveBeenCalledWith([{ id: 'mango', notes: 'MANGO' }]);
+  });
+
+  describe('QuickBooks codes', () => {
+    const radio = (name: string) =>
+      [...page.querySelectorAll<HTMLLabelElement>('[aria-labelledby=qb-codes-title] label')]
+        .find((l) => l.textContent!.replace(/\s+/g, ' ').includes(name))!
+        .querySelector('input')!;
+    const tab = (name: string) => {
+      radio(name).click();
+      harness.fixture.detectChanges();
+    };
+
+    beforeEach(() => localStorage.removeItem('nezka.qbCodes.skipped'));
+
+    it('loads the sure codes, the ones picked, and remembers the ones left without a code', async () => {
+      await open(
+        '/products',
+        [
+          testProduct({ id: 'a', ref: '01', description: 'Chicoticos' }),
+          testProduct({ id: 'b', ref: '05', description: 'Cassava' }),
+          testProduct({ id: 'c', ref: '22', description: 'Limón' }),
+          testProduct({ id: 'd', ref: '02', description: 'Plantain', code: 'MINE' }),
+        ],
+        [
+          testProduce({ id: 'leek', name: 'Leek', unit: 'case' }),
+          testProduce({ id: 'basil', name: 'Basil', unit: '', code: 'BS' }),
+        ],
+      );
+      await harness.fixture.whenStable();
+      harness.fixture.detectChanges();
+      const card = page.querySelector('[aria-labelledby=qb-codes-title]')!;
+      expect(card.textContent).toContain('NCHTJ');
+      expect(card.textContent).not.toContain('Plantain');
+
+      tab('To decide');
+      expect(card.textContent).toContain('QuickBooks has more than one code for this product.');
+      radio('NKYK').click();
+      const noCode = [...card.querySelectorAll('fieldset')].at(-1)!;
+      noCode.querySelectorAll('input')[noCode.querySelectorAll('input').length - 1].click();
+      harness.fixture.detectChanges();
+
+      tab('Produce');
+      await harness.fixture.whenStable();
+      harness.fixture.detectChanges();
+      expect(card.textContent).toContain('LEEK');
+      radio('LKB').click();
+      harness.fixture.detectChanges();
+
+      buttonByText(page, 'Load 3 codes').click();
+      await harness.fixture.whenStable();
+      expect(products.setCodes).toHaveBeenCalledWith([
+        { id: 'a', code: 'NCHTJ' },
+        { id: 'b', code: 'NKYK' },
+      ]);
+      expect(produce.setCodes).toHaveBeenCalledWith([{ id: 'leek', code: 'LKB' }]);
+      expect(JSON.parse(localStorage.getItem('nezka.qbCodes.skipped')!)).toEqual(['c']);
+    });
+
+    it('finds a product by its code', async () => {
+      await open('/products?q=nchtj', [
+        testProduct({ id: 'a', ref: '01', description: 'Chicoticos', code: 'NCHTJ' }),
+        testProduct({ id: 'b', ref: '02', description: 'Plantain' }),
+      ]);
+      expect(names()).toEqual(['Chicoticos']);
+      expect(rows()[0].textContent).toContain('Code NCHTJ');
+    });
   });
 });

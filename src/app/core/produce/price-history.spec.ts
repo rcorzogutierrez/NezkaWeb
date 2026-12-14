@@ -43,6 +43,8 @@ describe('price history', () => {
     expect(historyStats([recent, old])).toEqual({ low: 34, high: 38 });
     expect(matchesChangeSearch(old, 'leek CASE')).toBe(true);
     expect(matchesChangeSearch(old, 'tomato')).toBe(false);
+    expect(matchesChangeSearch(old, 'lk', 'LK')).toBe(true);
+    expect(matchesChangeSearch(old, 'lk')).toBe(false);
   });
 
   it('starts the date windows at midnight', () => {

@@ -294,10 +294,11 @@ export function toOrder(rows: readonly StockRow[]): readonly StockRow[] {
 }
 
 /** Name, unit, group, ref and party, ignoring case and accents. */
-export function matchesMoveSearch(m: Move, search: string): boolean {
+/** `code` is the item's QuickBooks code today (movements do not keep it). */
+export function matchesMoveSearch(m: Move, search: string, code = ''): boolean {
   const words = fold(search).split(/\s+/).filter(Boolean);
   if (!words.length) return true;
-  const haystack = fold(`${m.name} ${m.unit} ${m.ref} ${m.party}`);
+  const haystack = fold(`${code} ${m.name} ${m.unit} ${m.ref} ${m.party}`);
   return words.every((w) => haystack.includes(w));
 }
 

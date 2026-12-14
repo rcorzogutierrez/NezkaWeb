@@ -358,6 +358,23 @@ describe('products', () => {
     await assertFails(getDoc(doc(anonymous(), 'products/p1')));
   });
 
+  it('keeps a QuickBooks code of up to 20 characters', async () => {
+    await assertSucceeds(
+      setDoc(doc(as('beto'), 'products/q1'), product('beto', { code: 'NCHTJ' })),
+    );
+    await assertSucceeds(
+      updateDoc(doc(as('beto'), 'products/p1'), {
+        code: 'NPCJ',
+        updatedAt: serverTimestamp(),
+        updatedBy: 'beto',
+      }),
+    );
+    await assertFails(
+      setDoc(doc(as('beto'), 'products/x'), product('beto', { code: 'x'.repeat(21) })),
+    );
+    await assertFails(setDoc(doc(as('beto'), 'products/x'), product('beto', { code: 7 })));
+  });
+
   it('keeps a category of up to 40 characters', async () => {
     await assertSucceeds(
       setDoc(doc(as('beto'), 'products/c1'), product('beto', { category: 'Galletas' })),

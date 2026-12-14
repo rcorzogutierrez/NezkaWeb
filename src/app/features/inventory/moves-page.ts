@@ -16,6 +16,7 @@ import {
   qtyText,
 } from '../../core/inventory/inventory';
 import { InventoryService } from '../../core/inventory/inventory.service';
+import { ProduceService } from '../../core/produce/produce.service';
 import { PdfService } from '../../core/pdf/pdf.service';
 import { FormAlert } from '../../shared/ui/form-alert';
 import { DEFAULT_PAGE_SIZE, Paginator, pageSlice } from '../../shared/ui/paginator';
@@ -39,6 +40,11 @@ import { MoveKindBadge } from './stock-badges';
 })
 export class MovesPage {
   private readonly inventory = inject(InventoryService);
+  private readonly produce = inject(ProduceService).watchAll();
+  /** QuickBooks code per item, so the search finds a movement by its item's code. */
+  private readonly codes = computed(
+    () => new Map((this.produce.items() ?? []).map((p) => [p.id, p.code])),
+  );
   private readonly i18n = inject(I18nService);
   private readonly files = inject(PdfService);
   protected readonly t = this.i18n.t;
@@ -64,7 +70,9 @@ export class MovesPage {
 
   protected readonly shown = computed(() =>
     (this.moves.value() ?? []).filter(
-      (m) => meetsMoveFilter(m, this.filter()) && matchesMoveSearch(m, this.search()),
+      (m) =>
+        meetsMoveFilter(m, this.filter()) &&
+        matchesMoveSearch(m, this.search(), this.codes().get(m.produceId)),
     ),
   );
 

@@ -6,6 +6,8 @@ import { CATEGORY_MAX_LENGTH } from './category';
 /** Text fields of a product, as in the desktop app's product form. */
 export const PRODUCT_TEXT_FIELDS = [
   'ref',
+  /** The item code in QuickBooks ("NCHTJ"); kept apart from the Nezka Ref. */
+  'code',
   'description',
   'upc',
   'size',
@@ -65,6 +67,7 @@ export const PRODUCTS_COLLECTION = 'products';
 /** Longest value per field; `firestore.rules` checks the same limits. */
 export const PRODUCT_MAX_LENGTH: Record<ProductTextField, number> = {
   ref: 20,
+  code: 20,
   description: 200,
   upc: 40,
   size: 60,
@@ -235,14 +238,14 @@ export function missingInfo(p: Product): MissingInfo[] {
  *   or a description that merely contains those digits does not show up.
  * - Four or five digits match the start of the UPC, or the text (description, size, notes).
  * - Six digits or more match anywhere in the UPC (spaces and dashes ignored) or the text.
- * - Any other word matches anywhere in the ref, description, UPC, size or notes.
+ * - Any other word matches anywhere in the ref, QuickBooks code, description, UPC, size or notes.
  */
 export function matchesProductSearch(p: Product, search: string): boolean {
   const words = fold(search).split(/\s+/).filter(Boolean);
   if (!words.length) return true;
   const text = fold([p.description, p.size, p.notes].join(' '));
   const upc = normalizeUpc(p.upc);
-  const haystack = fold([p.ref, p.description, p.upc, upc, p.size, p.notes].join(' '));
+  const haystack = fold([p.ref, p.code, p.description, p.upc, upc, p.size, p.notes].join(' '));
   return words.every((w) => {
     const digits = /^(\d+)\.?$/.exec(w)?.[1];
     if (!digits) return haystack.includes(w);

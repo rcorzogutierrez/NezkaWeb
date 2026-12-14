@@ -330,8 +330,8 @@
                       optionLabel(p)
                     }}</span>
                     <span class="block truncate text-xs text-ink-muted tabular-nums"
-                      >{{ p.size }}{{ p.pack ? ' · ' + p.pack : ''
-                      }}{{ p.upc ? ' · ' + p.upc : '' }}</span
+                      >{{ p.code ? t().products.code(p.code) + ' · ' : '' }}{{ p.size
+                      }}{{ p.pack ? ' · ' + p.pack : '' }}{{ p.upc ? ' · ' + p.upc : '' }}</span
                     >
                   </span>
                   @if (isAdded(p)) {

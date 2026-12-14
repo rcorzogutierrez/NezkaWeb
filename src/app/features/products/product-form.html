@@ -192,6 +192,15 @@
               autocomplete="off"
             />
             <app-text-field
+              class="sm:w-36"
+              [field]="productForm.code"
+              [label]="t().products.form.code"
+              [hint]="t().products.form.codeHint"
+              [placeholder]="t().products.form.codePlaceholder"
+              [compact]="true"
+              autocomplete="off"
+            />
+            <app-text-field
               class="sm:w-52"
               [field]="productForm.upc"
               [label]="t().products.form.upc"
