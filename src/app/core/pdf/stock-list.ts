@@ -2,21 +2,7 @@ import type { jsPDF } from 'jspdf';
 import { longDate } from '../estimates/estimate';
 import { type StockCheck, type StockLevel, type StockRow, qtyText } from '../inventory/inventory';
 import { PRODUCE_CATEGORIES, PRODUCE_CATEGORY_PDF, type ProduceCategory } from '../produce/produce';
-import {
-  BLUE,
-  type BrandImages,
-  CONTENT_BOTTOM,
-  CONTENT_W,
-  GREEN,
-  MARGIN,
-  MUTED,
-  Painter,
-  RED,
-  ROW_ALT,
-  WHITE,
-  companyHeading,
-  pageFrame,
-} from './pdf-kit';
+import { type BrandImages, COMPANY_NAME, CONTENT_W, MARGIN, Painter } from './pdf-kit';
 
 export const STOCK_LIST_TITLE = 'Stock on Hand';
 
@@ -31,21 +17,29 @@ export interface StockListInput {
   readonly scope: string;
 }
 
-const GROUP_H = 18;
-const ROW_H = 18;
-const TEXT = 8.5;
-const AMBER = '#8a5a00';
+// Black and white, thin lines only, two columns: it prints with little ink and fits about
+// a hundred items on a page.
+const BLACK_INK = '#000000';
+const GREY = '#555555';
+const RULE = '#c8c8c8';
+const GAP = 20;
+const COL_W = (CONTENT_W - GAP) / 2;
+const HEAD_H = 12;
+const GROUP_H = 16;
+const ROW_H = 13;
+const FOOT_Y = 760;
+const BOTTOM = FOOT_Y - 8;
 
-// Columns: item, pack, cases (right aligned), status.
-const PACK_X = MARGIN + 270;
-const CASES_RIGHT = MARGIN + 430;
-const STATUS_X = MARGIN + 448;
+// Column offsets inside each half: item, pack, cases (right aligned), status.
+const PACK_DX = 118;
+const CASES_DX = 196;
+const STATUS_DX = 204;
 
-const STATUS: Record<StockLevel, { readonly text: string; readonly color?: string }> = {
-  out: { text: 'Out of stock', color: RED },
-  low: { text: 'Low', color: AMBER },
-  ok: { text: 'OK', color: GREEN },
-  none: { text: 'Not counted', color: MUTED },
+const STATUS: Record<StockLevel, { readonly text: string; readonly strong: boolean }> = {
+  out: { text: 'OUT', strong: true },
+  low: { text: 'Low', strong: true },
+  ok: { text: 'OK', strong: false },
+  none: { text: 'Not counted', strong: false },
 };
 
 /** The rows grouped by kind of produce, keeping the screen's order inside each group. */
@@ -58,86 +52,120 @@ export function stockListGroups(
   })).filter((g) => g.rows.length > 0);
 }
 
-/** One column: item, pack, cases and status, grouped by kind of produce. Returns the page count. */
+/**
+ * Two columns of item, pack, cases and status, grouped by kind of produce, in black and white.
+ * Returns the page count.
+ */
 export function drawStockList(doc: jsPDF, input: StockListInput, brand: BrandImages): number {
   const p = new Painter(doc);
+  const when = `${longDate(input.date)} · ${input.time}`;
   let page = 1;
-  pageFrame(p, page, STOCK_LIST_TITLE);
-  companyHeading(p, brand);
-  let y = titleBlock(p, input) + 14;
+  let headTop = heading(p, input, brand, when);
+  columnHeads(p, colX(0), headTop);
+  let pageTop = headTop + HEAD_H + 2;
+  let col = 0;
+  let y = pageTop;
+
+  const nextColumn = () => {
+    if (col === 0) {
+      col = 1;
+    } else {
+      footer(p, page, when);
+      doc.addPage();
+      page++;
+      col = 0;
+      headTop = 30;
+      pageTop = headTop + HEAD_H + 2;
+    }
+    columnHeads(p, colX(col), headTop);
+    y = pageTop;
+  };
 
   for (const group of stockListGroups(input.rows)) {
-    let rowIndex = 0;
     let first = true;
     for (const row of group.rows) {
-      // A group title never stays alone at the bottom of a page.
-      const need = (first ? GROUP_H + 4 : 0) + ROW_H;
-      if (y + need > CONTENT_BOTTOM) {
-        doc.addPage();
-        pageFrame(p, ++page, STOCK_LIST_TITLE);
-        y = 36;
-        groupBar(p, group.category, !first, y);
+      // A group title never stays alone at the bottom of a column.
+      const need = (first ? GROUP_H + 6 : 0) + ROW_H;
+      if (y + need > BOTTOM) {
+        nextColumn();
+        groupTitle(p, group.category, !first, colX(col), y);
         y += GROUP_H;
-        rowIndex = 0;
       } else if (first) {
-        if (y > 36) y += 4;
-        groupBar(p, group.category, false, y);
+        if (y > pageTop) y += 6;
+        groupTitle(p, group.category, false, colX(col), y);
         y += GROUP_H;
       }
       first = false;
-      if (rowIndex % 2 === 1) p.fill(MARGIN, y, CONTENT_W, ROW_H, ROW_ALT);
-      drawRow(p, row, y);
+      drawRow(p, row, colX(col), y);
       y += ROW_H;
-      rowIndex++;
     }
   }
+  footer(p, page, when);
   return page;
 }
 
-function groupBar(p: Painter, category: ProduceCategory, more: boolean, y: number): void {
-  p.fill(MARGIN, y, CONTENT_W, GROUP_H, BLUE);
-  const title = PRODUCE_CATEGORY_PDF[category] + (more ? ' (CONT.)' : '');
-  const head = { bold: true, color: WHITE };
-  p.text(title, MARGIN + 8, y, PACK_X - MARGIN - 16, GROUP_H, 7.5, head);
-  p.text('PACK', PACK_X, y, 80, GROUP_H, 7, head);
-  p.text('CASES', CASES_RIGHT - 60, y, 60, GROUP_H, 7, { ...head, align: 'right' });
-  p.text('STATUS', STATUS_X, y, 80, GROUP_H, 7, head);
+function colX(col: number): number {
+  return MARGIN + col * (COL_W + GAP);
 }
 
-function drawRow(p: Painter, row: StockRow, y: number): void {
-  const { item, stock, level } = row;
-  p.hline(MARGIN, MARGIN + CONTENT_W, y + ROW_H);
-  p.text(item.name, MARGIN + 8, y, PACK_X - MARGIN - 16, ROW_H, TEXT, { bold: true });
-  p.text(item.unit || '—', PACK_X, y, CASES_RIGHT - PACK_X - 70, ROW_H, TEXT, { color: MUTED });
-  p.text(stock ? qtyText(stock.qty) : '—', CASES_RIGHT - 60, y, 60, ROW_H, 9.5, {
-    bold: true,
-    color: level === 'out' ? RED : level === 'none' ? MUTED : undefined,
-    align: 'right',
-  });
-  const status = STATUS[level];
-  p.text(status.text, STATUS_X, y, MARGIN + CONTENT_W - STATUS_X - 8, ROW_H, TEXT, {
-    bold: level === 'out' || level === 'low',
-    color: status.color,
-  });
-}
-
-function titleBlock(p: Painter, input: StockListInput): number {
-  const top = 117;
-  const height = 46;
-  p.fill(MARGIN, top, CONTENT_W, height, ROW_ALT);
-  p.fill(MARGIN, top, 4, height, BLUE);
-  const left = MARGIN + 16;
-  p.text('STOCK ON HAND', left, top + 8, CONTENT_W / 2, 18, 13, { bold: true, color: BLUE });
+/** Grey logo on the left; title, date and time, and what was printed on the right. */
+function heading(p: Painter, input: StockListInput, brand: BrandImages, when: string): number {
+  p.image(brand.logoGray ?? null, MARGIN, 28, 96, 40.5);
+  const right = { align: 'right' as const };
+  p.text(STOCK_LIST_TITLE, MARGIN, 30, CONTENT_W, 18, 15, { ...right, bold: true });
+  p.text(when, MARGIN, 49, CONTENT_W, 12, 9, right);
   const count = input.rows.length;
   const items = `${count} item${count === 1 ? '' : 's'} · Quantities in cases`;
   const detail = input.scope ? `${input.scope} · ${items}` : `All fresh produce · ${items}`;
-  p.text(detail, left, top + 26, CONTENT_W - 170, 18, 7.2, { color: MUTED });
-  const right = MARGIN + CONTENT_W / 2;
-  const w = CONTENT_W / 2 - 14;
-  p.text('AS OF', right, top + 8, w, 12, 6.3, { bold: true, color: BLUE, align: 'right' });
-  const when = `${longDate(input.date)} · ${input.time}`;
-  p.text(when, right, top + 22, w, 12, 8, { bold: true, align: 'right' });
-  return top + height;
+  p.text(detail, MARGIN, 61, CONTENT_W, 12, 7.5, { ...right, color: GREY });
+  p.hline(MARGIN, MARGIN + CONTENT_W, 80, BLACK_INK, 0.8);
+  return 90;
+}
+
+/** The column titles over one column, drawn only once that column is used. */
+function columnHeads(p: Painter, x: number, y: number): void {
+  const head = { color: GREY };
+  p.text('Item', x + 2, y, PACK_DX - 8, HEAD_H, 6.5, head);
+  p.text('Pack', x + PACK_DX, y, 60, HEAD_H, 6.5, head);
+  p.text('Cases', x + CASES_DX - 40, y, 40, HEAD_H, 6.5, { ...head, align: 'right' });
+  p.text('Status', x + STATUS_DX, y, COL_W - STATUS_DX, HEAD_H, 6.5, head);
+}
+
+function groupTitle(
+  p: Painter,
+  category: ProduceCategory,
+  more: boolean,
+  x: number,
+  y: number,
+): void {
+  const title = PRODUCE_CATEGORY_PDF[category] + (more ? ' (cont.)' : '');
+  p.text(title, x + 2, y, COL_W - 4, GROUP_H, 7.5, { bold: true, color: BLACK_INK });
+  p.hline(x, x + COL_W, y + GROUP_H, BLACK_INK, 0.8);
+}
+
+function drawRow(p: Painter, row: StockRow, x: number, y: number): void {
+  const { item, stock, level } = row;
+  p.text(item.name, x + 2, y, PACK_DX - 8, ROW_H, 8, { color: BLACK_INK });
+  p.text(item.unit || '—', x + PACK_DX, y, CASES_DX - PACK_DX - 44, ROW_H, 7.5, { color: GREY });
+  p.text(stock ? qtyText(stock.qty) : '—', x + CASES_DX - 40, y, 40, ROW_H, 8.5, {
+    bold: true,
+    color: BLACK_INK,
+    align: 'right',
+  });
+  const status = STATUS[level];
+  p.text(status.text, x + STATUS_DX, y, COL_W - STATUS_DX, ROW_H, 7.5, {
+    bold: status.strong,
+    color: status.strong ? BLACK_INK : GREY,
+  });
+  p.hline(x, x + COL_W, y + ROW_H, RULE, 0.4);
+}
+
+/** Company, title, date and page number in small grey type. */
+function footer(p: Painter, page: number, when: string): void {
+  p.hline(MARGIN, MARGIN + CONTENT_W, FOOT_Y, RULE, 0.5);
+  const label = `${COMPANY_NAME} · ${STOCK_LIST_TITLE} · ${when}`;
+  p.text(label, MARGIN, FOOT_Y + 3, CONTENT_W - 60, 12, 7, { color: GREY });
+  p.text(`Page ${page}`, MARGIN, FOOT_Y + 3, CONTENT_W, 12, 7, { color: GREY, align: 'right' });
 }
 
 const CHECK_PDF: Record<StockCheck, string> = {
