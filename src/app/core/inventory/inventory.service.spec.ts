@@ -5,7 +5,11 @@ import { FIREBASE_AUTH } from '../firebase/firebase.providers';
 import { FirestoreLoader } from '../firebase/firestore.loader';
 import { InventoryService } from './inventory.service';
 
-type Row = { id: string; kind: string; entryId: string };
+interface Row {
+  id: string;
+  kind: string;
+  entryId: string;
+}
 
 /** Fake movements, newest first; each query returns one page after `startAfter`. */
 function fakeFirestore(rows: Row[]) {
