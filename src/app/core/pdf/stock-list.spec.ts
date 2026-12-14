@@ -33,13 +33,21 @@ describe('stock list PDF', () => {
     expect(drawStockList(doc, { ...input, rows }, brand)).toBe(1);
   });
 
-  it('flows a long list onto more pages', () => {
+  it('fits about a hundred items on a page, in two columns', () => {
+    const items = (n: number) =>
+      Array.from({ length: n }, (_, i) =>
+        row(testProduce({ id: `i${i}`, name: `Item ${i}` }), i % 4, 2),
+      );
+    expect(
+      drawStockList(
+        new jsPDF({ unit: 'pt', format: 'letter' }),
+        { ...input, rows: items(90) },
+        brand,
+      ),
+    ).toBe(1);
     const doc = new jsPDF({ unit: 'pt', format: 'letter' });
-    const rows = Array.from({ length: 80 }, (_, i) =>
-      row(testProduce({ id: `i${i}`, name: `Item ${i}` }), i % 4, 2),
-    );
-    expect(drawStockList(doc, { ...input, rows }, brand)).toBe(3);
-    expect(doc.getNumberOfPages()).toBe(3);
+    expect(drawStockList(doc, { ...input, rows: items(150) }, brand)).toBe(2);
+    expect(doc.getNumberOfPages()).toBe(2);
   });
 
   it('says in English what the screen was narrowed to', () => {
