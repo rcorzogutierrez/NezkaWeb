@@ -18,7 +18,7 @@ Clientes, productos, proformas, facturas e inventario de **Elpidio Jr. Produce C
 <br>
 
 <p align="center">
-  <img src="docs/inicio.webp" alt="Pantalla de inicio con totales, estimados recientes y productos nuevos" width="900">
+  <img src="docs/inicio.webp" alt="Pantalla de inicio con totales, estimados recientes, lo que hay que pedir de Produce y productos nuevos" width="900">
 </p>
 
 NezkaWeb es la versión web de [nezka-invoice](https://github.com/rcorzogutierrez/nezka-invoice), la app de escritorio de la empresa. Hace lo mismo que ella, pero con los datos compartidos en la nube: la oficina y el almacén ven la misma información, en la computadora o en el teléfono.
