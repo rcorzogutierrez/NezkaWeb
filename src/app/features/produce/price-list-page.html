@@ -16,7 +16,79 @@
       class="rounded-2xl border border-line bg-white p-5 lg:sticky lg:top-6 lg:order-2"
       aria-labelledby="list-options"
     >
-      <h2 id="list-options" class="text-xs font-bold tracking-wide text-ink-muted uppercase">
+      <fieldset>
+        <legend class="text-xs font-bold tracking-wide text-ink-muted uppercase">
+          {{ t().produce.list.whichItems }}
+        </legend>
+        <label
+          class="mt-2 flex min-h-11 cursor-pointer items-center gap-3 text-[0.9375rem] text-ink sm:min-h-9"
+        >
+          <input
+            type="radio"
+            name="which-items"
+            class="size-[1.125rem] shrink-0 accent-brand-600"
+            [checked]="!arrivedOnly()"
+            (change)="setArrivedOnly(false)"
+          />
+          {{ t().produce.list.allItems }}
+        </label>
+        <label
+          class="flex min-h-11 cursor-pointer items-center gap-3 text-[0.9375rem] text-ink sm:min-h-9"
+        >
+          <input
+            type="radio"
+            name="which-items"
+            class="size-[1.125rem] shrink-0 accent-brand-600"
+            [checked]="arrivedOnly()"
+            (change)="setArrivedOnly(true)"
+          />
+          {{ t().produce.list.arrivedOnly }}
+        </label>
+      </fieldset>
+      @if (arrivedOnly()) {
+        <div
+          class="mt-2 flex flex-wrap gap-1.5 pl-7"
+          role="group"
+          [attr.aria-label]="t().produce.list.rangesLabel"
+        >
+          @for (r of ranges; track r) {
+            <button
+              type="button"
+              class="flex h-9 items-center gap-1.5 rounded-full border border-line-strong bg-white px-3 text-sm font-semibold text-ink transition-colors hover:bg-canvas aria-pressed:border-brand-600 aria-pressed:bg-brand-600 aria-pressed:text-white pointer-coarse:h-11"
+              [attr.aria-pressed]="range() === r"
+              (click)="setRange(r)"
+            >
+              @if (r === 'day') {
+                <svg lucideCalendar class="size-4" aria-hidden="true"></svg>
+              }
+              {{ t().produce.list.ranges[r] }}
+            </button>
+          }
+        </div>
+        @if (range() === 'day') {
+          <div class="mt-2 pl-7">
+            <label for="arrived-day" class="sr-only">{{ t().produce.list.pickDay }}</label>
+            <input
+              id="arrived-day"
+              type="date"
+              class="h-9 rounded-lg border border-line-strong bg-white px-3 text-[0.9375rem] text-ink outline-hidden focus:border-brand-600 focus:ring-3 focus:ring-brand-600/20 pointer-coarse:h-11"
+              [value]="pickedDay()"
+              (change)="pickDay($any($event.target).value)"
+            />
+          </div>
+        }
+        <p class="mt-2 pl-7 text-sm text-ink-muted" aria-live="polite">
+          @if (arrivedIds.isLoading()) {
+            {{ t().produce.list.arrivedLoading }}
+          } @else {
+            {{ spanText() }}
+          }
+        </p>
+        @if (arrivedIds.error()) {
+          <app-form-alert class="mt-2 block">{{ t().produce.list.arrivedFailed }}</app-form-alert>
+        }
+      }
+      <h2 id="list-options" class="mt-5 text-xs font-bold tracking-wide text-ink-muted uppercase">
         {{ t().produce.list.options }}
       </h2>
       <label class="mt-3 flex cursor-pointer items-start gap-3 text-[0.9375rem] text-ink">
@@ -31,6 +103,9 @@
       <p class="mt-5 text-lg font-bold text-brand-700 tabular-nums" aria-live="polite">
         @if (items()) {
           {{ t().produce.list.summary(chosen().length) }}
+          @if (sentPhotos().length) {
+            · {{ t().produce.list.photoCount(sentPhotos().length) }}
+          }
         }
         @if (leftOut()) {
           <span class="mt-1 block text-sm font-medium text-ink-muted">
@@ -117,7 +192,9 @@
       <div aria-live="polite" class="empty:hidden">
         @if (failed()) {
           <app-form-alert class="mt-4">{{ t().produce.list.failed }}</app-form-alert>
-        } @else if (items() && !chosen().length) {
+        } @else if (items() && !chosen().length && arrivedOnly() && arrivedIds.hasValue()) {
+          <p class="mt-3 text-sm text-ink-muted">{{ t().produce.list.arrivedNone }}</p>
+        } @else if (items() && !chosen().length && !arrivedOnly()) {
           <p class="mt-3 text-sm text-ink-muted">{{ t().produce.list.empty }}</p>
         }
       </div>
@@ -133,6 +210,26 @@
       >
         {{ t().produce.list.preview }}
       </h2>
+      <div aria-live="polite" class="empty:hidden">
+        @if (photosBusy()) {
+          <p class="flex items-center gap-2 px-5 pt-3 text-sm text-ink-muted" role="status">
+            <svg lucideLoaderCircle class="size-4 animate-spin" aria-hidden="true"></svg>
+            {{ t().produce.list.photosBusy }}
+          </p>
+        }
+        @switch (photoNotice()) {
+          @case ('failed') {
+            <app-form-alert class="mx-4 mt-3 block sm:mx-5">{{
+              t().produce.list.photoFailed
+            }}</app-form-alert>
+          }
+          @case ('full') {
+            <app-form-alert class="mx-4 mt-3 block sm:mx-5" tone="info">{{
+              t().produce.list.photosFull(maxPhotos)
+            }}</app-form-alert>
+          }
+        }
+      </div>
       @if (items()) {
         @if (groups().length) {
           <div
@@ -150,7 +247,8 @@
                 </h3>
                 <ul class="divide-y divide-line">
                   @for (p of g.items; track p.id) {
-                    <li class="flex items-baseline gap-2 px-3 py-1.5 text-[0.9375rem]">
+                    @let shots = photosByItem().get(p.id) ?? [];
+                    <li class="flex items-center gap-2 py-1 pr-1 pl-3 text-[0.9375rem]">
                       <span class="font-semibold text-ink">{{ p.name }}</span>
                       <span class="min-w-0 flex-1 truncate text-sm text-ink-muted">{{
                         p.unit
@@ -161,6 +259,46 @@
                       >
                         {{ p.price === null ? t().produce.list.call : money(p.price) }}
                       </span>
+                      <!-- Photos just taken live in the page as blob: URLs, which NgOptimizedImage does not take. -->
+                      <!-- eslint-disable @angular-eslint/template/prefer-ngsrc -->
+                      @for (shot of shots.slice(0, 2); track shot.key) {
+                        <img
+                          [src]="shot.url"
+                          alt=""
+                          width="32"
+                          height="32"
+                          class="size-8 shrink-0 rounded-md border border-line object-cover max-sm:hidden"
+                        />
+                      }
+                      <!-- eslint-enable @angular-eslint/template/prefer-ngsrc -->
+                      <label
+                        class="relative grid size-9 shrink-0 cursor-pointer place-items-center rounded-lg border text-brand-600 transition-colors hover:bg-brand-50 has-focus-visible:ring-2 has-focus-visible:ring-brand-600 pointer-coarse:size-11"
+                        [class.border-transparent]="!shots.length"
+                        [class.border-brand-600]="shots.length"
+                        [class.bg-brand-50]="shots.length"
+                      >
+                        <input
+                          type="file"
+                          accept="image/*"
+                          multiple
+                          class="sr-only"
+                          [attr.aria-label]="
+                            shots.length
+                              ? t().produce.list.photosOf(p.name, shots.length)
+                              : t().produce.list.addPhoto(p.name)
+                          "
+                          [disabled]="photosBusy()"
+                          (change)="addPhotos(p, $event)"
+                        />
+                        <svg lucideCamera class="size-[1.125rem]" aria-hidden="true"></svg>
+                        @if (shots.length) {
+                          <span
+                            class="absolute -top-1.5 -right-1.5 grid min-w-5 place-items-center rounded-full bg-brand-600 px-1 text-xs leading-5 font-bold text-white"
+                            aria-hidden="true"
+                            >{{ shots.length }}</span
+                          >
+                        }
+                      </label>
                     </li>
                   }
                 </ul>
@@ -174,12 +312,22 @@
             [focusTarget]="preview"
           />
         } @else {
-          <p class="px-6 py-12 text-center text-ink-muted">
-            {{ t().produce.list.empty }}
-            <a routerLink="/produce" class="link font-semibold">{{
-              t().produce.list.editPrices
-            }}</a>
-          </p>
+          @if (arrivedOnly()) {
+            <p class="px-6 py-12 text-center text-ink-muted">
+              {{
+                arrivedIds.isLoading()
+                  ? t().produce.list.arrivedLoading
+                  : t().produce.list.arrivedNone
+              }}
+            </p>
+          } @else {
+            <p class="px-6 py-12 text-center text-ink-muted">
+              {{ t().produce.list.empty }}
+              <a routerLink="/produce" class="link font-semibold">{{
+                t().produce.list.editPrices
+              }}</a>
+            </p>
+          }
         }
       } @else {
         <p class="flex items-center gap-2.5 px-5 py-8 text-ink-muted" role="status">
@@ -198,19 +346,27 @@
           <h2 id="text-title" class="text-xs font-bold tracking-wide text-ink-muted uppercase">
             {{ t().produce.list.textTitle }}
           </h2>
-          <p class="mt-1 text-sm text-ink-muted">{{ t().produce.list.textHelp }}</p>
+          <p class="mt-1 text-sm text-ink-muted">
+            {{ sentPhotos().length ? t().produce.list.photosHelp : t().produce.list.textHelp }}
+          </p>
           <div class="mt-3 flex flex-wrap gap-2">
             <button type="button" class="btn-primary" (click)="shareText()">
               <svg lucideShare2 class="size-4" aria-hidden="true"></svg>
-              {{ t().produce.list.shareAll }}
+              {{ sentPhotos().length ? t().produce.list.shareTextStep : t().produce.list.shareAll }}
             </button>
+            @if (sentPhotos().length) {
+              <button type="button" class="btn-secondary" (click)="sharePhotos()">
+                <svg lucideShare2 class="size-4" aria-hidden="true"></svg>
+                {{ t().produce.list.sharePhotosStep(sentPhotos().length) }}
+              </button>
+            }
             <button type="button" class="btn-secondary" (click)="copy()">
               @if (copied()) {
                 <svg lucideCheck class="size-4" aria-hidden="true"></svg>
                 <span aria-live="polite">{{ t().produce.list.copiedAll }}</span>
               } @else {
                 <svg lucideCopy class="size-4" aria-hidden="true"></svg>
-                {{ t().produce.list.copyAll }}
+                {{ sentPhotos().length ? t().produce.list.copyText : t().produce.list.copyAll }}
               }
             </button>
           </div>
@@ -219,10 +375,59 @@
           @if (copyFailed()) {
             <app-form-alert class="m-4 block">{{ t().produce.list.copyFailed }}</app-form-alert>
           }
+          @switch (photoNotice()) {
+            @case ('downloaded') {
+              <app-form-alert class="m-4 block" tone="info">{{
+                t().produce.list.photosDownloaded
+              }}</app-form-alert>
+            }
+            @case ('shareFailed') {
+              <app-form-alert class="m-4 block">{{
+                t().produce.list.photosShareFailed
+              }}</app-form-alert>
+            }
+          }
         </div>
         <pre
           class="m-4 rounded-xl border border-line bg-success-50/40 p-3 font-sans text-[0.9375rem] leading-relaxed whitespace-pre-wrap text-ink sm:m-5"
           >{{ text() }}</pre>
+        @if (sentPhotos().length) {
+          <div
+            class="m-4 mt-0 rounded-xl border border-dashed border-line-strong p-3 sm:m-5 sm:mt-0"
+            role="group"
+            aria-labelledby="photos-title"
+          >
+            <h3 id="photos-title" class="text-xs font-bold tracking-wide text-ink-muted uppercase">
+              {{ t().produce.list.photosTitle }}
+            </h3>
+            <ul class="mt-2 flex flex-wrap gap-3">
+              @for (shot of sentPhotos(); track shot.key) {
+                <li class="w-24">
+                  <div class="relative">
+                    <!-- eslint-disable @angular-eslint/template/prefer-ngsrc -->
+                    <img
+                      [src]="shot.url"
+                      [alt]="shot.name"
+                      width="96"
+                      height="96"
+                      class="size-24 rounded-lg border border-line object-cover"
+                    />
+                    <!-- eslint-enable @angular-eslint/template/prefer-ngsrc -->
+                    <button
+                      type="button"
+                      class="absolute -top-2 -right-2 grid size-8 place-items-center rounded-full border border-line-strong bg-white text-ink shadow-sm hover:bg-canvas pointer-coarse:-top-3 pointer-coarse:-right-3 pointer-coarse:size-11"
+                      [attr.aria-label]="t().produce.list.removePhoto(shot.name)"
+                      (click)="removePhoto(shot)"
+                    >
+                      <svg lucideX class="size-4" aria-hidden="true"></svg>
+                    </button>
+                  </div>
+                  <p class="mt-1 truncate text-xs text-ink-muted">{{ shot.name }}</p>
+                </li>
+              }
+            </ul>
+          </div>
+        }
       </section>
     }
   </div>

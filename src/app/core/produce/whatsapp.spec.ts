@@ -39,4 +39,35 @@ describe('WhatsApp price list text', () => {
     expect(messages[2].split('\n')[0]).toBe('🍎 *FRUITS* (2/2)');
     expect(messages[3]).toBe('🌿 *HERBS*\n🌿 Basil *$6.50*');
   });
+
+  it('says what just arrived and marks the items whose photos follow', () => {
+    const items = [
+      testProduce({
+        id: 'a',
+        name: 'Avocado Hass #1',
+        unit: '60 ct',
+        category: 'fruits',
+        price: 35.95,
+      }),
+      testProduce({ id: 'b', name: 'Banana', unit: '', category: 'fruits', price: 22 }),
+    ];
+    const messages = whatsappMessages(items, '2026-12-15', {
+      arrived: true,
+      withPhotos: new Set(['a', 'gone']),
+    });
+    expect(messages[0]).toContain('🚚 Just arrived · December 15, 2026');
+    expect(messages[1]).toBe(
+      '🍎 *FRUITS*\n🥑 Avocado Hass #1 60 ct *$35.95* 📷\n🍌 Banana *$22.00*',
+    );
+    expect(messages.at(-1)).toBe('📷 _Photos below_');
+  });
+
+  it('adds no photo line when none of the listed items has photos', () => {
+    const items = [
+      testProduce({ id: 'b', name: 'Banana', unit: '', category: 'fruits', price: 22 }),
+    ];
+    const messages = whatsappMessages(items, '2026-12-15', { withPhotos: new Set(['x']) });
+    expect(messages.join('\n')).not.toContain('📷');
+    expect(messages[0]).toContain('Price list');
+  });
 });

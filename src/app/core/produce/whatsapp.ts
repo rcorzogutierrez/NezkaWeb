@@ -91,14 +91,27 @@ export function whatsappLine(item: Produce): string {
   return `${produceEmoji(item)} ${name} *${price}*`;
 }
 
+/** What changes the text: only what came in, and which items have photos sent after it. */
+export interface WhatsappExtra {
+  /** The list holds only what came in: the heading says "Just arrived". */
+  readonly arrived?: boolean;
+  /** Items with photos: their line ends in 📷 and a last line says the photos follow. */
+  readonly withPhotos?: ReadonlySet<string>;
+}
+
 /**
  * The price list as WhatsApp messages: a heading, then one message per group (or per part of a
  * long group), each short enough to show whole. In English, like the PDF.
  */
-export function whatsappMessages(items: readonly Produce[], date: string): string[] {
+export function whatsappMessages(
+  items: readonly Produce[],
+  date: string,
+  extra: WhatsappExtra = {},
+): string[] {
+  const photos = extra.withPhotos;
   const heading = [
     `🥑 *${COMPANY_NAME.toUpperCase()}* 🥑`,
-    `Price list · ${longDate(date)}`,
+    extra.arrived ? `🚚 Just arrived · ${longDate(date)}` : `Price list · ${longDate(date)}`,
     '_Price and availability subject to change_',
     `📞 ${COMPANY_LINES[3]}`,
   ].join('\n');
@@ -114,9 +127,14 @@ export function whatsappMessages(items: readonly Produce[], date: string): strin
     const size = Math.ceil(list.length / parts);
     for (let i = 0; i < parts; i++) {
       const title = `${groupEmoji(category)} *${PRODUCE_CATEGORY_PDF[category]}*${parts > 1 ? ` (${i + 1}/${parts})` : ''}`;
-      const lines = list.slice(i * size, (i + 1) * size).map(whatsappLine);
+      const lines = list
+        .slice(i * size, (i + 1) * size)
+        .map((item) => whatsappLine(item) + (photos?.has(item.id) ? ' 📷' : ''));
       messages.push([title, ...lines].join('\n'));
     }
+  }
+  if (photos?.size && items.some((item) => photos.has(item.id))) {
+    messages.push('📷 _Photos below_');
   }
   return messages;
 }

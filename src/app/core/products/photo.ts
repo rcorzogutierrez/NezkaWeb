@@ -34,7 +34,8 @@ export async function photoThumb(file: Blob): Promise<string> {
   return canvas.toDataURL('image/jpeg', 0.82);
 }
 
-async function drawScaled(file: Blob, maxSide: number): Promise<HTMLCanvasElement> {
+/** The picture scaled down to `maxSide` on white; throws PhotoError when it is not usable. */
+export async function drawScaled(file: Blob, maxSide: number): Promise<HTMLCanvasElement> {
   if (file.size > PHOTO_MAX_INPUT_BYTES) throw new PhotoError('tooBig');
   if (file.type && !file.type.startsWith('image/')) throw new PhotoError('notImage');
   let bitmap: ImageBitmap;

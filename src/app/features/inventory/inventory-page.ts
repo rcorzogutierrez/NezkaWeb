@@ -9,6 +9,7 @@ import {
   LucidePencil,
   LucidePlus,
   LucideSearch,
+  LucideShare2,
   LucideWarehouse,
   LucideX,
 } from '@lucide/angular';
@@ -67,6 +68,7 @@ type Row =
     LucidePencil,
     LucidePlus,
     LucideSearch,
+    LucideShare2,
     LucideWarehouse,
     LucideX,
     FormAlert,
