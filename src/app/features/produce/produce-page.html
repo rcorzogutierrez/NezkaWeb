@@ -183,7 +183,10 @@
               </tr>
             </thead>
             <tbody>
-              @for (row of rows(); track row.kind === 'group' ? 'g-' + row.category : row.item.id) {
+              @for (
+                row of rows();
+                track row.kind === 'group' ? 'g-' + row.category + '-' + row.unpriced : row.item.id
+              ) {
                 @if (row.kind === 'group') {
                   <tr>
                     <th
@@ -192,6 +195,9 @@
                       class="bg-brand-50 px-4 py-2 text-xs font-bold tracking-wide text-brand-900 uppercase sm:px-5"
                     >
                       {{ t().produce.categories[row.category] }}
+                      @if (row.unpriced) {
+                        · {{ t().produce.priceFilters.unpriced }}
+                      }
                     </th>
                   </tr>
                 } @else {

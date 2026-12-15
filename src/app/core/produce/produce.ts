@@ -149,17 +149,16 @@ function nullsLast(a: number | null, b: number | null, direction: 1 | -1): numbe
   return (a - b) * direction;
 }
 
-/** A sort function for the Prices table; every sort ends with group, name and unit. */
+/**
+ * A sort function for the Prices table; every sort ends with group, name and unit. 'priced'
+ * puts every priced item before every unpriced one, each part by group.
+ */
 export function produceSorter(sort: ProduceSort): (a: Produce, b: Produce) => number {
-  const groupOf = (p: Produce) => PRODUCE_CATEGORIES.indexOf(p.category);
   switch (sort) {
     case 'group':
       return compareProduce;
     case 'priced':
-      return (a, b) =>
-        groupOf(a) - groupOf(b) ||
-        Number(a.price === null) - Number(b.price === null) ||
-        compareProduce(a, b);
+      return (a, b) => Number(a.price === null) - Number(b.price === null) || compareProduce(a, b);
     case 'recent':
       return (a, b) => nullsLast(changedMs(a), changedMs(b), -1) || compareProduce(a, b);
     case 'stale':
