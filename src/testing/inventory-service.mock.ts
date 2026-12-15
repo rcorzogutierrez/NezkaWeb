@@ -66,6 +66,14 @@ export function createInventoryServiceMock(
     >(async (_f, apply) => apply.length),
     movesSince: vi.fn<(start: Date | null) => Promise<readonly Move[]>>(async () => moves),
     movesOf: vi.fn(async (id: string) => moves.filter((m) => m.produceId === id)),
+    arrivedIds: vi.fn(
+      async (span: { from: string; to: string }) =>
+        new Set(
+          moves
+            .filter((m) => m.kind === 'in' && m.day >= span.from && m.day <= span.to)
+            .map((m) => m.produceId),
+        ) as ReadonlySet<string>,
+    ),
     lastReceipt: vi.fn(async () => moves.filter((m) => m.kind === 'in')),
     lastImport: vi.fn(async () => options.last ?? null),
     itemMap: vi.fn(async () => options.map ?? new Map()),

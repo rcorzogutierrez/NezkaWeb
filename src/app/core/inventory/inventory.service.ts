@@ -26,6 +26,7 @@ import {
   toSalesImport,
   toStock,
 } from './inventory';
+import type { DaySpan } from './arrivals';
 import { type ItemMap, type SalesLine, itemKey, reportSpan } from './qb-sales';
 
 /**
@@ -377,6 +378,28 @@ export class InventoryService {
         : query(base, orderBy('at', 'desc'), limit(MOVES_LIMIT)),
     );
     return snap.docs.map((d) => toMove(d.id, d.data()));
+  }
+
+  /**
+   * The items that came in (goods received) between two days, both included. Reads by day only,
+   * a range on one field that needs no extra index, and keeps the goods received.
+   */
+  async arrivedIds(span: DaySpan): Promise<ReadonlySet<string>> {
+    const { db, collection, getDocs, query, where, limit } = await this.firestore.load();
+    const snap = await getDocs(
+      query(
+        collection(db, MOVES_COLLECTION),
+        where('day', '>=', span.from),
+        where('day', '<=', span.to),
+        limit(MOVES_LIMIT),
+      ),
+    );
+    const ids = new Set<string>();
+    for (const d of snap.docs) {
+      const move = toMove(d.id, d.data());
+      if (move.kind === 'in' && move.qty > 0) ids.add(move.produceId);
+    }
+    return ids;
   }
 
   /** The movements of one item, newest first. */

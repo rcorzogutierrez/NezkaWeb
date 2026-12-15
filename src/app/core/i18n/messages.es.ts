@@ -452,7 +452,7 @@ export const es = {
     list: {
       title: 'Lista de precios',
       intro:
-        'El PDF para los clientes con los precios de hoy, agrupado como en la pantalla de precios, con la fecha del día.',
+        'Los precios de hoy para los clientes, en PDF o en texto para WhatsApp. Puedes dejar solo lo que entró y ponerle fotos a los productos que quieras mostrar.',
       options: 'En el documento',
       includeUnpriced: 'Incluir productos sin precio (salen con «Call»)',
       summary: (n: number) => (n === 1 ? '1 producto en la lista' : `${n} productos en la lista`),
@@ -482,6 +482,34 @@ export const es = {
       empty: 'Ningún producto tiene precio todavía. Ponlos en Precios.',
       preview: 'Lo que sale en la lista',
       call: 'Call',
+      whichItems: 'Qué productos',
+      allItems: 'Todos los productos',
+      arrivedOnly: 'Solo lo que entró',
+      ranges: { today: 'Hoy', yesterday: 'Ayer', week: '7 días', day: 'Fecha' },
+      rangesLabel: 'Cuándo entró',
+      pickDay: 'Día',
+      arrivedLoading: 'Buscando lo que entró…',
+      arrivedFailed: 'No se pudo ver lo que entró. Revisa la conexión e inténtalo de nuevo.',
+      arrivedNone: 'No hay entradas de mercancía en esos días.',
+      arrivedSpan: (from: string, to: string) =>
+        from === to ? `Entradas del ${from}` : `Entradas del ${from} al ${to}`,
+      photoCount: (n: number) => (n === 1 ? '1 foto' : `${n} fotos`),
+      addPhoto: (name: string) => `Agregar foto de ${name}`,
+      photosOf: (name: string, n: number) =>
+        n === 1 ? `${name}: 1 foto. Agregar otra` : `${name}: ${n} fotos. Agregar otra`,
+      removePhoto: (name: string) => `Quitar la foto de ${name}`,
+      photosBusy: 'Preparando fotos…',
+      photoFailed: 'Esa foto no se pudo abrir. Prueba con otra.',
+      photosFull: (max: number) => `WhatsApp acepta hasta ${max} fotos en un envío.`,
+      photosTitle: 'Fotos: van después del texto',
+      photosHelp:
+        'WhatsApp no deja mandar el texto y las fotos juntos con el texto primero. Manda el 1 y después el 2 al mismo chat. Las fotos no se guardan en la app.',
+      shareTextStep: '1. Compartir texto',
+      sharePhotosStep: (n: number) => `2. Compartir ${n === 1 ? '1 foto' : `${n} fotos`}`,
+      copyText: 'Copiar texto',
+      photosDownloaded:
+        'Este equipo no puede mandar fotos directamente, así que se descargaron. Adjúntalas en WhatsApp después del texto.',
+      photosShareFailed: 'No se pudieron compartir las fotos. Inténtalo de nuevo.',
     },
   },
   inventory: {
@@ -494,6 +522,7 @@ export const es = {
     countAll: 'Contar todo',
     importSales: 'Importar ventas de QuickBooks',
     importSalesShort: 'Importar ventas',
+    arrived: 'Lo que entró',
     receive: 'Entrada de mercancía',
     receiveShort: 'Entrada',
     loadFailed: 'No se pudo cargar el inventario. Revisa la conexión y recarga la página.',

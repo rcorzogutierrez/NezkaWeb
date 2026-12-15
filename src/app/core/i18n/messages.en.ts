@@ -448,7 +448,7 @@ export const en: Messages = {
     list: {
       title: 'Price list',
       intro:
-        'The PDF for customers with today’s prices, grouped as on the Prices page, with today’s date.',
+        'Today’s prices for customers, as a PDF or as WhatsApp text. You can keep only what came in and add photos of the items you want to show.',
       options: 'In the document',
       includeUnpriced: 'Include items without a price (shown as “Call”)',
       summary: (n: number) => (n === 1 ? '1 item on the list' : `${n} items on the list`),
@@ -480,6 +480,34 @@ export const en: Messages = {
       empty: 'No item has a price yet. Set them on Prices.',
       preview: 'What goes on the list',
       call: 'Call',
+      whichItems: 'Which items',
+      allItems: 'All items',
+      arrivedOnly: 'Only what came in',
+      ranges: { today: 'Today', yesterday: 'Yesterday', week: '7 days', day: 'Date' },
+      rangesLabel: 'When it came in',
+      pickDay: 'Day',
+      arrivedLoading: 'Looking for what came in…',
+      arrivedFailed: 'Could not load what came in. Check the connection and try again.',
+      arrivedNone: 'No goods were received on those days.',
+      arrivedSpan: (from: string, to: string) =>
+        from === to ? `Goods received on ${from}` : `Goods received ${from} to ${to}`,
+      photoCount: (n: number) => (n === 1 ? '1 photo' : `${n} photos`),
+      addPhoto: (name: string) => `Add a photo of ${name}`,
+      photosOf: (name: string, n: number) =>
+        n === 1 ? `${name}: 1 photo. Add another` : `${name}: ${n} photos. Add another`,
+      removePhoto: (name: string) => `Remove the photo of ${name}`,
+      photosBusy: 'Preparing photos…',
+      photoFailed: 'That photo could not be opened. Try another one.',
+      photosFull: (max: number) => `WhatsApp takes up to ${max} photos in one send.`,
+      photosTitle: 'Photos: sent after the text',
+      photosHelp:
+        'WhatsApp does not send the text and the photos together with the text first. Send 1, then 2, to the same chat. Photos are not saved in the app.',
+      shareTextStep: '1. Share text',
+      sharePhotosStep: (n: number) => `2. Share ${n === 1 ? '1 photo' : `${n} photos`}`,
+      copyText: 'Copy text',
+      photosDownloaded:
+        'This device cannot send photos directly, so they were downloaded. Attach them in WhatsApp after the text.',
+      photosShareFailed: 'The photos could not be shared. Try again.',
     },
   },
   inventory: {
@@ -492,6 +520,7 @@ export const en: Messages = {
     countAll: 'Count everything',
     importSales: 'Import QuickBooks sales',
     importSalesShort: 'Import sales',
+    arrived: 'What came in',
     receive: 'Goods received',
     receiveShort: 'Receive',
     loadFailed: 'The inventory could not be loaded. Check the connection and reload the page.',

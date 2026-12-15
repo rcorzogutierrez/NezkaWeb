@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, withComponentInputBinding } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { vi } from 'vitest';
 import { buttonByText } from '../../../testing/dom';
@@ -10,7 +10,14 @@ import {
   testProduce,
 } from '../../../testing/produce-service.mock';
 import { useLanguage } from '../../../testing/setup';
+import {
+  createInventoryServiceMock,
+  provideInventoryServiceMock,
+  testMove,
+} from '../../../testing/inventory-service.mock';
+import { todayIso } from '../../core/estimates/estimate';
 import { PdfService } from '../../core/pdf/pdf.service';
+import { LABELED_PHOTO } from '../../core/produce/share-photo';
 import { ProduceService } from '../../core/produce/produce.service';
 import { PriceListPage } from './price-list-page';
 
@@ -27,7 +34,10 @@ describe('PriceListPage', () => {
     pdf.priceList.mockClear();
     TestBed.configureTestingModule({
       providers: [
-        provideRouter([{ path: 'price-list', component: PriceListPage }]),
+        provideRouter(
+          [{ path: 'price-list', component: PriceListPage }],
+          withComponentInputBinding(),
+        ),
         provideProduceServiceMock(
           createProduceServiceMock([
             testProduce(),
@@ -36,6 +46,20 @@ describe('PriceListPage', () => {
           ]),
         ),
         { provide: PdfService, useValue: pdf },
+        {
+          provide: LABELED_PHOTO,
+          useValue: async (_file: Blob, _label: string, name: string) =>
+            new File(['jpg'], name, { type: 'image/jpeg' }),
+        },
+        provideInventoryServiceMock(
+          createInventoryServiceMock(
+            [],
+            [
+              testMove({ produceId: 'leek', day: todayIso() }),
+              testMove({ id: 'm2', produceId: 'fig', day: todayIso(), kind: 'sale', qty: -1 }),
+            ],
+          ),
+        ),
       ],
     });
     useLanguage('en');
@@ -118,5 +142,60 @@ describe('PriceListPage', () => {
       text: expect.stringContaining('\n\n🥦 *VEGETABLES*'),
     });
     Reflect.deleteProperty(navigator, 'share');
+  });
+
+  it('keeps only what came in, as when opened from Inventory', async () => {
+    (TestBed.inject(ProduceService) as unknown as ProduceServiceMock).items.set([
+      testProduce(),
+      testProduce({ id: 'fig', name: 'Fig', category: 'fruits', price: 20 }),
+    ]);
+    await harness.navigateByUrl('/price-list?arrived=today');
+    await settle();
+    await settle();
+    page = harness.routeNativeElement as HTMLElement;
+    expect(page.textContent).toContain('1 item on the list');
+    expect(page.textContent).toContain('🚚 Just arrived');
+    expect(page.textContent).not.toContain('Fig');
+
+    buttonByText(page, 'Yesterday').click();
+    await settle();
+    await settle();
+    expect(page.textContent).toContain('No goods were received on those days.');
+
+    const all = [...page.querySelectorAll<HTMLInputElement>('input[name=which-items]')][0];
+    all.checked = true;
+    all.dispatchEvent(new Event('change'));
+    await settle();
+    expect(page.textContent).toContain('2 items on the list');
+  });
+
+  it('adds photos to an item, marks it in the text and shares them after it', async () => {
+    const createObjectURL = vi.fn(() => 'blob:photo');
+    Object.assign(URL, { createObjectURL, revokeObjectURL: vi.fn() });
+    const field = page.querySelector<HTMLInputElement>('input[aria-label="Add a photo of Leek"]')!;
+    Object.defineProperty(field, 'files', {
+      value: [new File(['x'], 'IMG_1.heic', { type: 'image/heic' })],
+      configurable: true,
+    });
+    field.dispatchEvent(new Event('change'));
+    await settle();
+    await settle();
+    expect(page.textContent).toContain('🧅 Leek case *$33.00* 📷');
+    expect(page.textContent).toContain('📷 _Photos below_');
+    expect(page.querySelector('input[aria-label="Leek: 1 photo. Add another"]')).not.toBeNull();
+
+    const share = vi.fn(async () => undefined);
+    Object.defineProperty(navigator, 'share', { value: share, configurable: true });
+    Object.defineProperty(navigator, 'canShare', { value: () => true, configurable: true });
+    buttonByText(page, '2. Share 1 photo').click();
+    await settle();
+    const [{ files }] = share.mock.lastCall as unknown as [{ files: File[] }];
+    expect(files.map((f) => f.name)).toEqual(['Leek_1.jpg']);
+    Reflect.deleteProperty(navigator, 'share');
+    Reflect.deleteProperty(navigator, 'canShare');
+
+    page.querySelector<HTMLButtonElement>('[aria-label="Remove the photo of Leek"]')!.click();
+    await settle();
+    expect(page.textContent).not.toContain('📷');
   });
 });
