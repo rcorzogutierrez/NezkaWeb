@@ -63,13 +63,13 @@ describe('ProducePage', () => {
     await settle();
   }
 
-  it('lists the items by group with their prices', async () => {
+  it('lists the items by group with their prices, the priced ones first', async () => {
     await open();
     expect(page.textContent).toContain('3 items · 2 with a price');
     const groups = [...page.querySelectorAll('th[scope=colgroup]')].map((th) =>
-      th.textContent?.trim(),
+      th.textContent?.replace(/\s+/g, ' ').trim(),
     );
-    expect(groups).toEqual(['Fruits', 'Vegetables']);
+    expect(groups).toEqual(['Vegetables', 'Fruits · No price']);
     expect(priceInput('Leek case').value).toBe('33.00');
     expect(priceInput('Papaya 8-12 ct').value).toBe('');
   });
@@ -110,7 +110,7 @@ describe('ProducePage', () => {
     expect(priceInput('Papaya 8-12 ct')).toBeTruthy();
   });
 
-  it('puts the items with a price first in each group, or sorts as asked', async () => {
+  it('puts every item with a price first, or sorts as asked', async () => {
     await open([
       testProduce({ id: 'apple', name: 'Apple', unit: '', category: 'fruits', price: null }),
       testProduce({ id: 'banana', name: 'Banana', unit: '40 lbs', category: 'fruits', price: 5 }),
@@ -120,7 +120,7 @@ describe('ProducePage', () => {
       [...page.querySelectorAll('tbody th[scope=row] a[aria-label^="Edit"]')].map((a) =>
         a.textContent?.trim(),
       );
-    expect(names()).toEqual(['Banana', 'Apple', 'Leek']);
+    expect(names()).toEqual(['Banana', 'Leek', 'Apple']);
     const sort = page.querySelector<HTMLSelectElement>('#produce-sort')!;
     sort.value = 'price';
     sort.dispatchEvent(new Event('change'));

@@ -101,9 +101,9 @@ describe('produce sorting and quick filters', () => {
   const leek = testProduce({ price: 33, priceUpdatedAt: stamp(NOW - DAY), unit: '' });
   const ids = (list: readonly ReturnType<typeof testProduce>[]) => list.map((p) => p.id);
 
-  it('sorts priced first in each group, by change, by age and by price', () => {
+  it('sorts priced first across groups, by change, by age and by price', () => {
     const all = [apple, banana, leek];
-    expect(ids([...all].sort(produceSorter('priced')))).toEqual(['banana', 'apple', 'leek']);
+    expect(ids([...all].sort(produceSorter('priced')))).toEqual(['banana', 'leek', 'apple']);
     expect(ids([...all].sort(produceSorter('group')))).toEqual(['apple', 'banana', 'leek']);
     expect(ids([...all].sort(produceSorter('recent')))).toEqual(['leek', 'banana', 'apple']);
     expect(ids([...all].sort(produceSorter('stale')))).toEqual(['banana', 'leek', 'apple']);

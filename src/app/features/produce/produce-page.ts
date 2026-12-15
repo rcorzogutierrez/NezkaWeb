@@ -64,7 +64,7 @@ interface Draft {
 
 /** A row of the table: a group title or an item. */
 type Row =
-  | { readonly kind: 'group'; readonly category: ProduceCategory }
+  | { readonly kind: 'group'; readonly category: ProduceCategory; readonly unpriced: boolean }
   | { readonly kind: 'item'; readonly item: Produce };
 
 /** The fresh produce with its prices, edited in place and saved all together. */
@@ -179,11 +179,15 @@ export class ProducePage {
   protected readonly rows = computed(() => {
     const rows: Row[] = [];
     const groups = sortKeepsGroups(this.sortBy());
-    let last: ProduceCategory | null = null;
+    // "Priced first" lists all priced items, then the unpriced ones: their groups say so.
+    const split = this.sortBy() === 'priced';
+    let last: string | null = null;
     for (const item of pageSlice(this.shown(), this.pageNumber(), this.pageSize())) {
-      if (groups && item.category !== last) rows.push({ kind: 'group', category: item.category });
+      const unpriced = split && item.price === null;
+      const key = `${item.category}-${unpriced}`;
+      if (groups && key !== last) rows.push({ kind: 'group', category: item.category, unpriced });
       rows.push({ kind: 'item', item });
-      last = item.category;
+      last = key;
     }
     return rows;
   });
