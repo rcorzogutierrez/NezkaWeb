@@ -4,7 +4,7 @@
     <h1 class="mt-1 text-[1.75rem] leading-tight font-bold tracking-tight text-ink">
       {{ t().usda.title }}
     </h1>
-    <p class="mt-1.5 text-base text-ink-muted">
+    <p class="mt-1.5 text-sm text-ink-muted sm:text-base">
       {{ t().usda.intro }}
       @if (reportDay()) {
         {{ t().usda.reportOf(reportDay()) }}
@@ -127,7 +127,7 @@
       <div #list tabindex="-1" class="scroll-mt-4 outline-hidden">
         <p class="sr-only">{{ t().usda.caption }}</p>
         <div
-          class="grid grid-cols-[minmax(0,1.4fr)_9rem_8rem_minmax(0,1.2fr)] gap-5 border-b border-line px-5 py-3 text-xs font-semibold text-ink-muted max-lg:hidden"
+          class="grid grid-cols-[minmax(0,1.6fr)_6rem_9.5rem_minmax(0,1fr)] gap-4 border-b border-line px-5 py-2 text-xs font-semibold text-ink-muted max-lg:hidden"
           aria-hidden="true"
         >
           <span>{{ t().usda.colLine }}</span>
@@ -140,25 +140,29 @@
             <li class="border-b border-line last:border-b-0">
               <button
                 type="button"
-                class="grid w-full grid-cols-[minmax(0,1fr)_4.5rem_6.5rem] items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-canvas focus-visible:bg-canvas focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-600 sm:px-5 lg:grid-cols-[minmax(0,1.4fr)_9rem_8rem_minmax(0,1.2fr)] lg:gap-5"
+                class="grid min-h-11 w-full grid-cols-[minmax(0,1fr)_3rem_5.5rem] items-center gap-x-3 px-4 py-1.5 text-left transition-colors hover:bg-canvas focus-visible:bg-canvas focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-600 sm:px-5 lg:grid-cols-[minmax(0,1.6fr)_6rem_9.5rem_minmax(0,1fr)] lg:gap-x-4"
                 aria-haspopup="dialog"
                 (click)="open.set(r.line)"
               >
-                <span class="min-w-0">
-                  <span class="block font-bold text-ink">{{ r.line.commodity }}</span>
-                  <span class="block text-[0.8125rem] text-ink-muted">{{ r.detail }}</span>
+                <span class="min-w-0 lg:flex lg:items-baseline lg:gap-2">
+                  <span class="block truncate text-sm font-bold text-ink lg:shrink-0">{{
+                    r.line.commodity
+                  }}</span>
+                  <span
+                    class="line-clamp-2 block text-xs text-ink-muted lg:truncate"
+                    [title]="r.detail"
+                    >{{ r.detail }}</span
+                  >
                   @if (r.mine.length) {
-                    <span
-                      class="mt-0.5 block text-[0.8125rem] font-semibold text-brand-700 lg:hidden"
-                    >
+                    <span class="block truncate text-xs font-semibold text-brand-700 lg:hidden">
                       <svg
                         lucideLink
-                        class="mr-0.5 inline size-3.5 align-[-2px]"
+                        class="mr-0.5 inline size-3 align-[-1px]"
                         aria-hidden="true"
                       ></svg>
                       {{ r.mine[0].name }}
                       @if (r.mine[0].price !== null) {
-                        · {{ t().usda.yourPrice(money(r.mine[0].price)) }}
+                        · {{ money(r.mine[0].price) }}
                       }
                       @if (r.mine.length > 1) {
                         {{ t().usda.more(r.mine.length - 1) }}
@@ -166,10 +170,10 @@
                     </span>
                   }
                 </span>
-                <app-sparkline class="h-8 lg:h-10" [values]="r.series" [trend]="r.longTrend" />
+                <app-sparkline class="h-6" [values]="r.series" [trend]="r.longTrend" />
                 @if (r.quote; as q) {
                   <span
-                    class="block rounded-lg px-1.5 py-1.5 text-center tabular-nums"
+                    class="flex flex-col items-center justify-center rounded-md px-1.5 py-0.5 text-center tabular-nums lg:flex-row lg:gap-1.5 lg:py-1"
                     [class]="
                       r.trend === 'up'
                         ? 'bg-success-700 text-white'
@@ -178,10 +182,8 @@
                           : 'border border-line-strong bg-white text-ink'
                     "
                   >
-                    <span class="block text-base leading-tight font-bold lg:text-lg">{{
-                      money(q.mid)
-                    }}</span>
-                    <span class="block text-xs font-semibold" aria-hidden="true">
+                    <span class="text-sm leading-tight font-bold">{{ money(q.mid) }}</span>
+                    <span class="text-[0.6875rem] leading-tight font-semibold" aria-hidden="true">
                       @if (q.change === null) {
                         {{ t().usda.firstDay }}
                       } @else if (q.change > 0) {
@@ -191,46 +193,43 @@
                       } @else {
                         {{ t().usda.same }}
                       }
+                      @if (oldDay(q); as d) {
+                        · {{ d }}
+                      }
                     </span>
-                    <span class="sr-only">{{ changeText(q) }}</span>
-                    @if (oldDay(q); as d) {
-                      <span class="block text-[0.6875rem] font-medium">{{ d }}</span>
-                    }
+                    <span class="sr-only">{{ changeText(q) }} {{ oldDay(q) }}</span>
                   </span>
                 } @else {
                   <span></span>
                 }
                 <span class="min-w-0 max-lg:hidden">
                   @if (r.mine.length) {
-                    <span class="flex items-start gap-2 text-sm">
+                    <span class="flex items-center gap-1.5 text-sm">
                       <svg
                         lucideLink
-                        class="mt-0.5 size-4 shrink-0 text-brand-600"
+                        class="size-3.5 shrink-0 text-brand-600"
                         aria-hidden="true"
                       ></svg>
-                      <span class="min-w-0">
-                        @for (p of r.mine; track p.id) {
-                          <span class="block">
-                            <span class="font-semibold text-ink">{{ p.name }}</span>
-                            @if (p.unit) {
-                              <span class="text-ink-muted"> · {{ p.unit }}</span>
-                            }
-                            <span class="block text-[0.8125rem] text-ink-muted">
-                              {{
-                                p.price === null
-                                  ? t().usda.noPrice
-                                  : t().usda.yourPrice(money(p.price))
-                              }}
-                            </span>
-                          </span>
-                        }
+                      <span class="min-w-0 truncate">
+                        <span class="font-semibold text-ink">{{ r.mine[0].name }}</span>
+                        <span class="text-ink-muted">
+                          ·
+                          {{
+                            r.mine[0].price === null
+                              ? t().usda.noPrice
+                              : t().usda.yourPrice(money(r.mine[0].price))
+                          }}
+                          @if (r.mine.length > 1) {
+                            {{ t().usda.more(r.mine.length - 1) }}
+                          }
+                        </span>
                       </span>
                     </span>
                   } @else {
                     <span
-                      class="inline-flex h-9 items-center gap-1.5 rounded-lg border border-dashed border-brand-600 px-3 text-sm font-semibold text-brand-700"
+                      class="inline-flex h-7 items-center gap-1 rounded-md border border-dashed border-brand-600 px-2.5 text-xs font-semibold text-brand-700"
                     >
-                      <svg lucideLink class="size-4" aria-hidden="true"></svg>
+                      <svg lucideLink class="size-3.5" aria-hidden="true"></svg>
                       {{ t().usda.pair }}
                     </span>
                   }
