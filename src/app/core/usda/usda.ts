@@ -278,3 +278,29 @@ export function suggestionsFor(
     .slice(0, max)
     .map((s) => s.p);
 }
+
+/**
+ * When the GitHub Action downloads the prices (UTC hours, Monday to Friday; see
+ * `.github/workflows/usda.yml`), plus a margin for GitHub's delay in starting it.
+ */
+export const USDA_SYNC_HOURS_UTC = [17, 21] as const;
+const SYNC_MARGIN_MS = 45 * 60_000;
+
+/**
+ * The last moment newer prices may have been saved, at or before `now`. A copy kept after it is
+ * current; one kept before it is read again.
+ */
+export function latestSync(now: number): number {
+  const day = new Date(now);
+  day.setUTCHours(0, 0, 0, 0);
+  for (let back = 0; back < 8; back++) {
+    const start = day.getTime() - back * 86_400_000;
+    const weekday = new Date(start).getUTCDay();
+    if (weekday === 0 || weekday === 6) continue;
+    for (const hour of [...USDA_SYNC_HOURS_UTC].reverse()) {
+      const at = start + hour * 3_600_000 + SYNC_MARGIN_MS;
+      if (at <= now) return at;
+    }
+  }
+  return 0;
+}

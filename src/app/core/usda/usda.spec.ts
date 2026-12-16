@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { testProduce } from '../../../testing/produce-service.mock';
 import {
   type UsdaLine,
+  latestSync,
   lineDetail,
   matchesUsdaSearch,
   quoteOf,
@@ -95,5 +96,22 @@ describe('search and pairing', () => {
         testProduce({ id: 't', name: 'Tomato', unit: '5x6' }),
       ]).length,
     ).toBe(1);
+  });
+});
+
+describe('latestSync', () => {
+  const at = (iso: string) => Date.parse(iso);
+
+  it('is the last download of the day, with its margin', () => {
+    // Wednesday
+    expect(latestSync(at('2026-12-16T22:00:00Z'))).toBe(at('2026-12-16T21:45:00Z'));
+    expect(latestSync(at('2026-12-16T20:00:00Z'))).toBe(at('2026-12-16T17:45:00Z'));
+    expect(latestSync(at('2026-12-16T10:00:00Z'))).toBe(at('2026-12-15T21:45:00Z'));
+  });
+
+  it('skips the weekend', () => {
+    // Sunday and Monday morning -> Friday afternoon
+    expect(latestSync(at('2026-12-20T15:00:00Z'))).toBe(at('2026-12-18T21:45:00Z'));
+    expect(latestSync(at('2026-12-21T09:00:00Z'))).toBe(at('2026-12-18T21:45:00Z'));
   });
 });
