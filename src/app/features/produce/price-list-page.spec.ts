@@ -208,6 +208,16 @@ describe('PriceListPage', () => {
     Reflect.deleteProperty(navigator, 'share');
     Reflect.deleteProperty(navigator, 'canShare');
 
+    // Without image copy (like this test browser), the text is copied and the page says so.
+    const writeText = vi.fn(async () => undefined);
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    buttonByText(page, 'Copy text and photo').click();
+    await settle();
+    await settle();
+    expect(writeText).toHaveBeenCalledWith(expect.stringContaining('Leek case *$33.00* 📷'));
+    expect(page.textContent).toContain('This browser only let the text be copied.');
+    Reflect.deleteProperty(navigator, 'clipboard');
+
     send.click();
     await settle();
     expect(page.textContent).not.toContain('📷');

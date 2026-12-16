@@ -162,7 +162,14 @@ export class PriceListPage {
   protected readonly marked = signal<ReadonlySet<string>>(this.loadMarked());
   protected readonly photosBusy = signal<string | null>(null);
   protected readonly photoNotice = signal<
-    'failed' | 'full' | 'duplicate' | 'downloaded' | 'shareFailed' | 'notReady' | null
+    | 'failed'
+    | 'full'
+    | 'duplicate'
+    | 'downloaded'
+    | 'shareFailed'
+    | 'notReady'
+    | 'copiedTextOnly'
+    | null
   >(null);
   protected readonly maxPhotos = SHARE_PHOTOS_MAX;
 
@@ -364,13 +371,60 @@ export class PriceListPage {
   /** Copies the whole WhatsApp text. */
   protected async copy(): Promise<void> {
     this.copyFailed.set(false);
+    this.photoNotice.set(null);
+    const clipboard = this.document.defaultView?.navigator.clipboard;
+    const photo = this.files.hasValue() ? this.files.value()[0] : undefined;
+    if (photo && this.sentPhotos().length) {
+      try {
+        await this.copyWithPhoto(this.text(), photo);
+        this.copied.set(true);
+        return;
+      } catch {
+        // This browser copies text only: fall through, and say the photo stayed out.
+      }
+      this.photoNotice.set('copiedTextOnly');
+    }
     try {
-      await this.document.defaultView?.navigator.clipboard.writeText(this.text());
+      await clipboard?.writeText(this.text());
       this.copied.set(true);
     } catch {
       this.copied.set(false);
       this.copyFailed.set(true);
+      this.photoNotice.set(null);
     }
+  }
+
+  /**
+   * The text and the first photo in one copy, as when a photo with its caption is copied on the
+   * phone: pasted in WhatsApp, the photo comes with the list as its text. Browsers only copy
+   * images as PNG, and only one at a time.
+   */
+  private async copyWithPhoto(text: string, photo: Blob): Promise<void> {
+    const win = this.document.defaultView;
+    const Item = (win as (Window & { ClipboardItem?: typeof ClipboardItem }) | null)?.ClipboardItem;
+    const clipboard = win?.navigator.clipboard;
+    if (!Item || !clipboard?.write || !Item.supports?.('image/png')) {
+      throw new Error('unsupported');
+    }
+    // Promises keep the tap's permission while the PNG is made (Safari needs this).
+    await clipboard.write([
+      new Item({
+        'text/plain': new Blob([text], { type: 'text/plain' }),
+        'image/png': this.toPng(photo),
+      }),
+    ]);
+  }
+
+  private async toPng(photo: Blob): Promise<Blob> {
+    const bitmap = await createImageBitmap(photo);
+    const canvas = this.document.createElement('canvas');
+    canvas.width = bitmap.width;
+    canvas.height = bitmap.height;
+    canvas.getContext('2d')?.drawImage(bitmap, 0, 0);
+    bitmap.close();
+    const png = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'));
+    if (!png) throw new Error('png');
+    return png;
   }
 
   /**

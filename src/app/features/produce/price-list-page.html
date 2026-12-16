@@ -387,7 +387,7 @@
                   <span aria-live="polite">{{ t().produce.list.copiedAll }}</span>
                 } @else {
                   <svg lucideCopy class="size-4" aria-hidden="true"></svg>
-                  {{ t().produce.list.copyText }}
+                  {{ t().produce.list.copyWithPhoto }}
                 }
               </button>
             </div>
@@ -423,6 +423,11 @@
             @case ('shareFailed') {
               <app-form-alert class="m-4 block">{{
                 t().produce.list.photosShareFailed
+              }}</app-form-alert>
+            }
+            @case ('copiedTextOnly') {
+              <app-form-alert class="m-4 block" tone="info">{{
+                t().produce.list.copiedTextOnly
               }}</app-form-alert>
             }
             @case ('notReady') {
