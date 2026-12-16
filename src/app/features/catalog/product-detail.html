@@ -109,6 +109,10 @@
           <span class="text-[1.625rem] font-bold text-brand-700 tabular-nums md:text-3xl">
             {{ money(p.pricePerBox) }}
           </span>
+          <span
+            class="self-center rounded-md border border-brand-200 bg-brand-50 px-1.5 py-0.5 text-sm font-bold tracking-wide text-brand-700"
+            >{{ t().catalog.detail.fob }}</span
+          >
           <span class="text-ink-muted tabular-nums">
             {{ t().catalog.detail.perBox }}
             @if (unit(); as u) {
@@ -119,6 +123,11 @@
           <span class="text-lg font-semibold text-ink-muted">{{ t().catalog.detail.noPrice }}</span>
         }
       </p>
+      @if (p.pricePerBox) {
+        <p class="-mt-2 mb-4 text-sm text-ink-muted md:-mt-3 md:mb-5">
+          {{ t().catalog.detail.fobNote }}
+        </p>
+      }
 
       <dl
         class="grid grid-cols-2 overflow-hidden rounded-xl border border-line [&>div]:border-line [&>div]:px-3.5 [&>div]:py-2.5 [&>div:nth-child(n+3)]:border-t [&>div:nth-child(odd)]:border-r"

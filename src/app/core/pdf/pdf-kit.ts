@@ -166,14 +166,27 @@ export function money(value: number): string {
   return value.toLocaleString('en-US', { style: 'currency', currency: 'USD' });
 }
 
-/** Blue and red bars on top, and the footer with the company, a label and the page number. */
-export function pageFrame(p: Painter, page: number, label: string): void {
+/**
+ * Nezka prices are FOB at the warehouse: the customer pays delivery apart. Printed in the footer
+ * of every page that shows them. On an invoice that also carries fresh produce it names Nezka.
+ */
+export const FOB_NOTE = 'Prices FOB Miami, FL. Delivery not included.';
+export const FOB_NOTE_NEZKA = 'Nezka prices FOB Miami, FL. Delivery not included.';
+
+/**
+ * Blue and red bars on top, and the footer with the company, a label and the page number.
+ * A `note` (like the FOB one) goes in the footer too, before the page number.
+ */
+export function pageFrame(p: Painter, page: number, label: string, note = ''): void {
   p.fill(0, 0, PAGE_W, 4.5, BLUE);
   p.fill(0, 4.5, PAGE_W, 2, RED);
   p.hline(MARGIN, PAGE_W - MARGIN, FOOTER_Y);
   const y = FOOTER_Y + 4;
   p.text(COMPANY_NAME.toUpperCase(), MARGIN, y, 110, 14, 6.5, { bold: true, color: BLUE });
-  if (label) p.text(`|  ${label}`, MARGIN + 108, y, CONTENT_W - 170, 14, 6.5, { color: MUTED });
+  const labelW = note ? 150 : CONTENT_W - 170;
+  if (label) p.text(`|  ${label}`, MARGIN + 108, y, labelW, 14, 6.5, { color: MUTED });
+  if (note)
+    p.text(note, MARGIN, y, CONTENT_W - 44, 14, 6.5, { bold: true, color: INK, align: 'right' });
   p.text(`Page ${page}`, MARGIN, y, CONTENT_W, 14, 6.5, { color: MUTED, align: 'right' });
 }
 

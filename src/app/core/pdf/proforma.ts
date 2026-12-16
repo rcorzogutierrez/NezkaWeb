@@ -13,6 +13,8 @@ import {
   BLUE,
   type BrandImages,
   CONTENT_BOTTOM,
+  FOB_NOTE,
+  FOB_NOTE_NEZKA,
   CONTENT_W,
   GREEN,
   INK,
@@ -74,8 +76,8 @@ const COLUMNS: readonly Column[] = [
   { key: 'size', title: ['ITEM SIZE', 'UNIT'], x: 300, w: 52, align: 'left' },
   { key: 'pack', title: ['PACK'], x: 354, w: 44, align: 'center' },
   { key: 'box', title: ['BOX'], x: 400, w: 30, align: 'center' },
-  { key: 'unit', title: ['PRICE', 'PER UNIT'], x: 430, w: 43, align: 'right' },
-  { key: 'price', title: ['PRICE', 'PER BOX'], x: 473, w: 46, align: 'right' },
+  { key: 'unit', title: ['FOB PRICE', 'PER UNIT'], x: 430, w: 43, align: 'right' },
+  { key: 'price', title: ['FOB PRICE', 'PER BOX'], x: 473, w: 46, align: 'right' },
   { key: 'total', title: ['TOTAL'], x: 519, w: 54, align: 'right' },
 ];
 
@@ -129,9 +131,10 @@ export function drawProforma(doc: jsPDF, input: ProformaInput, brand: BrandImage
     .filter((l) => !isProduceLine(l))
     .map((line) => measure(p, cols, line, input.photos));
   const fresh = estimate.lines.filter(isProduceLine);
+  const note = rows.length ? (fresh.length ? FOB_NOTE_NEZKA : FOB_NOTE) : '';
 
   let page = 1;
-  pageFrame(p, page, label);
+  pageFrame(p, page, label, note);
   companyHeading(p, brand);
   let y = letterhead(p, input) + 14;
   if (input.invoice) y = invoiceStrip(p, input.invoice, y) + 14;
@@ -140,7 +143,7 @@ export function drawProforma(doc: jsPDF, input: ProformaInput, brand: BrandImage
     rows.forEach((row, index) => {
       if (y + row.height > CONTENT_BOTTOM) {
         doc.addPage();
-        pageFrame(p, ++page, label);
+        pageFrame(p, ++page, label, note);
         y = tableHeader(p, cols, 30);
       }
       tableRow(p, cols, row, y, index % 2 === 1);
@@ -151,14 +154,14 @@ export function drawProforma(doc: jsPDF, input: ProformaInput, brand: BrandImage
     if (rows.length) y += 16;
     if (y + HEADER_H + PRODUCE_ROW_H > CONTENT_BOTTOM) {
       doc.addPage();
-      pageFrame(p, ++page, label);
+      pageFrame(p, ++page, label, note);
       y = 30;
     }
     y = produceHeader(p, y);
     fresh.forEach((line, index) => {
       if (y + PRODUCE_ROW_H > CONTENT_BOTTOM) {
         doc.addPage();
-        pageFrame(p, ++page, label);
+        pageFrame(p, ++page, label, note);
         y = produceHeader(p, 30);
       }
       produceRow(p, line, y, index % 2 === 1);
@@ -167,7 +170,7 @@ export function drawProforma(doc: jsPDF, input: ProformaInput, brand: BrandImage
   }
   if (y + closingHeight(p, estimate) > CONTENT_BOTTOM) {
     doc.addPage();
-    pageFrame(p, ++page, label);
+    pageFrame(p, ++page, label, note);
     y = 30;
   }
   closing(p, estimate, y + 18);
