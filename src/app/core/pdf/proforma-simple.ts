@@ -13,6 +13,8 @@ import {
   COMPANY_LINES,
   COMPANY_NAME,
   CONTENT_W,
+  FOB_NOTE,
+  FOB_NOTE_NEZKA,
   FOOTER_Y,
   MARGIN,
   PACA_TEXT,
@@ -79,22 +81,27 @@ export function drawSimpleProforma(doc: jsPDF, input: ProformaInput, brand: Bran
     return { line, desc, height: Math.max(20, Painter.height(desc.length, TEXT) + 9) };
   });
 
+  // Nezka prices are FOB; the Rate column says so only when no produce shares it.
+  const nezka = ordered.length > fresh.length;
+  const note = nezka ? (fresh.length ? FOB_NOTE_NEZKA : FOB_NOTE) : '';
+  const rateTitle = nezka && !fresh.length ? 'FOB Rate' : 'Rate';
+
   let page = 1;
-  footer(p, page, label);
+  footer(p, page, label, note);
   let y = heading(p, input, brand);
   y = addresses(p, input, y + 14);
   if (input.invoice) y = invoiceTable(p, input, y + 10);
   y += 14;
   let tableTop = y;
-  y = header(p, y);
+  y = header(p, y, rateTitle);
   for (const row of rows) {
     if (y + row.height > BOTTOM) {
       columnLines(p, tableTop, y);
       p.box(MARGIN, tableTop, CONTENT_W, y - tableTop);
       doc.addPage();
-      footer(p, ++page, label);
+      footer(p, ++page, label, note);
       tableTop = 30;
-      y = header(p, tableTop);
+      y = header(p, tableTop, rateTitle);
     }
     drawRow(p, row, y);
     y += row.height;
@@ -112,9 +119,9 @@ export function drawSimpleProforma(doc: jsPDF, input: ProformaInput, brand: Bran
     columnLines(p, tableTop, y);
     p.box(MARGIN, tableTop, CONTENT_W, y - tableTop);
     doc.addPage();
-    footer(p, ++page, label);
+    footer(p, ++page, label, note);
     tableTop = 30;
-    y = header(p, tableTop);
+    y = header(p, tableTop, rateTitle);
   }
   const fill = Math.max(y, BOTTOM - endH);
   columnLines(p, tableTop, fill);
@@ -169,10 +176,12 @@ function plain(value: number): string {
   return value.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
-function footer(p: Painter, page: number, label: string): void {
+function footer(p: Painter, page: number, label: string, note: string): void {
   p.hline(MARGIN, PAGE_W - MARGIN, FOOTER_Y, BLACK, 0.4);
   const y = FOOTER_Y + 4;
-  p.text(`${COMPANY_NAME.toUpperCase()}  |  ${label}`, MARGIN, y, CONTENT_W - 60, 14, 7.5);
+  const labelW = note ? 250 : CONTENT_W - 60;
+  p.text(`${COMPANY_NAME.toUpperCase()}  |  ${label}`, MARGIN, y, labelW, 14, 7.5);
+  if (note) p.text(note, MARGIN, y, CONTENT_W - 44, 14, 7.5, { bold: true, align: 'right' });
   p.text(`Page ${page}`, MARGIN, y, CONTENT_W, 14, 7.5, { align: 'right' });
 }
 
@@ -255,10 +264,11 @@ function addresses(p: Painter, input: ProformaInput, y: number): number {
   return y + 16 + bodyH;
 }
 
-function header(p: Painter, y: number): number {
+function header(p: Painter, y: number, rateTitle: string): number {
   for (const c of COLUMNS) {
     const { x, w } = inner(c);
-    p.text(c.title, x, y, w, HEAD_H, LABEL, { bold: true, align: c.align });
+    const title = c.key === 'rate' ? rateTitle : c.title;
+    p.text(title, x, y, w, HEAD_H, LABEL, { bold: true, align: c.align });
   }
   p.hline(MARGIN, PAGE_W - MARGIN, y + HEAD_H, BLACK);
   return y + HEAD_H;

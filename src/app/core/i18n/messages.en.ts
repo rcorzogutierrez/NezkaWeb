@@ -231,6 +231,7 @@ export const en: Messages = {
     share: 'Share',
     shareSubject: 'Elpidio Jr. Produce Co. catalog',
     shareText: 'Here is the product catalog from Elpidio Jr. Produce Co.',
+    shareFob: 'Prices FOB Miami, FL. Delivery not included.',
     shareReady: 'The PDF is ready. Tap the button to pick WhatsApp, email or another app.',
     shareNow: 'Share PDF',
     shareDownloaded: (file: string) =>
@@ -265,6 +266,8 @@ export const en: Messages = {
       back: 'Back to the catalog',
       ref: (ref) => `Ref. ${ref}`,
       perBox: 'per box',
+      fob: 'FOB',
+      fobNote: 'FOB price, Miami, FL. Delivery not included.',
       unitPrice: (price) => `${price} per unit`,
       noPrice: 'No price',
       upc: 'UPC',

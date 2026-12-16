@@ -236,9 +236,14 @@ export class CatalogPage {
   private readonly shareNowButton = viewChild<ElementRef<HTMLButtonElement>>('shareNowBtn');
   private readonly shareLinks = viewChild<ElementRef<HTMLElement>>('shareLinks');
 
-  protected readonly whatsappHref = computed(() => whatsappLink(this.t().catalog.shareText));
+  /** The message sent with the PDF; with prices it says they are FOB (delivery apart). */
+  private readonly shareText = computed(() => {
+    const { shareText, shareFob } = this.t().catalog;
+    return this.showPrices() ? `${shareText} ${shareFob}` : shareText;
+  });
+  protected readonly whatsappHref = computed(() => whatsappLink(this.shareText()));
   protected readonly emailHref = computed(() =>
-    emailLink(this.t().catalog.shareSubject, this.t().catalog.shareText),
+    emailLink(this.t().catalog.shareSubject, this.shareText()),
   );
 
   /** Makes the PDF and opens the device's share menu (WhatsApp, email, any app that takes files). */
@@ -275,11 +280,7 @@ export class CatalogPage {
   private async offer(file: File): Promise<void> {
     this.readyFile = null;
     this.fileName.set(file.name);
-    const outcome = await shareFile(
-      this.document.defaultView?.navigator,
-      file,
-      this.t().catalog.shareText,
-    );
+    const outcome = await shareFile(this.document.defaultView?.navigator, file, this.shareText());
     if (outcome === 'needsTap') {
       this.readyFile = file;
       this.shareState.set('ready');

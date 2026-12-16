@@ -234,6 +234,7 @@ export const es = {
     share: 'Compartir',
     shareSubject: 'Catálogo de Elpidio Jr. Produce Co.',
     shareText: 'Le enviamos el catálogo de productos de Elpidio Jr. Produce Co.',
+    shareFob: 'Precios FOB Miami, FL. Delivery no incluido.',
     shareReady: 'El PDF está listo. Toca el botón para elegir WhatsApp, correo u otra app.',
     shareNow: 'Compartir PDF',
     shareDownloaded: (file: string) =>
@@ -268,6 +269,8 @@ export const es = {
       back: 'Volver al catálogo',
       ref: (ref: string) => `Ref. ${ref}`,
       perBox: 'por caja',
+      fob: 'FOB',
+      fobNote: 'Precio FOB Miami, FL. Delivery no incluido.',
       unitPrice: (price: string) => `${price} la unidad`,
       noPrice: 'Sin precio',
       upc: 'UPC',

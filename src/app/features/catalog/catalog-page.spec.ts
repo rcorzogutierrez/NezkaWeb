@@ -203,6 +203,7 @@ describe('CatalogPage', () => {
       expect(dialog.textContent).toContain('Ref. 12');
       expect(dialog.textContent).toContain('Mango Pulp');
       expect(dialog.textContent).toContain('$24.00');
+      expect(dialog.textContent).toContain('FOB price, Miami, FL. Delivery not included.');
       expect(dialog.textContent).toContain('0123456789012');
       expect(dialog.textContent).toContain('14 oz');
       expect(dialog.textContent).toContain('80');
@@ -286,6 +287,7 @@ describe('CatalogPage', () => {
       const file = data.files![0];
       expect(file.type).toBe('application/pdf');
       expect(file.name).toMatch(/^Catalogo_Elpidio_Jr_.*\.pdf$/);
+      expect(data.text).toContain('Prices FOB Miami, FL. Delivery not included.');
       expect(pdf.download).not.toHaveBeenCalled();
       expect(page.textContent).not.toContain('Open WhatsApp');
     });

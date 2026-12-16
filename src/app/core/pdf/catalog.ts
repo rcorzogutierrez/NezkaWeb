@@ -7,6 +7,7 @@ import {
   type BrandImages,
   CONTENT_BOTTOM,
   CONTENT_W,
+  FOB_NOTE,
   MARGIN,
   MUTED,
   Painter,
@@ -64,10 +65,10 @@ function columns(showPrices: boolean): Column[] {
     x += w;
   }
   if (unit) {
-    cols.push({ title: ['PRICE', 'PER UNIT'], x, w: UNIT_W, align: 'right' });
+    cols.push({ title: ['FOB PRICE', 'PER UNIT'], x, w: UNIT_W, align: 'right' });
     x += UNIT_W;
   }
-  if (showPrices) cols.push({ title: ['PRICE', 'PER BOX'], x, w: PRICE_W, align: 'right' });
+  if (showPrices) cols.push({ title: ['FOB PRICE', 'PER BOX'], x, w: PRICE_W, align: 'right' });
   return cols;
 }
 
@@ -84,6 +85,7 @@ export function catalogFileName(date: string): string {
 export function drawCatalog(doc: jsPDF, input: CatalogInput, brand: BrandImages): number {
   const p = new Painter(doc);
   const cols = columns(input.showPrices);
+  const note = input.showPrices ? FOB_NOTE : '';
 
   const products = input.byCategory
     ? groupByCategory(input.products).flatMap((g) =>
@@ -109,7 +111,7 @@ export function drawCatalog(doc: jsPDF, input: CatalogInput, brand: BrandImages)
   });
 
   let page = 1;
-  pageFrame(p, page, CATALOG_TITLE);
+  pageFrame(p, page, CATALOG_TITLE, note);
   companyHeading(p, brand);
   let y = titleBlock(p, input) + 14;
   y = tableHeader(p, cols, y);
@@ -119,7 +121,7 @@ export function drawCatalog(doc: jsPDF, input: CatalogInput, brand: BrandImages)
     const titleH = row.group ? GROUP_H : 0;
     if (y + titleH + row.height > CONTENT_BOTTOM) {
       doc.addPage();
-      pageFrame(p, ++page, CATALOG_TITLE);
+      pageFrame(p, ++page, CATALOG_TITLE, note);
       y = tableHeader(p, cols, 30);
     }
     if (row.group) {
@@ -206,7 +208,7 @@ function titleBlock(p: Painter, input: CatalogInput): number {
   });
   const count = input.products.length;
   let detail = `${count} product${count === 1 ? '' : 's'}`;
-  if (input.showPrices) detail += ' · Prices in USD, subject to change without notice';
+  if (input.showPrices) detail += ' · FOB prices in USD, subject to change without notice';
   p.text(detail, left, top + 26, CONTENT_W - 140, 18, 7.2, { color: MUTED });
   const right = MARGIN + CONTENT_W / 2;
   const w = CONTENT_W / 2 - 14;
