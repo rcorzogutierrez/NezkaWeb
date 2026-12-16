@@ -1,0 +1,251 @@
+<header class="max-w-3xl">
+  <p class="text-xs font-bold tracking-wide text-success-700 uppercase">{{ t().usda.eyebrow }}</p>
+  <h1 class="mt-1 text-[1.75rem] leading-tight font-bold tracking-tight text-ink">
+    {{ t().usda.title }}
+  </h1>
+  <p class="mt-1.5 text-base text-ink-muted">
+    {{ t().usda.intro }}
+    @if (reportDay()) {
+      {{ t().usda.reportOf(reportDay()) }}
+    }
+    <a
+      [href]="sourceUrl"
+      target="_blank"
+      rel="noopener"
+      class="inline-flex items-center gap-1 font-semibold whitespace-nowrap text-brand-600 underline underline-offset-3 hover:text-brand-800"
+    >
+      {{ t().usda.source }}
+      <svg lucideExternalLink class="size-3.5" aria-hidden="true"></svg>
+    </a>
+  </p>
+</header>
+
+<div aria-live="polite" class="mt-6 empty:hidden">
+  @if (notice(); as n) {
+    <app-form-alert [tone]="n.tone">{{ n.text() }}</app-form-alert>
+  }
+</div>
+
+@if (market.error()) {
+  <app-form-alert class="mt-6">{{ t().usda.loadFailed }}</app-form-alert>
+} @else if (market.isLoading()) {
+  <p class="mt-6 text-ink-muted" role="status">{{ t().usda.loading }}</p>
+} @else if (!market.value()?.lines?.length) {
+  <section class="mt-6 rounded-2xl border border-line bg-white px-6 py-14 text-center">
+    <span class="mx-auto grid size-12 place-items-center rounded-full bg-brand-50 text-brand-700">
+      <svg lucideTrendingUp class="size-6" aria-hidden="true"></svg>
+    </span>
+    <h2 class="mt-4 text-lg font-semibold text-ink">{{ t().usda.emptyTitle }}</h2>
+    <p class="mx-auto mt-1.5 max-w-[56ch] text-[0.9375rem] leading-relaxed text-ink-muted">
+      {{ t().usda.emptyBody }}
+    </p>
+  </section>
+} @else {
+  <section class="mt-6 rounded-2xl border border-line bg-white">
+    <div class="space-y-3 border-b border-line px-4 py-3.5 sm:px-5" role="search">
+      <div class="relative">
+        <label for="usda-search" class="sr-only">{{ t().usda.search }}</label>
+        <svg
+          lucideSearch
+          class="pointer-events-none absolute top-1/2 left-3.5 size-[1.125rem] -translate-y-1/2 text-ink-subtle"
+          aria-hidden="true"
+        ></svg>
+        <input
+          id="usda-search"
+          type="search"
+          autocomplete="off"
+          spellcheck="false"
+          class="block h-11 w-full rounded-lg border border-line-strong bg-white pr-3.5 pl-10 text-[0.9375rem] text-ink outline-hidden placeholder:text-ink-muted focus:border-brand-600 focus:ring-3 focus:ring-brand-600/20"
+          [placeholder]="t().usda.searchPlaceholder"
+          [value]="search()"
+          (input)="setSearch($any($event.target).value)"
+        />
+      </div>
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <fieldset class="relative -mx-1 flex min-w-0 gap-1.5 overflow-x-auto px-1 pb-1">
+          <legend class="sr-only">{{ t().usda.groupLabel }}</legend>
+          @for (g of groups; track g) {
+            <label
+              class="flex h-9 shrink-0 cursor-pointer items-center rounded-full border border-line-strong bg-white px-3.5 text-sm font-semibold whitespace-nowrap text-ink transition-colors select-none hover:bg-canvas has-checked:border-brand-600 has-checked:bg-brand-600 has-checked:text-white has-focus-visible:ring-2 has-focus-visible:ring-brand-600 has-focus-visible:ring-offset-2 pointer-coarse:h-11"
+            >
+              <input
+                type="radio"
+                name="usda-group"
+                class="sr-only"
+                [checked]="group() === g"
+                (change)="setGroup(g)"
+              />
+              {{ t().usda.groups[g] }}
+            </label>
+          }
+        </fieldset>
+        <fieldset
+          class="relative flex min-w-0 overflow-hidden rounded-lg border border-line-strong max-sm:w-full"
+        >
+          <legend class="sr-only">{{ t().usda.pairLabel }}</legend>
+          @for (f of pairFilters; track f) {
+            <label
+              class="flex h-9 flex-auto cursor-pointer items-center justify-center gap-1 border-r border-line-strong px-2 text-[0.8125rem] font-medium whitespace-nowrap text-ink select-none last:border-r-0 hover:bg-canvas has-checked:bg-brand-50 has-checked:font-bold has-checked:text-brand-900 has-focus-visible:ring-2 has-focus-visible:ring-brand-600 has-focus-visible:ring-inset sm:gap-1.5 sm:px-3 sm:text-sm pointer-coarse:h-11"
+            >
+              <input
+                type="radio"
+                name="usda-pair"
+                class="sr-only"
+                [checked]="pairFilter() === f"
+                (change)="setPairFilter(f)"
+              />
+              {{ t().usda.pairFilters[f] }}
+              <span class="text-ink-muted tabular-nums">{{ pairCounts()[f] }}</span>
+            </label>
+          }
+        </fieldset>
+      </div>
+    </div>
+
+    @if (shown().length === 0) {
+      <div class="px-6 py-12 text-center" role="status">
+        <p class="text-[0.9375rem] text-ink-muted">{{ t().usda.noMatches }}</p>
+        @if (filtersOn()) {
+          <button type="button" class="btn-ghost mt-3" (click)="clearFilters()">
+            <svg lucideX class="size-4" aria-hidden="true"></svg>
+            {{ t().usda.clearFilters }}
+          </button>
+        }
+      </div>
+    } @else {
+      <div #list tabindex="-1" class="scroll-mt-4 outline-hidden">
+        <p class="sr-only">{{ t().usda.caption }}</p>
+        <div
+          class="grid grid-cols-[minmax(0,1.4fr)_9rem_8rem_minmax(0,1.2fr)] gap-5 border-b border-line px-5 py-3 text-xs font-semibold text-ink-muted max-lg:hidden"
+          aria-hidden="true"
+        >
+          <span>{{ t().usda.colLine }}</span>
+          <span>{{ t().usda.colTrend }}</span>
+          <span class="text-center">{{ t().usda.colToday }}</span>
+          <span>{{ t().usda.colMine }}</span>
+        </div>
+        <ul>
+          @for (r of pageRows(); track r.line.key) {
+            <li class="border-b border-line last:border-b-0">
+              <button
+                type="button"
+                class="grid w-full grid-cols-[minmax(0,1fr)_4.5rem_6.5rem] items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-canvas focus-visible:bg-canvas focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-600 sm:px-5 lg:grid-cols-[minmax(0,1.4fr)_9rem_8rem_minmax(0,1.2fr)] lg:gap-5"
+                aria-haspopup="dialog"
+                (click)="open.set(r.line)"
+              >
+                <span class="min-w-0">
+                  <span class="block font-bold text-ink">{{ r.line.commodity }}</span>
+                  <span class="block text-[0.8125rem] text-ink-muted">{{ r.detail }}</span>
+                  @if (r.mine.length) {
+                    <span
+                      class="mt-0.5 block text-[0.8125rem] font-semibold text-brand-700 lg:hidden"
+                    >
+                      <svg
+                        lucideLink
+                        class="mr-0.5 inline size-3.5 align-[-2px]"
+                        aria-hidden="true"
+                      ></svg>
+                      {{ r.mine[0].name }}
+                      @if (r.mine[0].price !== null) {
+                        · {{ t().usda.yourPrice(money(r.mine[0].price)) }}
+                      }
+                      @if (r.mine.length > 1) {
+                        {{ t().usda.more(r.mine.length - 1) }}
+                      }
+                    </span>
+                  }
+                </span>
+                <app-sparkline class="h-8 lg:h-10" [values]="r.series" [trend]="r.longTrend" />
+                @if (r.quote; as q) {
+                  <span
+                    class="block rounded-lg px-1.5 py-1.5 text-center tabular-nums"
+                    [class]="
+                      r.trend === 'up'
+                        ? 'bg-success-700 text-white'
+                        : r.trend === 'down'
+                          ? 'bg-danger-700 text-white'
+                          : 'border border-line-strong bg-white text-ink'
+                    "
+                  >
+                    <span class="block text-base leading-tight font-bold lg:text-lg">{{
+                      money(q.mid)
+                    }}</span>
+                    <span class="block text-xs font-semibold" aria-hidden="true">
+                      @if (q.change === null) {
+                        {{ t().usda.firstDay }}
+                      } @else if (q.change > 0) {
+                        ▲ {{ money(q.change) }}
+                      } @else if (q.change < 0) {
+                        ▼ {{ money(-q.change) }}
+                      } @else {
+                        {{ t().usda.same }}
+                      }
+                    </span>
+                    <span class="sr-only">{{ changeText(q) }}</span>
+                    @if (oldDay(q); as d) {
+                      <span class="block text-[0.6875rem] font-medium">{{ d }}</span>
+                    }
+                  </span>
+                } @else {
+                  <span></span>
+                }
+                <span class="min-w-0 max-lg:hidden">
+                  @if (r.mine.length) {
+                    <span class="flex items-start gap-2 text-sm">
+                      <svg
+                        lucideLink
+                        class="mt-0.5 size-4 shrink-0 text-brand-600"
+                        aria-hidden="true"
+                      ></svg>
+                      <span class="min-w-0">
+                        @for (p of r.mine; track p.id) {
+                          <span class="block">
+                            <span class="font-semibold text-ink">{{ p.name }}</span>
+                            @if (p.unit) {
+                              <span class="text-ink-muted"> · {{ p.unit }}</span>
+                            }
+                            <span class="block text-[0.8125rem] text-ink-muted">
+                              {{
+                                p.price === null
+                                  ? t().usda.noPrice
+                                  : t().usda.yourPrice(money(p.price))
+                              }}
+                            </span>
+                          </span>
+                        }
+                      </span>
+                    </span>
+                  } @else {
+                    <span
+                      class="inline-flex h-9 items-center gap-1.5 rounded-lg border border-dashed border-brand-600 px-3 text-sm font-semibold text-brand-700"
+                    >
+                      <svg lucideLink class="size-4" aria-hidden="true"></svg>
+                      {{ t().usda.pair }}
+                    </span>
+                  }
+                </span>
+              </button>
+            </li>
+          }
+        </ul>
+      </div>
+      <app-paginator
+        [total]="shown().length"
+        [page]="pageNumber()"
+        (pageChange)="setPage($event)"
+        [size]="pageSize()"
+        (sizeChange)="setPageSize($event)"
+        [focusTarget]="list"
+      />
+    }
+  </section>
+}
+
+@if (open(); as line) {
+  <app-market-line-dialog
+    [line]="line"
+    [dates]="market.value()?.dates ?? []"
+    (closed)="open.set(null)"
+    (saved)="onSaved()"
+  />
+}

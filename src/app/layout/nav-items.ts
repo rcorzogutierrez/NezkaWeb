@@ -7,6 +7,7 @@ import {
   LucidePackage,
   LucideReceipt,
   LucideReceiptText,
+  LucideTrendingUp,
   LucideUserCog,
   LucideUsers,
   LucideWarehouse,
@@ -51,6 +52,7 @@ export const NAV_GROUPS: readonly NavGroup[] = [
     label: 'produce',
     items: [
       { path: '/produce', label: 'producePrices', icon: LucideCarrot },
+      { path: '/usda-market', label: 'usdaMarket', icon: LucideTrendingUp },
       { path: '/inventory', label: 'inventory', icon: LucideWarehouse },
       { path: '/price-list', label: 'priceList', icon: LucideReceiptText },
       { path: '/price-history', label: 'priceHistory', icon: LucideHistory },

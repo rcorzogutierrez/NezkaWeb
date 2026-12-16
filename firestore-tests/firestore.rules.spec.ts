@@ -486,9 +486,37 @@ describe('produce', () => {
     await assertFails(setDoc(doc(as('beto'), 'produce/z'), item('beto', { code: 'X'.repeat(21) })));
   });
 
+  it('pairs with a USDA line by its key, or unpairs with null', async () => {
+    const change = { updatedAt: serverTimestamp(), updatedBy: 'beto' };
+    const ref = doc(as('beto'), 'produce/a1');
+    await assertSucceeds(updateDoc(ref, { ...change, usdaKey: 'fruits~bananas~40-lb-cartons' }));
+    await assertSucceeds(updateDoc(ref, { ...change, usdaKey: null }));
+    await assertFails(updateDoc(ref, { ...change, usdaKey: 3 }));
+    await assertFails(updateDoc(ref, { ...change, usdaKey: '' }));
+    await assertFails(updateDoc(ref, { ...change, usdaKey: 'x'.repeat(201) }));
+  });
+
   it('only administrators delete produce', async () => {
     await assertFails(deleteDoc(doc(as('beto'), 'produce/a1')));
     await assertSucceeds(deleteDoc(doc(as('ana'), 'produce/a1')));
+  });
+});
+
+describe('USDA market prices', () => {
+  beforeEach(async () => {
+    await seed({
+      'users/beto': profile('Beto', 'user'),
+      'users/carla': profile('Carla', 'user', { active: false }),
+      'usdaMarket/fruits': { reportDate: '2026-12-16', dates: ['2026-12-16'], lines: [] },
+    });
+  });
+
+  it('active users read them; nobody writes them from the app', async () => {
+    await assertSucceeds(getDoc(doc(as('beto'), 'usdaMarket/fruits')));
+    await assertFails(getDoc(doc(as('carla'), 'usdaMarket/fruits')));
+    await assertFails(getDoc(doc(anonymous(), 'usdaMarket/fruits')));
+    await assertFails(setDoc(doc(as('beto'), 'usdaMarket/fruits'), { lines: [] }));
+    await assertFails(deleteDoc(doc(as('beto'), 'usdaMarket/fruits')));
   });
 });
 
