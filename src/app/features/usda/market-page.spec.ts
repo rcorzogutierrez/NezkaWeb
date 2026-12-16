@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
+import { vi } from 'vitest';
 import { buttonByText } from '../../../testing/dom';
 import {
   type ProduceServiceMock,
@@ -49,6 +50,7 @@ describe('MarketPage', () => {
   let harness: RouterTestingHarness;
   let page: HTMLElement;
   let produce: ProduceServiceMock;
+  let market: ReturnType<typeof vi.fn>;
   const proto = HTMLDialogElement.prototype as unknown as Record<string, unknown>;
 
   beforeEach(async () => {
@@ -60,6 +62,7 @@ describe('MarketPage', () => {
       this.open = false;
       this.dispatchEvent(new Event('close'));
     };
+    market = vi.fn<(fresh?: boolean) => Promise<UsdaMarket>>(async () => MARKET);
     produce = createProduceServiceMock([
       testProduce({
         id: 'banana',
@@ -75,7 +78,7 @@ describe('MarketPage', () => {
       providers: [
         provideRouter([{ path: 'usda-market', component: MarketPage }]),
         provideProduceServiceMock(produce),
-        { provide: UsdaService, useValue: { market: async () => MARKET } },
+        { provide: UsdaService, useValue: { market } },
       ],
     });
     useLanguage('en');
@@ -114,6 +117,14 @@ describe('MarketPage', () => {
     expect(limes.textContent).toContain('down $1.50 from the day before');
     expect(limes.textContent).toContain('Pair');
     expect(page.textContent).toContain('Report of');
+  });
+
+  it('reads the prices again with Refresh', async () => {
+    expect(market).toHaveBeenLastCalledWith(false);
+    buttonByText(page, 'Refresh').click();
+    await settle();
+    expect(market).toHaveBeenLastCalledWith(true);
+    expect(rows().length).toBe(3);
   });
 
   it('searches, also in Spanish, and filters by group and pairing', async () => {

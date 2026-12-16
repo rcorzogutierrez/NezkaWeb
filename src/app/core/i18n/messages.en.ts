@@ -524,6 +524,8 @@ export const en: Messages = {
     intro: 'Miami wholesale terminal market prices (USDA), price per case.',
     reportOf: (date: string) => `Report of ${date} · sales up to 9:00 a.m.`,
     source: 'See the reports on USDA',
+    refresh: 'Refresh',
+    refreshing: 'Refreshing…',
     search: 'Search USDA',
     searchPlaceholder: 'Search: banana, lime, avocado…',
     groupLabel: 'Group',
