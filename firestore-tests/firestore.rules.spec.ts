@@ -496,6 +496,38 @@ describe('produce', () => {
     await assertFails(updateDoc(ref, { ...change, usdaKey: 'x'.repeat(201) }));
   });
 
+  it('keeps up to 4 photos per item, added and removed by any active user', async () => {
+    const change = { updatedAt: serverTimestamp(), updatedBy: 'beto' };
+    const ref = doc(as('beto'), 'produce/a1');
+    const photo = { id: 'p1', hash: 'h'.repeat(64), thumb: 'data:image/jpeg;base64,AA' };
+    await assertSucceeds(updateDoc(ref, { ...change, photos: [photo] }));
+    await assertSucceeds(updateDoc(ref, { ...change, photos: [] }));
+    await assertFails(updateDoc(ref, { ...change, photos: [photo, photo, photo, photo, photo] }));
+    await assertFails(updateDoc(ref, { ...change, photos: 'p1' }));
+
+    const full = {
+      produceId: 'a1',
+      hash: 'h'.repeat(64),
+      data: 'data:image/jpeg;base64,AAAA',
+      createdAt: serverTimestamp(),
+      createdBy: 'beto',
+    };
+    await assertSucceeds(setDoc(doc(as('beto'), 'producePhotos/p1'), full));
+    await assertSucceeds(getDoc(doc(as('beto'), 'producePhotos/p1')));
+    await assertFails(getDoc(doc(as('carla'), 'producePhotos/p1')));
+    await assertFails(
+      setDoc(doc(as('carla'), 'producePhotos/p2'), { ...full, createdBy: 'carla' }),
+    );
+    await assertFails(setDoc(doc(as('beto'), 'producePhotos/p3'), { ...full, createdBy: 'ana' }));
+    await assertFails(setDoc(doc(as('beto'), 'producePhotos/p4'), { ...full, hash: 'short' }));
+    await assertFails(setDoc(doc(as('beto'), 'producePhotos/p5'), { ...full, extra: 1 }));
+    await assertFails(
+      setDoc(doc(as('beto'), 'producePhotos/p6'), { ...full, data: 'x'.repeat(1000000) }),
+    );
+    await assertFails(updateDoc(doc(as('beto'), 'producePhotos/p1'), { hash: 'g'.repeat(64) }));
+    await assertSucceeds(deleteDoc(doc(as('beto'), 'producePhotos/p1')));
+  });
+
   it('only administrators delete produce', async () => {
     await assertFails(deleteDoc(doc(as('beto'), 'produce/a1')));
     await assertSucceeds(deleteDoc(doc(as('ana'), 'produce/a1')));

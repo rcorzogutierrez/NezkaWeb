@@ -187,8 +187,8 @@ service cloud.firestore {
 
     function validProduce(data) {
       return data.keys().hasOnly(['code', 'name', 'unit', 'category', 'price', 'active',
-          'priceUpdatedAt', 'previousPrice', 'usdaKey', 'createdAt', 'createdBy', 'updatedAt',
-          'updatedBy'])
+          'priceUpdatedAt', 'previousPrice', 'usdaKey', 'photos', 'createdAt', 'createdBy',
+          'updatedAt', 'updatedBy'])
         && data.keys().hasAll(['name', 'unit', 'category', 'price', 'active'])
         && (!('code' in data) || shortText(data, 'code', 20))
         && data.name is string && data.name.size() > 0 && data.name.size() <= 120
@@ -202,6 +202,7 @@ service cloud.firestore {
         && (!('previousPrice' in data) || validPrice(data.previousPrice))
         && (!('usdaKey' in data) || data.usdaKey == null
           || (data.usdaKey is string && data.usdaKey.size() > 0 && data.usdaKey.size() <= 200))
+        && (!('photos' in data) || (data.photos is list && data.photos.size() <= 4))
         && data.updatedAt == request.time
         && data.updatedBy == request.auth.uid;
     }
@@ -217,6 +218,26 @@ service cloud.firestore {
         && request.resource.data.createdAt == resource.data.createdAt
         && request.resource.data.createdBy == resource.data.createdBy;
       allow delete: if isAdmin();
+    }
+
+    // Photos of the fresh produce, shared by every user: the picture itself (a JPEG data URL,
+    // so pages can draw it without a CORS setup on Storage) lives here, read only when it is
+    // sent; the item keeps a small list of {id, hash, thumb}. Photos are added or removed,
+    // never changed.
+    match /producePhotos/{photoId} {
+      allow read: if isActive();
+      allow create: if isActive()
+        && request.resource.data.keys().hasOnly(['produceId', 'hash', 'data', 'createdAt',
+            'createdBy'])
+        && request.resource.data.produceId is string
+        && request.resource.data.produceId.size() > 0
+        && request.resource.data.produceId.size() <= 100
+        && request.resource.data.hash is string && request.resource.data.hash.size() == 64
+        && request.resource.data.data is string
+        && request.resource.data.data.size() < 1000000
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.createdBy == request.auth.uid;
+      allow delete: if isActive();
     }
 
     // Price history of the fresh produce: one entry per price change, written in the same batch

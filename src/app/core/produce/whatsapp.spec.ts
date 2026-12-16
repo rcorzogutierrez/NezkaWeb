@@ -59,7 +59,8 @@ describe('WhatsApp price list text', () => {
     expect(messages[1]).toBe(
       '🍎 *FRUITS*\n🥑 Avocado Hass #1 60 ct *$35.95* 📷\n🍌 Banana *$22.00*',
     );
-    expect(messages.at(-1)).toBe('📷 _Photos below_');
+    // The photos go in the same send, with this text under them: no footer about them.
+    expect(messages).toHaveLength(2);
   });
 
   it('adds no photo line when none of the listed items has photos', () => {

@@ -91,11 +91,11 @@ export function whatsappLine(item: Produce): string {
   return `${produceEmoji(item)} ${name} *${price}*`;
 }
 
-/** What changes the text: only what came in, and which items have photos sent after it. */
+/** What changes the text: only what came in, and which items have photos sent with it. */
 export interface WhatsappExtra {
   /** The list holds only what came in: the heading says "Just arrived". */
   readonly arrived?: boolean;
-  /** Items with photos: their line ends in 📷 and a last line says the photos follow. */
+  /** Items with photos: their line ends in 📷. */
   readonly withPhotos?: ReadonlySet<string>;
 }
 
@@ -132,9 +132,6 @@ export function whatsappMessages(
         .map((item) => whatsappLine(item) + (photos?.has(item.id) ? ' 📷' : ''));
       messages.push([title, ...lines].join('\n'));
     }
-  }
-  if (photos?.size && items.some((item) => photos.has(item.id))) {
-    messages.push('📷 _Photos below_');
   }
   return messages;
 }

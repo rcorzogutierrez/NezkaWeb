@@ -1,3 +1,8 @@
+import {
+  type AddPhotoOutcome,
+  PRODUCE_PHOTOS_MAX,
+  type PreparedPhoto,
+} from '../app/core/produce/produce-photos';
 import { signal } from '@angular/core';
 import { vi } from 'vitest';
 import type { PriceChange } from '../app/core/produce/price-history';
@@ -40,6 +45,7 @@ export function createProduceServiceMock(
   history: readonly PriceChange[] = [],
 ) {
   const items = signal<readonly Produce[] | undefined>(list);
+  let photoIds = 0;
   return {
     items,
     watchAll: vi.fn(() => ({ items: items.asReadonly(), error: signal(false).asReadonly() })),
@@ -60,6 +66,32 @@ export function createProduceServiceMock(
     historySince: vi.fn<(start: Date | null) => Promise<readonly PriceChange[]>>(
       async () => history,
     ),
+    addPhoto: vi.fn(async (produceId: string, photo: PreparedPhoto) => {
+      const item = items()?.find((p) => p.id === produceId);
+      const photos = item?.photos ?? [];
+      const same = photos.find((p) => p.hash === photo.hash);
+      if (same) return { outcome: 'duplicate' as AddPhotoOutcome, id: same.id };
+      if (photos.length >= PRODUCE_PHOTOS_MAX) return { outcome: 'full' as AddPhotoOutcome };
+      const id = `photo-${++photoIds}`;
+      items.update((list) =>
+        list?.map((p) =>
+          p.id === produceId
+            ? { ...p, photos: [...photos, { id, hash: photo.hash, thumb: photo.thumb }] }
+            : p,
+        ),
+      );
+      return { outcome: 'added' as AddPhotoOutcome, id };
+    }),
+    removePhoto: vi.fn(async (produceId: string, photoId: string) => {
+      items.update((list) =>
+        list?.map((p) =>
+          p.id === produceId
+            ? { ...p, photos: (p.photos ?? []).filter((x) => x.id !== photoId) }
+            : p,
+        ),
+      );
+    }),
+    photoBlob: vi.fn(async (photoId: string) => new Blob([photoId], { type: 'image/jpeg' })),
   };
 }
 

@@ -1,5 +1,6 @@
 import type { Timestamp } from 'firebase/firestore';
 import { fold } from '../clients/client';
+import { type ProducePhotoRef, toPhotoRefs } from './produce-photos';
 
 /** Groups of the price list, in the order they are printed. */
 export const PRODUCE_CATEGORIES = [
@@ -50,6 +51,8 @@ export interface Produce extends Readonly<ProduceData> {
   readonly previousPrice?: number | null;
   /** The USDA Miami line it is paired with (`UsdaLine.key`), on the Mercado USDA page. */
   readonly usdaKey?: string | null;
+  /** Photos shared by every user, oldest first. */
+  readonly photos?: readonly ProducePhotoRef[];
 }
 
 export const PRODUCE_COLLECTION = 'produce';
@@ -78,6 +81,7 @@ export function toProduce(id: string, data: Record<string, unknown>): Produce {
     priceUpdatedAt: (data['priceUpdatedAt'] as Timestamp | null | undefined) ?? null,
     ...('previousPrice' in data ? { previousPrice: positiveOrNull(data['previousPrice']) } : {}),
     ...(typeof data['usdaKey'] === 'string' && data['usdaKey'] ? { usdaKey: data['usdaKey'] } : {}),
+    ...(Array.isArray(data['photos']) ? { photos: toPhotoRefs(data['photos']) } : {}),
   };
 }
 
