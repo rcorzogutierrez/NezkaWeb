@@ -18,6 +18,7 @@ import {
 import { todayIso } from '../../core/estimates/estimate';
 import { PdfService } from '../../core/pdf/pdf.service';
 import { LABELED_PHOTO } from '../../core/produce/share-photo';
+import { SHARE_PHOTO_STORE, type SharePhotoStore } from '../../core/produce/share-photo-store';
 import { ProduceService } from '../../core/produce/produce.service';
 import { PriceListPage } from './price-list-page';
 
@@ -187,7 +188,7 @@ describe('PriceListPage', () => {
     const share = vi.fn(async () => undefined);
     Object.defineProperty(navigator, 'share', { value: share, configurable: true });
     Object.defineProperty(navigator, 'canShare', { value: () => true, configurable: true });
-    buttonByText(page, '2. Share 1 photo').click();
+    buttonByText(page, 'Share 1 photo').click();
     await settle();
     const [{ files }] = share.mock.lastCall as unknown as [{ files: File[] }];
     expect(files.map((f) => f.name)).toEqual(['Leek_1.jpg']);
@@ -197,5 +198,69 @@ describe('PriceListPage', () => {
     page.querySelector<HTMLButtonElement>('[aria-label="Remove the photo of Leek"]')!.click();
     await settle();
     expect(page.textContent).not.toContain('📷');
+  });
+
+  it('after the text, points to the photos as the next step', async () => {
+    Object.assign(URL, { createObjectURL: vi.fn(() => 'blob:photo'), revokeObjectURL: vi.fn() });
+    const field = page.querySelector<HTMLInputElement>('input[aria-label="Add a photo of Leek"]')!;
+    Object.defineProperty(field, 'files', {
+      value: [new File(['x'], 'IMG_1.jpg', { type: 'image/jpeg' })],
+      configurable: true,
+    });
+    field.dispatchEvent(new Event('change'));
+    await settle();
+    await settle();
+    expect(page.textContent).toContain('After the text, to the same chat.');
+
+    const share = vi.fn(async () => undefined);
+    Object.defineProperty(navigator, 'share', { value: share, configurable: true });
+    buttonByText(page, 'Share text').click();
+    await settle();
+    await settle();
+    expect(share).toHaveBeenCalledWith({ text: expect.stringContaining('Photos below') });
+    expect(page.textContent).toContain('Done. You sent it.');
+    expect(page.textContent).toContain('Now send the photos to the same chat.');
+    expect(document.activeElement?.textContent).toContain('Share 1 photo');
+    Reflect.deleteProperty(navigator, 'share');
+  });
+});
+
+describe('PriceListPage after the phone reloaded the tab', () => {
+  it('brings back the photos kept on the device and keeps step 2 next', async () => {
+    Object.assign(URL, { createObjectURL: vi.fn(() => 'blob:photo'), revokeObjectURL: vi.fn() });
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([{ path: 'price-list', component: PriceListPage }]),
+        provideProduceServiceMock(createProduceServiceMock([testProduce()])),
+        provideInventoryServiceMock(createInventoryServiceMock([], [])),
+        { provide: PdfService, useValue: {} },
+        {
+          provide: SHARE_PHOTO_STORE,
+          useValue: {
+            load: async () => [
+              {
+                key: 7,
+                produceId: 'leek',
+                name: 'Leek',
+                file: new File(['jpg'], 'Leek_1.jpg', { type: 'image/jpeg' }),
+              },
+            ],
+            put: async () => undefined,
+            remove: async () => undefined,
+            textSent: () => true,
+            setTextSent: () => undefined,
+          } satisfies SharePhotoStore,
+        },
+      ],
+    });
+    useLanguage('en');
+    const harness = await RouterTestingHarness.create('/price-list');
+    harness.detectChanges();
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+    const page = harness.routeNativeElement as HTMLElement;
+    expect(page.textContent).toContain('🧅 Leek case *$33.00* 📷');
+    expect(page.textContent).toContain('Now send the photos to the same chat.');
+    expect(buttonByText(page, 'Share 1 photo')).not.toBeNull();
   });
 });

@@ -18,6 +18,7 @@ import {
   LucideCalendar,
   LucideCamera,
   LucideCheck,
+  LucideCircleCheck,
   LucideCopy,
   LucideExternalLink,
   LucideFileDown,
@@ -47,17 +48,14 @@ import {
 } from '../../core/produce/produce';
 import { ProduceService } from '../../core/produce/produce.service';
 import { LABELED_PHOTO, SHARE_PHOTOS_MAX, sharePhotoName } from '../../core/produce/share-photo';
+import { SHARE_PHOTO_STORE, type StoredSharePhoto } from '../../core/produce/share-photo-store';
 import { whatsappMessages } from '../../core/produce/whatsapp';
 import { formatMoney } from '../../core/products/product';
 import { FormAlert } from '../../shared/ui/form-alert';
 import { DEFAULT_PAGE_SIZE, Paginator, pageSlice } from '../../shared/ui/paginator';
 
-/** A photo picked for an item, ready to send; it lives only in this page. */
-interface SharePhoto {
-  readonly key: number;
-  readonly produceId: string;
-  readonly name: string;
-  readonly file: File;
+/** A photo picked for an item, ready to send; it stays on this device only. */
+interface SharePhoto extends StoredSharePhoto {
   readonly url: string;
 }
 
@@ -73,6 +71,7 @@ interface SharePhoto {
     LucideCalendar,
     LucideCamera,
     LucideCheck,
+    LucideCircleCheck,
     LucideCopy,
     LucideExternalLink,
     LucideFileDown,
@@ -158,9 +157,14 @@ export class PriceListPage {
     this.previewPage.set(1);
   }
 
-  // Photos: picked per item, made small here, and sent after the text. Never stored anywhere.
+  // Photos: picked per item, made small here, and sent after the text. Never sent to Firebase:
+  // they wait in this browser, so they survive the phone reloading the tab after WhatsApp.
   private readonly labeledPhoto = inject(LABELED_PHOTO);
-  private nextKey = 0;
+  private readonly photoStore = inject(SHARE_PHOTO_STORE);
+  private nextKey = Date.now();
+  /** Step 1 (the text) went to an app: step 2 (the photos) is next. */
+  protected readonly textSent = signal(this.photoStore.textSent());
+  private readonly photosStepButton = viewChild<ElementRef<HTMLButtonElement>>('photosStepBtn');
   protected readonly photos = signal<readonly SharePhoto[]>([]);
   protected readonly photosBusy = signal(false);
   protected readonly photoNotice = signal<'failed' | 'full' | 'downloaded' | 'shareFailed' | null>(
@@ -210,6 +214,8 @@ export class PriceListPage {
             url: URL.createObjectURL(ready),
           };
           this.photos.update((list) => [...list, photo]);
+          this.markTextSent(false);
+          void this.photoStore.put(photo).catch(() => undefined);
         } catch {
           this.photoNotice.set('failed');
         }
@@ -223,6 +229,25 @@ export class PriceListPage {
     URL.revokeObjectURL(photo.url);
     this.photos.update((list) => list.filter((p) => p.key !== photo.key));
     this.photoNotice.set(null);
+    this.markTextSent(false);
+    void this.photoStore.remove(photo.key).catch(() => undefined);
+  }
+
+  private markTextSent(sent: boolean): void {
+    this.textSent.set(sent);
+    this.photoStore.setTextSent(sent);
+  }
+
+  /** Brings step 2 into view and onto the keyboard, so the photos are the obvious next tap. */
+  private focusPhotosStep(): void {
+    afterNextRender(
+      () => {
+        const button = this.photosStepButton()?.nativeElement;
+        button?.focus({ preventScroll: true });
+        button?.scrollIntoView({ block: 'center' });
+      },
+      { injector: this.injector },
+    );
   }
 
   /** Opens the share menu with the photos; where it can't, downloads them to attach by hand. */
@@ -255,6 +280,27 @@ export class PriceListPage {
     inject(DestroyRef).onDestroy(() => {
       for (const photo of this.photos()) URL.revokeObjectURL(photo.url);
     });
+    void this.restorePhotos();
+  }
+
+  /** Photos of this tab kept on the device, as when the phone reloaded the page after WhatsApp. */
+  private async restorePhotos(): Promise<void> {
+    let kept: readonly StoredSharePhoto[];
+    try {
+      kept = await this.photoStore.load();
+    } catch {
+      return;
+    }
+    if (!kept.length) {
+      if (this.textSent()) this.markTextSent(false);
+      return;
+    }
+    this.nextKey = Math.max(this.nextKey, ...kept.map((photo) => photo.key + 1));
+    this.photos.update((list) => [
+      ...kept.map((photo) => ({ ...photo, url: URL.createObjectURL(photo.file) })),
+      ...list,
+    ]);
+    if (this.textSent()) this.focusPhotosStep();
   }
   /** The page of the preview shown; the PDF and text always hold every item. */
   protected readonly previewPage = signal(1);
@@ -366,10 +412,15 @@ export class PriceListPage {
         await nav.share({ text });
       } catch {
         // Closed without picking an app, or the app failed: nothing to undo.
+        return;
       }
-      return;
+    } else {
+      win?.open(whatsappLink(text), '_blank', 'noopener');
     }
-    win?.open(whatsappLink(text), '_blank', 'noopener');
+    if (this.sentPhotos().length) {
+      this.markTextSent(true);
+      this.focusPhotosStep();
+    }
   }
 
   /** Second tap, when the phone didn't let the share menu open after the PDF was made. */

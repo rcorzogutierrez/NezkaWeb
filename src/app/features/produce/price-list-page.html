@@ -346,30 +346,104 @@
           <h2 id="text-title" class="text-xs font-bold tracking-wide text-ink-muted uppercase">
             {{ t().produce.list.textTitle }}
           </h2>
-          <p class="mt-1 text-sm text-ink-muted">
-            {{ sentPhotos().length ? t().produce.list.photosHelp : t().produce.list.textHelp }}
-          </p>
-          <div class="mt-3 flex flex-wrap gap-2">
-            <button type="button" class="btn-primary" (click)="shareText()">
-              <svg lucideShare2 class="size-4" aria-hidden="true"></svg>
-              {{ sentPhotos().length ? t().produce.list.shareTextStep : t().produce.list.shareAll }}
-            </button>
-            @if (sentPhotos().length) {
-              <button type="button" class="btn-secondary" (click)="sharePhotos()">
-                <svg lucideShare2 class="size-4" aria-hidden="true"></svg>
-                {{ t().produce.list.sharePhotosStep(sentPhotos().length) }}
-              </button>
-            }
-            <button type="button" class="btn-secondary" (click)="copy()">
+          @if (sentPhotos().length) {
+            <p class="mt-1 text-sm text-ink-muted">{{ t().produce.list.photosHelp }}</p>
+            <ol class="mt-3 grid gap-2">
+              <li
+                class="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-line p-3"
+              >
+                <span
+                  class="grid size-8 shrink-0 place-items-center rounded-full text-sm font-bold"
+                  [class]="
+                    textSent() ? 'bg-success-50 text-success-700' : 'bg-brand-600 text-white'
+                  "
+                  aria-hidden="true"
+                >
+                  @if (textSent()) {
+                    <svg lucideCircleCheck class="size-5"></svg>
+                  } @else {
+                    1
+                  }
+                </span>
+                <span class="min-w-0 flex-1">
+                  <span class="block font-semibold text-ink">{{ t().produce.list.stepText }}</span>
+                  <span class="block text-sm text-ink-muted">{{
+                    textSent() ? t().produce.list.stepTextDone : t().produce.list.stepTextHint
+                  }}</span>
+                </span>
+                <button
+                  type="button"
+                  class="max-sm:w-full"
+                  [class]="textSent() ? 'btn-secondary' : 'btn-primary'"
+                  (click)="shareText()"
+                >
+                  <svg lucideShare2 class="size-4" aria-hidden="true"></svg>
+                  {{
+                    textSent() ? t().produce.list.shareTextAgain : t().produce.list.shareTextStep
+                  }}
+                </button>
+              </li>
+              <li
+                class="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border p-3"
+                [class]="textSent() ? 'border-brand-600 bg-brand-50' : 'border-line'"
+              >
+                <span
+                  class="grid size-8 shrink-0 place-items-center rounded-full text-sm font-bold"
+                  [class]="textSent() ? 'bg-brand-600 text-white' : 'bg-canvas text-ink'"
+                  aria-hidden="true"
+                  >2</span
+                >
+                <span class="min-w-0 flex-1">
+                  <span class="block font-semibold text-ink">{{
+                    t().produce.list.stepPhotos(sentPhotos().length)
+                  }}</span>
+                  <span
+                    class="block text-sm"
+                    [class]="textSent() ? 'text-ink' : 'text-ink-muted'"
+                    >{{
+                      textSent() ? t().produce.list.stepPhotosNow : t().produce.list.stepPhotosHint
+                    }}</span
+                  >
+                </span>
+                <button
+                  #photosStepBtn
+                  type="button"
+                  class="max-sm:w-full"
+                  [class]="textSent() ? 'btn-primary' : 'btn-secondary'"
+                  (click)="sharePhotos()"
+                >
+                  <svg lucideShare2 class="size-4" aria-hidden="true"></svg>
+                  {{ t().produce.list.sharePhotosStep(sentPhotos().length) }}
+                </button>
+              </li>
+            </ol>
+            <button type="button" class="btn-ghost mt-2" (click)="copy()">
               @if (copied()) {
                 <svg lucideCheck class="size-4" aria-hidden="true"></svg>
                 <span aria-live="polite">{{ t().produce.list.copiedAll }}</span>
               } @else {
                 <svg lucideCopy class="size-4" aria-hidden="true"></svg>
-                {{ sentPhotos().length ? t().produce.list.copyText : t().produce.list.copyAll }}
+                {{ t().produce.list.copyText }}
               }
             </button>
-          </div>
+          } @else {
+            <p class="mt-1 text-sm text-ink-muted">{{ t().produce.list.textHelp }}</p>
+            <div class="mt-3 flex flex-wrap gap-2">
+              <button type="button" class="btn-primary" (click)="shareText()">
+                <svg lucideShare2 class="size-4" aria-hidden="true"></svg>
+                {{ t().produce.list.shareAll }}
+              </button>
+              <button type="button" class="btn-secondary" (click)="copy()">
+                @if (copied()) {
+                  <svg lucideCheck class="size-4" aria-hidden="true"></svg>
+                  <span aria-live="polite">{{ t().produce.list.copiedAll }}</span>
+                } @else {
+                  <svg lucideCopy class="size-4" aria-hidden="true"></svg>
+                  {{ t().produce.list.copyAll }}
+                }
+              </button>
+            </div>
+          }
         </div>
         <div aria-live="polite" class="empty:hidden">
           @if (copyFailed()) {
