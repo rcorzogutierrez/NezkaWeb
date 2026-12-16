@@ -113,9 +113,10 @@ export class MarketPage {
     return map;
   });
 
+  /** Every line, the ones paired with my products first (each part keeps the report's order). */
   private readonly rows = computed<readonly Row[]>(() => {
     const byKey = this.byKey();
-    return (this.market.value()?.lines ?? []).map((line) => {
+    const rows = (this.market.value()?.lines ?? []).map((line): Row => {
       const quote = quoteOf(line);
       const change = quote?.change ?? 0;
       const series = midSeries(line);
@@ -131,6 +132,7 @@ export class MarketPage {
         mine: byKey.get(line.key) ?? [],
       };
     });
+    return [...rows.filter((r) => r.mine.length), ...rows.filter((r) => !r.mine.length)];
   });
 
   /** Rows of the group and search, before the paired filter (for its counts). */
