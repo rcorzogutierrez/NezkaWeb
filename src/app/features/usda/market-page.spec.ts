@@ -119,6 +119,16 @@ describe('MarketPage', () => {
     expect(page.textContent).toContain('Report of');
   });
 
+  it('shows the paired lines first', async () => {
+    produce.items.update((list) => [...list!, testProduce({ id: 'basil', usdaKey: 'veg~basil' })]);
+    await settle();
+    expect(rows().map((r) => r.textContent)).toEqual([
+      expect.stringContaining('Bananas'),
+      expect.stringContaining('Basil'),
+      expect.stringContaining('Limes'),
+    ]);
+  });
+
   it('reads the prices again with Refresh', async () => {
     expect(market).toHaveBeenLastCalledWith(false);
     buttonByText(page, 'Refresh').click();
