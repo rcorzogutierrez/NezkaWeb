@@ -73,6 +73,7 @@ if (!docs.length) {
   console.error('USDA no devolvió precios. No se guardó nada.');
   process.exit(1);
 }
+const missing = REPORTS.filter((r) => !docs.some(([id]) => id === r.id)).map((r) => r.name);
 
 if (dryRun) {
   writeFileSync('usda-dry-run.json', JSON.stringify(Object.fromEntries(docs), null, 1));
@@ -86,4 +87,10 @@ if (dryRun) {
     await db.doc(`usdaMarket/${id}`).set({ ...doc, fetchedAt: FieldValue.serverTimestamp() });
     console.log(`Guardado usdaMarket/${id}.`);
   }
+}
+
+if (missing.length) {
+  // The other report was saved; the run turns red so the gap is seen.
+  console.error(`Sin precios de: ${missing.join(', ')}.`);
+  process.exit(1);
 }

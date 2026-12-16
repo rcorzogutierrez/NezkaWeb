@@ -3,6 +3,8 @@ import { Router } from '@angular/router';
 import {
   LucideExternalLink,
   LucideLink,
+  LucideLoaderCircle,
+  LucideRefreshCw,
   LucideSearch,
   LucideTrendingUp,
   LucideX,
@@ -55,6 +57,8 @@ interface Row {
   imports: [
     LucideExternalLink,
     LucideLink,
+    LucideLoaderCircle,
+    LucideRefreshCw,
     LucideSearch,
     LucideTrendingUp,
     LucideX,
@@ -76,7 +80,15 @@ export class MarketPage {
   readonly page = input<string>();
   readonly size = input<string>();
 
-  protected readonly market = resource({ loader: () => this.usda.market() });
+  /** The next load skips the copy kept in the browser ("Actualizar"). */
+  private fresh = false;
+  protected readonly market = resource({
+    loader: () => {
+      const fresh = this.fresh;
+      this.fresh = false;
+      return this.usda.market(fresh);
+    },
+  });
   private readonly items = this.produce.watchAll().items;
 
   protected readonly groups: readonly (UsdaGroup | 'all')[] = ['all', ...USDA_GROUPS];
@@ -155,6 +167,13 @@ export class MarketPage {
   protected readonly filtersOn = computed(
     () => !!this.search().trim() || this.group() !== 'all' || this.pairFilter() !== 'all',
   );
+
+  /** Reads the prices again from the database, without the copy kept in the browser. */
+  protected refresh(): void {
+    this.fresh = true;
+    this.notice.set(null);
+    this.market.reload();
+  }
 
   protected setSearch(value: string): void {
     this.search.set(value);

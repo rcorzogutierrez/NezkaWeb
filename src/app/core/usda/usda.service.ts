@@ -20,13 +20,17 @@ export class UsdaService {
   private readonly firestore = inject(FirestoreLoader);
   private pending: Promise<UsdaMarket> | null = null;
 
-  market(): Promise<UsdaMarket> {
+  /** `fresh` skips the kept copy (the "Actualizar" button). */
+  market(fresh = false): Promise<UsdaMarket> {
     const stored = this.fromStorage();
-    if (stored && stored.savedAt >= latestSync(Date.now())) return Promise.resolve(stored.market);
+    if (!fresh && stored && stored.savedAt >= latestSync(Date.now())) {
+      return Promise.resolve(stored.market);
+    }
     this.pending ??= this.read().then(
       (market) => {
         this.pending = null;
-        this.toStorage({ savedAt: Date.now(), market });
+        // An empty answer is not kept: the first download may come any minute.
+        if (market.lines.length) this.toStorage({ savedAt: Date.now(), market });
         return market;
       },
       (e: unknown) => {
@@ -50,7 +54,9 @@ export class UsdaService {
       const raw = localStorage.getItem(USDA_CACHE_KEY);
       if (!raw) return null;
       const parsed = JSON.parse(raw) as Partial<Cached>;
-      return typeof parsed.savedAt === 'number' && Array.isArray(parsed.market?.lines)
+      return typeof parsed.savedAt === 'number' &&
+        Array.isArray(parsed.market?.lines) &&
+        parsed.market.lines.length > 0
         ? (parsed as Cached)
         : null;
     } catch {

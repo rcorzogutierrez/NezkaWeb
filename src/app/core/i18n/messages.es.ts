@@ -526,6 +526,8 @@ export const es = {
     intro: 'Precios del mercado mayorista de Miami (USDA), precio por caja.',
     reportOf: (date: string) => `Reporte del ${date} · ventas hasta las 9:00 a.m.`,
     source: 'Ver reportes en USDA',
+    refresh: 'Actualizar',
+    refreshing: 'Actualizando…',
     search: 'Buscar en USDA',
     searchPlaceholder: 'Buscar: banana, lime, aguacate…',
     groupLabel: 'Grupo',

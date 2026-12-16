@@ -1,23 +1,34 @@
-<header class="max-w-3xl">
-  <p class="text-xs font-bold tracking-wide text-success-700 uppercase">{{ t().usda.eyebrow }}</p>
-  <h1 class="mt-1 text-[1.75rem] leading-tight font-bold tracking-tight text-ink">
-    {{ t().usda.title }}
-  </h1>
-  <p class="mt-1.5 text-base text-ink-muted">
-    {{ t().usda.intro }}
-    @if (reportDay()) {
-      {{ t().usda.reportOf(reportDay()) }}
+<header class="flex flex-wrap items-end justify-between gap-4">
+  <div class="max-w-3xl">
+    <p class="text-xs font-bold tracking-wide text-success-700 uppercase">{{ t().usda.eyebrow }}</p>
+    <h1 class="mt-1 text-[1.75rem] leading-tight font-bold tracking-tight text-ink">
+      {{ t().usda.title }}
+    </h1>
+    <p class="mt-1.5 text-base text-ink-muted">
+      {{ t().usda.intro }}
+      @if (reportDay()) {
+        {{ t().usda.reportOf(reportDay()) }}
+      }
+      <a
+        [href]="sourceUrl"
+        target="_blank"
+        rel="noopener"
+        class="inline-flex items-center gap-1 font-semibold whitespace-nowrap text-brand-600 underline underline-offset-3 hover:text-brand-800"
+      >
+        {{ t().usda.source }}
+        <svg lucideExternalLink class="size-3.5" aria-hidden="true"></svg>
+      </a>
+    </p>
+  </div>
+  <button type="button" class="btn-secondary" [disabled]="market.isLoading()" (click)="refresh()">
+    @if (market.isLoading()) {
+      <svg lucideLoaderCircle class="size-[1.125rem] animate-spin" aria-hidden="true"></svg>
+      {{ t().usda.refreshing }}
+    } @else {
+      <svg lucideRefreshCw class="size-[1.125rem]" aria-hidden="true"></svg>
+      {{ t().usda.refresh }}
     }
-    <a
-      [href]="sourceUrl"
-      target="_blank"
-      rel="noopener"
-      class="inline-flex items-center gap-1 font-semibold whitespace-nowrap text-brand-600 underline underline-offset-3 hover:text-brand-800"
-    >
-      {{ t().usda.source }}
-      <svg lucideExternalLink class="size-3.5" aria-hidden="true"></svg>
-    </a>
-  </p>
+  </button>
 </header>
 
 <div aria-live="polite" class="mt-6 empty:hidden">
@@ -28,7 +39,7 @@
 
 @if (market.error()) {
   <app-form-alert class="mt-6">{{ t().usda.loadFailed }}</app-form-alert>
-} @else if (market.isLoading()) {
+} @else if (market.isLoading() && !market.value()?.lines?.length) {
   <p class="mt-6 text-ink-muted" role="status">{{ t().usda.loading }}</p>
 } @else if (!market.value()?.lines?.length) {
   <section class="mt-6 rounded-2xl border border-line bg-white px-6 py-14 text-center">

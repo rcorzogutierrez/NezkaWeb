@@ -45,6 +45,20 @@ describe('UsdaService', () => {
     expect(getDoc).toHaveBeenCalledTimes(4);
   });
 
+  it('does not keep an empty answer, and "Actualizar" skips the kept copy', async () => {
+    vi.setSystemTime(new Date('2026-12-16T18:00:00Z'));
+    const usda = service();
+    getDoc.mockResolvedValue({ exists: () => false, data: () => undefined });
+    expect((await usda.market()).lines).toEqual([]);
+    expect(localStorage.getItem(USDA_CACHE_KEY)).toBeNull();
+
+    getDoc.mockResolvedValue({ exists: () => true, data: () => doc });
+    await usda.market();
+    expect(getDoc).toHaveBeenCalledTimes(4);
+    await usda.market(true);
+    expect(getDoc).toHaveBeenCalledTimes(6);
+  });
+
   it('falls back to the kept prices when Firestore fails', async () => {
     vi.setSystemTime(new Date('2026-12-16T18:00:00Z'));
     localStorage.setItem(
