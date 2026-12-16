@@ -187,7 +187,8 @@ service cloud.firestore {
 
     function validProduce(data) {
       return data.keys().hasOnly(['code', 'name', 'unit', 'category', 'price', 'active',
-          'priceUpdatedAt', 'previousPrice', 'createdAt', 'createdBy', 'updatedAt', 'updatedBy'])
+          'priceUpdatedAt', 'previousPrice', 'usdaKey', 'createdAt', 'createdBy', 'updatedAt',
+          'updatedBy'])
         && data.keys().hasAll(['name', 'unit', 'category', 'price', 'active'])
         && (!('code' in data) || shortText(data, 'code', 20))
         && data.name is string && data.name.size() > 0 && data.name.size() <= 120
@@ -199,6 +200,8 @@ service cloud.firestore {
         && (!('priceUpdatedAt' in data) || data.priceUpdatedAt == null
           || data.priceUpdatedAt is timestamp)
         && (!('previousPrice' in data) || validPrice(data.previousPrice))
+        && (!('usdaKey' in data) || data.usdaKey == null
+          || (data.usdaKey is string && data.usdaKey.size() > 0 && data.usdaKey.size() <= 200))
         && data.updatedAt == request.time
         && data.updatedBy == request.auth.uid;
     }
@@ -295,6 +298,14 @@ service cloud.firestore {
       allow read: if isActive();
       allow create: if isActive() && validMove(request.resource.data);
       allow update, delete: if false;
+    }
+
+    // USDA Miami terminal market prices (one document per report), written once a day by the
+    // GitHub Action in .github/workflows/usda.yml with the service account, which skips these
+    // rules. In the app they are read-only. A produce item points to its line with `usdaKey`.
+    match /usdaMarket/{reportId} {
+      allow read: if isActive();
+      allow write: if false;
     }
 
     // QuickBooks item -> produce item chosen on an import (null: not Produce), for next time.

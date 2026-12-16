@@ -48,6 +48,8 @@ export interface Produce extends Readonly<ProduceData> {
    * changed since the history started.
    */
   readonly previousPrice?: number | null;
+  /** The USDA Miami line it is paired with (`UsdaLine.key`), on the Mercado USDA page. */
+  readonly usdaKey?: string | null;
 }
 
 export const PRODUCE_COLLECTION = 'produce';
@@ -75,6 +77,7 @@ export function toProduce(id: string, data: Record<string, unknown>): Produce {
     active: data['active'] !== false,
     priceUpdatedAt: (data['priceUpdatedAt'] as Timestamp | null | undefined) ?? null,
     ...('previousPrice' in data ? { previousPrice: positiveOrNull(data['previousPrice']) } : {}),
+    ...(typeof data['usdaKey'] === 'string' && data['usdaKey'] ? { usdaKey: data['usdaKey'] } : {}),
   };
 }
 

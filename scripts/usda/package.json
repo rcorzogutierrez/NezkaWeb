@@ -1,0 +1,13 @@
+{
+  "name": "nezkaweb-usda-sync",
+  "private": true,
+  "type": "module",
+  "description": "Daily download of the USDA Miami terminal market prices into Firestore.",
+  "scripts": {
+    "sync": "node sync.mjs",
+    "test": "node --test parse.test.mjs"
+  },
+  "dependencies": {
+    "firebase-admin": "^13.6.0"
+  }
+}

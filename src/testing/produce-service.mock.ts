@@ -53,6 +53,9 @@ export function createProduceServiceMock(
     >(async () => undefined),
     seed: vi.fn<(items: readonly ProduceData[]) => Promise<void>>(async () => undefined),
     remove: vi.fn(async () => undefined),
+    setUsdaKey: vi.fn<(ids: readonly string[], key: string | null) => Promise<void>>(
+      async () => undefined,
+    ),
     historyOf: vi.fn(async (id: string) => history.filter((c) => c.produceId === id)),
     historySince: vi.fn<(start: Date | null) => Promise<readonly PriceChange[]>>(
       async () => history,

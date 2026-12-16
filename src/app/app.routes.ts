@@ -167,6 +167,11 @@ export const routes: Routes = [
         ],
       },
       {
+        path: 'usda-market',
+        title: 'nav.usdaMarket',
+        loadComponent: () => import('./features/usda/market-page').then((m) => m.MarketPage),
+      },
+      {
         path: 'price-list',
         title: 'nav.priceList',
         loadComponent: () =>

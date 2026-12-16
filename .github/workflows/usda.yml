@@ -1,0 +1,51 @@
+name: Precios USDA
+
+# Downloads the USDA Miami terminal market prices (fruits MH_FV010, vegetables MH_FV020) and saves
+# them in Firestore for the "Mercado USDA" page. USDA publishes on business days with sales up to
+# 9:00 a.m.; this runs at 12:00 noon Miami time (17:00 UTC; 13:00 in summer time), and can also be
+# run by hand from the Actions tab ("Run workflow").
+#
+# Needs two repository secrets:
+# - USDA_API_KEY: the personal MyMarketNews API key (mymarketnews.ams.usda.gov > My Profile).
+# - FIREBASE_SERVICE_ACCOUNT: the deploy service account, which also needs the role
+#   "Cloud Datastore User" to write to Firestore.
+
+on:
+  schedule:
+    - cron: '0 17 * * 1-5'
+  workflow_dispatch:
+
+concurrency:
+  group: usda
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    name: Bajar precios de Miami
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: scripts/usda
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: scripts/usda/package-lock.json
+      - run: npm ci
+      - run: npm test
+      - name: Credenciales
+        env:
+          KEY: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          printf '%s' "$KEY" > "$RUNNER_TEMP/sa.json"
+          echo "GOOGLE_APPLICATION_CREDENTIALS=$RUNNER_TEMP/sa.json" >> "$GITHUB_ENV"
+      - name: Bajar y guardar
+        env:
+          USDA_API_KEY: ${{ secrets.USDA_API_KEY }}
+        run: node sync.mjs
+      - name: Borrar credenciales
+        if: always()
+        run: rm -f "$RUNNER_TEMP/sa.json"

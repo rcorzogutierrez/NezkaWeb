@@ -200,6 +200,27 @@ export class ProduceService {
     }
   }
 
+  /**
+   * Pairs items with a USDA line (`key`) and unpairs others (`key` null), all at once. An item
+   * has one line; a line can have several items (Lime 200 ct and Lime 200/230 ct).
+   */
+  async setUsdaKey(ids: readonly string[], key: string | null): Promise<void> {
+    if (!ids.length) return;
+    const { db, doc, writeBatch, serverTimestamp } = await this.firestore.load();
+    const uid = this.auth.currentUser?.uid ?? null;
+    for (let i = 0; i < ids.length; i += BATCH_LIMIT) {
+      const batch = writeBatch(db);
+      for (const id of ids.slice(i, i + BATCH_LIMIT)) {
+        batch.update(doc(db, PRODUCE_COLLECTION, id), {
+          usdaKey: key,
+          updatedAt: serverTimestamp(),
+          updatedBy: uid,
+        });
+      }
+      await batch.commit();
+    }
+  }
+
   /** Loads the starting list into an empty collection. */
   async seed(items: readonly ProduceData[]): Promise<void> {
     const { db, collection, doc, writeBatch, serverTimestamp } = await this.firestore.load();

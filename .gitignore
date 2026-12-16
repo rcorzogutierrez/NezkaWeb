@@ -50,3 +50,7 @@ firebase-export-*
 
 # Impeccable review captures
 .impeccable/review/
+
+# USDA sync script dependencies
+/scripts/usda/node_modules
+/scripts/usda/usda-dry-run.json
