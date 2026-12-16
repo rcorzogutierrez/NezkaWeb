@@ -19,6 +19,14 @@ import {
   normalizeProduce,
   toProduce,
 } from './produce';
+import {
+  type AddPhotoOutcome,
+  PRODUCE_PHOTOS_COLLECTION,
+  PRODUCE_PHOTOS_MAX,
+  type PreparedPhoto,
+  dataUrlToBlob,
+  toPhotoRefs,
+} from './produce-photos';
 
 /** Firestore takes at most 500 writes in one batch. */
 const BATCH_LIMIT = 450;
@@ -153,6 +161,66 @@ export class ProduceService {
       }
       await batch.commit();
     }
+  }
+
+  /**
+   * Keeps a photo with an item, for every user. The same picture (same fingerprint) never goes
+   * in twice, and an item keeps at most PRODUCE_PHOTOS_MAX. Returns the new photo's id with
+   * 'added', or the photo already there with 'duplicate'.
+   */
+  async addPhoto(
+    produceId: string,
+    photo: PreparedPhoto,
+  ): Promise<{ outcome: AddPhotoOutcome; id?: string }> {
+    const { db, collection, doc, runTransaction, serverTimestamp } = await this.firestore.load();
+    const uid = this.auth.currentUser?.uid ?? null;
+    const itemRef = doc(db, PRODUCE_COLLECTION, produceId);
+    const photoRef = doc(collection(db, PRODUCE_PHOTOS_COLLECTION));
+    return runTransaction(db, async (tx) => {
+      const snap = await tx.get(itemRef);
+      const photos = toPhotoRefs(snap.data()?.['photos']);
+      const same = photos.find((p) => p.hash === photo.hash);
+      if (same) return { outcome: 'duplicate' as const, id: same.id };
+      if (photos.length >= PRODUCE_PHOTOS_MAX) return { outcome: 'full' as const };
+      tx.set(photoRef, {
+        produceId,
+        hash: photo.hash,
+        data: photo.data,
+        createdAt: serverTimestamp(),
+        createdBy: uid,
+      });
+      tx.update(itemRef, {
+        photos: [...photos, { id: photoRef.id, hash: photo.hash, thumb: photo.thumb }],
+        updatedAt: serverTimestamp(),
+        updatedBy: uid,
+      });
+      return { outcome: 'added' as const, id: photoRef.id };
+    });
+  }
+
+  /** Takes a photo off an item, for every user. */
+  async removePhoto(produceId: string, photoId: string): Promise<void> {
+    const { db, doc, runTransaction, serverTimestamp } = await this.firestore.load();
+    const uid = this.auth.currentUser?.uid ?? null;
+    const itemRef = doc(db, PRODUCE_COLLECTION, produceId);
+    await runTransaction(db, async (tx) => {
+      const snap = await tx.get(itemRef);
+      const photos = toPhotoRefs(snap.data()?.['photos']);
+      tx.update(itemRef, {
+        photos: photos.filter((p) => p.id !== photoId),
+        updatedAt: serverTimestamp(),
+        updatedBy: uid,
+      });
+      tx.delete(doc(db, PRODUCE_PHOTOS_COLLECTION, photoId));
+    });
+  }
+
+  /** The kept picture of a photo, as a JPEG Blob; null when it is gone. */
+  async photoBlob(photoId: string): Promise<Blob | null> {
+    const { db, doc, getDoc } = await this.firestore.load();
+    const snap = await getDoc(doc(db, PRODUCE_PHOTOS_COLLECTION, photoId));
+    const data = snap.exists() ? snap.data()['data'] : null;
+    return typeof data === 'string' && data.startsWith('data:image/') ? dataUrlToBlob(data) : null;
   }
 
   /** Every price change of one item, newest first. */

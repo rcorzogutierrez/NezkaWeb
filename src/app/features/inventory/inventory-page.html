@@ -216,26 +216,52 @@
                 @let r = row.row;
                 <tr class="border-b border-line align-middle last:border-b-0">
                   <th scope="row" class="px-4 py-2.5 font-normal sm:px-5">
-                    <button
-                      type="button"
-                      class="text-left font-semibold text-ink underline-offset-[0.2em] hover:text-brand-700 hover:underline pointer-coarse:-my-3 pointer-coarse:py-3"
-                      [attr.aria-label]="t().inventory.openOf(label(r.item))"
-                      (click)="open.set(r.item)"
-                    >
-                      {{ r.item.name }}
-                      <span class="font-normal text-ink-muted md:hidden">{{ r.item.unit }}</span>
-                    </button>
-                    <span class="block text-sm text-ink-muted md:hidden">
-                      @if (min(r)) {
-                        {{ t().inventory.minShort(min(r)) }}
-                      }
-                      @if (lastIn(r); as d) {
-                        @if (min(r)) {
-                          ·
+                    <div class="flex items-center gap-3">
+                      @let thumb = r.item.photos?.[0]?.thumb;
+                      <span
+                        class="grid size-10 shrink-0 place-items-center overflow-hidden rounded-md border border-line bg-canvas text-ink-subtle"
+                        aria-hidden="true"
+                      >
+                        @if (thumb) {
+                          <!-- Thumbnails are data URLs kept in the item, which NgOptimizedImage does not take. -->
+                          <!-- eslint-disable @angular-eslint/template/prefer-ngsrc -->
+                          <img
+                            [src]="thumb"
+                            alt=""
+                            width="40"
+                            height="40"
+                            class="size-10 object-cover"
+                          />
+                          <!-- eslint-enable @angular-eslint/template/prefer-ngsrc -->
+                        } @else {
+                          <svg lucideCamera class="size-4"></svg>
                         }
-                        {{ t().inventory.lastInShort(d) }}
-                      }
-                    </span>
+                      </span>
+                      <div class="min-w-0">
+                        <button
+                          type="button"
+                          class="text-left font-semibold text-ink underline-offset-[0.2em] hover:text-brand-700 hover:underline pointer-coarse:-my-3 pointer-coarse:py-3"
+                          [attr.aria-label]="t().inventory.openOf(label(r.item))"
+                          (click)="open.set(r.item)"
+                        >
+                          {{ r.item.name }}
+                          <span class="font-normal text-ink-muted md:hidden">{{
+                            r.item.unit
+                          }}</span>
+                        </button>
+                        <span class="block text-sm text-ink-muted md:hidden">
+                          @if (min(r)) {
+                            {{ t().inventory.minShort(min(r)) }}
+                          }
+                          @if (lastIn(r); as d) {
+                            @if (min(r)) {
+                              ·
+                            }
+                            {{ t().inventory.lastInShort(d) }}
+                          }
+                        </span>
+                      </div>
+                    </div>
                   </th>
                   <td class="px-3 py-2.5 text-ink-muted max-md:hidden">{{ r.item.unit || '—' }}</td>
                   <td class="px-4 py-2.5 text-right whitespace-nowrap md:px-3">

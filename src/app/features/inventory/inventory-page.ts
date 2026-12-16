@@ -2,6 +2,7 @@ import { Component, computed, inject, input, linkedSignal, resource, signal } fr
 import { Router, RouterLink } from '@angular/router';
 import {
   LucideArrowUpDown,
+  LucideCamera,
   LucideClipboardList,
   LucideFileSpreadsheet,
   LucideHistory,
@@ -61,6 +62,7 @@ type Row =
   imports: [
     RouterLink,
     LucideArrowUpDown,
+    LucideCamera,
     LucideClipboardList,
     LucideFileSpreadsheet,
     LucideHistory,

@@ -36,6 +36,7 @@ import { UnsavedChanges } from '../../core/session/unsaved-changes.service';
 import { FormAlert } from '../../shared/ui/form-alert';
 import { NoticeService } from '../../shared/ui/notice.service';
 import { TextField } from '../../shared/ui/text-field';
+import { ProducePhotosField } from './produce-photos-field';
 
 /** What the form edits: like ProduceData, but the price is the text typed. */
 interface ProduceModel {
@@ -77,6 +78,7 @@ function toData({ price, ...rest }: ProduceModel): ProduceData {
     LucideTrash2,
     FormAlert,
     TextField,
+    ProducePhotosField,
     SaveShortcut,
     SaveShortcutDirective,
   ],
@@ -108,6 +110,12 @@ export class ProduceForm {
   protected readonly loadError = computed(() =>
     this.existing.error() ? errorKey(this.existing.error()) : null,
   );
+  /** The item as it is now for everyone, so photos added here or by others show at once. */
+  private readonly live = this.produce.watchAll().items;
+  protected readonly liveItem = computed(() => {
+    const id = this.id();
+    return (id && this.live()?.find((p) => p.id === id)) || this.existing.value() || null;
+  });
   protected readonly savedName = computed(() => {
     const p = this.existing.value();
     return p ? [p.name, p.unit].filter(Boolean).join(' · ') : '';

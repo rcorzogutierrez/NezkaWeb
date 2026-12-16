@@ -1,7 +1,6 @@
 import {
   Component,
   DOCUMENT,
-  DestroyRef,
   type ElementRef,
   Injector,
   afterNextRender,
@@ -18,7 +17,6 @@ import {
   LucideCalendar,
   LucideCamera,
   LucideCheck,
-  LucideCircleCheck,
   LucideCopy,
   LucideExternalLink,
   LucideFileDown,
@@ -48,16 +46,14 @@ import {
 } from '../../core/produce/produce';
 import { ProduceService } from '../../core/produce/produce.service';
 import { LABELED_PHOTO, SHARE_PHOTOS_MAX, sharePhotoName } from '../../core/produce/share-photo';
-import { SHARE_PHOTO_STORE, type StoredSharePhoto } from '../../core/produce/share-photo-store';
+import { ProducePhotos } from '../../core/produce/produce-photos.service';
 import { whatsappMessages } from '../../core/produce/whatsapp';
 import { formatMoney } from '../../core/products/product';
 import { FormAlert } from '../../shared/ui/form-alert';
 import { DEFAULT_PAGE_SIZE, Paginator, pageSlice } from '../../shared/ui/paginator';
 
-/** A photo picked for an item, ready to send; it stays on this device only. */
-interface SharePhoto extends StoredSharePhoto {
-  readonly url: string;
-}
+/** Where the items marked to send their photos wait, so a reload of the tab keeps them. */
+const MARKED_KEY = 'nezka.priceList.sendPhotos';
 
 /**
  * Download or share today's price list of fresh produce: as a PDF, or as emoji text for WhatsApp
@@ -71,7 +67,6 @@ interface SharePhoto extends StoredSharePhoto {
     LucideCalendar,
     LucideCamera,
     LucideCheck,
-    LucideCircleCheck,
     LucideCopy,
     LucideExternalLink,
     LucideFileDown,
@@ -157,118 +152,123 @@ export class PriceListPage {
     this.previewPage.set(1);
   }
 
-  // Photos: picked per item, made small here, and sent after the text. Never sent to Firebase:
-  // they wait in this browser, so they survive the phone reloading the tab after WhatsApp.
+  // Photos: kept with each item for every user (Produce > item > Fotos). Here the person marks
+  // which items send theirs; a photo taken here is kept with the item and marked at once.
+  private readonly produce = inject(ProduceService);
+  private readonly adder = inject(ProducePhotos);
   private readonly labeledPhoto = inject(LABELED_PHOTO);
-  private readonly photoStore = inject(SHARE_PHOTO_STORE);
-  private nextKey = Date.now();
-  /** Step 1 (the text) went to an app: step 2 (the photos) is next. */
-  protected readonly textSent = signal(this.photoStore.textSent());
-  private readonly photosStepButton = viewChild<ElementRef<HTMLButtonElement>>('photosStepBtn');
-  protected readonly photos = signal<readonly SharePhoto[]>([]);
-  protected readonly photosBusy = signal(false);
-  protected readonly photoNotice = signal<'failed' | 'full' | 'downloaded' | 'shareFailed' | null>(
-    null,
-  );
+  private readonly session = this.document.defaultView?.sessionStorage;
+  /** Ids of the items whose photos go with the text. */
+  protected readonly marked = signal<ReadonlySet<string>>(this.loadMarked());
+  protected readonly photosBusy = signal<string | null>(null);
+  protected readonly photoNotice = signal<
+    'failed' | 'full' | 'duplicate' | 'downloaded' | 'shareFailed' | 'notReady' | null
+  >(null);
   protected readonly maxPhotos = SHARE_PHOTOS_MAX;
-  protected readonly photosByItem = computed(() => {
-    const map = new Map<string, SharePhoto[]>();
-    for (const photo of this.photos()) {
-      const list = map.get(photo.produceId);
-      if (list) list.push(photo);
-      else map.set(photo.produceId, [photo]);
-    }
-    return map;
-  });
-  /** The photos that go out: of the items on the list, in the order of the list. */
+
+  /** The photos that go out: of the marked items on the list, in the order of the list. */
   protected readonly sentPhotos = computed(() => {
-    const byItem = this.photosByItem();
-    return this.chosen().flatMap((item) => byItem.get(item.id) ?? []);
+    const marked = this.marked();
+    return this.chosen()
+      .filter((item) => marked.has(item.id))
+      .flatMap((item) => (item.photos ?? []).map((photo, i) => ({ item, photo, n: i + 1 })))
+      .slice(0, SHARE_PHOTOS_MAX);
   });
   private readonly withPhotos = computed(
-    () => new Set(this.sentPhotos().map((photo) => photo.produceId)),
+    () => new Set(this.sentPhotos().map(({ item }) => item.id)),
   );
 
-  protected async addPhotos(item: Produce, event: Event): Promise<void> {
-    const field = event.target as HTMLInputElement;
-    const files = [...(field.files ?? [])];
-    field.value = '';
-    if (!files.length) return;
-    this.photoNotice.set(null);
-    this.photosBusy.set(true);
-    try {
-      for (const file of files) {
-        if (this.photos().length >= SHARE_PHOTOS_MAX) {
-          this.photoNotice.set('full');
-          break;
-        }
-        const n = (this.photosByItem().get(item.id)?.length ?? 0) + 1;
+  /** The files to send, made ahead (read, name stamped) so the share opens on the tap itself. */
+  private readonly files = resource({
+    params: () => this.sentPhotos().map(({ item, photo, n }) => ({ item, photo, n })),
+    loader: async ({ params }) => {
+      const files: File[] = [];
+      for (const { item, photo, n } of params) {
+        const blob = await this.produce.photoBlob(photo.id);
+        if (!blob) continue;
         const label = item.unit ? `${item.name} ${item.unit}` : item.name;
-        try {
-          const ready = await this.labeledPhoto(file, label, sharePhotoName(item.name, n));
-          const photo: SharePhoto = {
-            key: this.nextKey++,
-            produceId: item.id,
-            name: item.name,
-            file: ready,
-            url: URL.createObjectURL(ready),
-          };
-          this.photos.update((list) => [...list, photo]);
-          this.markTextSent(false);
-          void this.photoStore.put(photo).catch(() => undefined);
-        } catch {
-          this.photoNotice.set('failed');
-        }
+        files.push(await this.labeledPhoto(blob, label, sharePhotoName(item.name, n)));
       }
-    } finally {
-      this.photosBusy.set(false);
+      return files;
+    },
+  });
+  protected readonly filesReady = computed(
+    () => !this.sentPhotos().length || (this.files.hasValue() && !this.files.isLoading()),
+  );
+
+  private loadMarked(): ReadonlySet<string> {
+    try {
+      const ids: unknown = JSON.parse(this.session?.getItem(MARKED_KEY) ?? '[]');
+      return new Set(Array.isArray(ids) ? ids.filter((id) => typeof id === 'string') : []);
+    } catch {
+      return new Set();
     }
   }
 
-  protected removePhoto(photo: SharePhoto): void {
-    URL.revokeObjectURL(photo.url);
-    this.photos.update((list) => list.filter((p) => p.key !== photo.key));
+  private setMarked(next: ReadonlySet<string>): void {
+    this.marked.set(next);
+    try {
+      this.session?.setItem(MARKED_KEY, JSON.stringify([...next]));
+    } catch {
+      // Storage turned off: the marks last while the page is open.
+    }
+  }
+
+  protected toggleSend(item: Produce, on: boolean): void {
+    const next = new Set(this.marked());
+    if (on) next.add(item.id);
+    else next.delete(item.id);
+    this.setMarked(next);
     this.photoNotice.set(null);
-    this.markTextSent(false);
-    void this.photoStore.remove(photo.key).catch(() => undefined);
   }
 
-  private markTextSent(sent: boolean): void {
-    this.textSent.set(sent);
-    this.photoStore.setTextSent(sent);
-  }
-
-  /** Brings step 2 into view and onto the keyboard, so the photos are the obvious next tap. */
-  private focusPhotosStep(): void {
-    afterNextRender(
-      () => {
-        const button = this.photosStepButton()?.nativeElement;
-        button?.focus({ preventScroll: true });
-        button?.scrollIntoView({ block: 'center' });
-      },
-      { injector: this.injector },
-    );
-  }
-
-  /** Opens the share menu with the photos; where it can't, downloads them to attach by hand. */
-  protected async sharePhotos(): Promise<void> {
-    const files = this.sentPhotos().map((photo) => photo.file);
-    if (!files.length) return;
+  /** A photo taken or picked here: kept with the item for everyone, and marked to send. */
+  protected async addPhotos(item: Produce, event: Event): Promise<void> {
+    const field = event.target as HTMLInputElement;
+    const picked = [...(field.files ?? [])];
+    field.value = '';
+    if (!picked.length) return;
     this.photoNotice.set(null);
-    const nav = this.document.defaultView?.navigator;
+    this.photosBusy.set(item.id);
+    try {
+      const result = await this.adder.add(item.id, picked);
+      if (result.ids.length) this.toggleSend(item, true);
+      if (result.failed) this.photoNotice.set('failed');
+      else if (result.full) this.photoNotice.set('full');
+      else if (result.duplicates) this.photoNotice.set('duplicate');
+    } finally {
+      this.photosBusy.set(null);
+    }
+  }
+
+  /**
+   * One tap: the marked photos with the whole list as their text, to one chat. Where the browser
+   * can't share files (most computers), the photos download and WhatsApp opens with the text.
+   */
+  protected async shareWithPhotos(): Promise<void> {
+    const files = this.files.hasValue() ? this.files.value() : [];
+    if (!this.filesReady() || !files.length) {
+      this.photoNotice.set('notReady');
+      return;
+    }
+    this.photoNotice.set(null);
+    const text = this.text();
+    const win = this.document.defaultView;
+    const nav = win?.navigator;
     let canShare: boolean;
     try {
-      canShare = !!nav && typeof nav.share === 'function' && !!nav.canShare?.({ files });
+      canShare = !!nav && typeof nav.share === 'function' && !!nav.canShare?.({ files, text });
     } catch {
       canShare = false;
     }
     if (!canShare) {
       for (const file of files) this.pdf.download(file, file.name);
+      win?.open(whatsappLink(text), '_blank', 'noopener');
       this.photoNotice.set('downloaded');
       return;
     }
     try {
-      await nav!.share({ files });
+      await nav!.share({ files, text });
     } catch (e) {
       if ((e as { name?: unknown } | null)?.name !== 'AbortError') {
         this.photoNotice.set('shareFailed');
@@ -276,32 +276,6 @@ export class PriceListPage {
     }
   }
 
-  constructor() {
-    inject(DestroyRef).onDestroy(() => {
-      for (const photo of this.photos()) URL.revokeObjectURL(photo.url);
-    });
-    void this.restorePhotos();
-  }
-
-  /** Photos of this tab kept on the device, as when the phone reloaded the page after WhatsApp. */
-  private async restorePhotos(): Promise<void> {
-    let kept: readonly StoredSharePhoto[];
-    try {
-      kept = await this.photoStore.load();
-    } catch {
-      return;
-    }
-    if (!kept.length) {
-      if (this.textSent()) this.markTextSent(false);
-      return;
-    }
-    this.nextKey = Math.max(this.nextKey, ...kept.map((photo) => photo.key + 1));
-    this.photos.update((list) => [
-      ...kept.map((photo) => ({ ...photo, url: URL.createObjectURL(photo.file) })),
-      ...list,
-    ]);
-    if (this.textSent()) this.focusPhotosStep();
-  }
   /** The page of the preview shown; the PDF and text always hold every item. */
   protected readonly previewPage = signal(1);
   protected readonly previewSize = signal<number>(DEFAULT_PAGE_SIZE);
@@ -412,14 +386,9 @@ export class PriceListPage {
         await nav.share({ text });
       } catch {
         // Closed without picking an app, or the app failed: nothing to undo.
-        return;
       }
     } else {
       win?.open(whatsappLink(text), '_blank', 'noopener');
-    }
-    if (this.sentPhotos().length) {
-      this.markTextSent(true);
-      this.focusPhotosStep();
     }
   }
 
