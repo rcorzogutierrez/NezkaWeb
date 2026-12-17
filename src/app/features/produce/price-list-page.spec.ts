@@ -222,7 +222,24 @@ describe('PriceListPage', () => {
     await settle();
     expect(write).not.toHaveBeenCalled();
     expect(writeText).toHaveBeenCalledWith(expect.stringContaining('Leek case *$33.00* 📷'));
-    expect(page.textContent).not.toContain('This browser only let the text be copied.');
+
+    // The photo is copied on its own, as a PNG, for the keyboard's clipboard.
+    class FakeItem {
+      readonly types: string[];
+      constructor(data: Record<string, Promise<Blob>>) {
+        this.types = Object.keys(data);
+        // This test browser can't draw the PNG; only what is copied matters here.
+        for (const value of Object.values(data)) void Promise.resolve(value).catch(() => undefined);
+      }
+    }
+    vi.stubGlobal('ClipboardItem', FakeItem);
+    buttonByText(page, 'Copy photo').click();
+    await settle();
+    await settle();
+    expect(page.textContent).toContain('Photo copied');
+    const [[item]] = write.mock.lastCall as unknown as [[{ types: string[] }]];
+    expect(item.types).toEqual(['image/png']);
+    vi.unstubAllGlobals();
     Reflect.deleteProperty(navigator, 'clipboard');
 
     send.click();

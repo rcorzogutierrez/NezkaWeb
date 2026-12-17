@@ -390,6 +390,20 @@
                   {{ t().produce.list.copyText }}
                 }
               </button>
+              <button
+                type="button"
+                class="btn-ghost"
+                [disabled]="!filesReady()"
+                (click)="copyPhoto()"
+              >
+                @if (photoCopied()) {
+                  <svg lucideCheck class="size-4" aria-hidden="true"></svg>
+                  <span aria-live="polite">{{ t().produce.list.photoCopied }}</span>
+                } @else {
+                  <svg lucideImage class="size-4" aria-hidden="true"></svg>
+                  {{ t().produce.list.copyPhoto }}
+                }
+              </button>
             </div>
           } @else {
             <p class="mt-1 text-sm text-ink-muted">{{ t().produce.list.textHelp }}</p>
@@ -423,6 +437,11 @@
             @case ('shareFailed') {
               <app-form-alert class="m-4 block">{{
                 t().produce.list.photosShareFailed
+              }}</app-form-alert>
+            }
+            @case ('photoCopyFailed') {
+              <app-form-alert class="m-4 block">{{
+                t().produce.list.photoCopyFailed
               }}</app-form-alert>
             }
             @case ('notReady') {

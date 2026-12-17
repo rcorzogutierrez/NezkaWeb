@@ -20,6 +20,7 @@ import {
   LucideCopy,
   LucideExternalLink,
   LucideFileDown,
+  LucideImage,
   LucideLoaderCircle,
   LucideMail,
   LucideMessageCircle,
@@ -70,6 +71,7 @@ const MARKED_KEY = 'nezka.priceList.sendPhotos';
     LucideCopy,
     LucideExternalLink,
     LucideFileDown,
+    LucideImage,
     LucideLoaderCircle,
     LucideMail,
     LucideMessageCircle,
@@ -162,7 +164,14 @@ export class PriceListPage {
   protected readonly marked = signal<ReadonlySet<string>>(this.loadMarked());
   protected readonly photosBusy = signal<string | null>(null);
   protected readonly photoNotice = signal<
-    'failed' | 'full' | 'duplicate' | 'downloaded' | 'shareFailed' | 'notReady' | null
+    | 'failed'
+    | 'full'
+    | 'duplicate'
+    | 'downloaded'
+    | 'shareFailed'
+    | 'notReady'
+    | 'photoCopyFailed'
+    | null
   >(null);
   protected readonly maxPhotos = SHARE_PHOTOS_MAX;
 
@@ -324,6 +333,10 @@ export class PriceListPage {
     computation: () => false,
   });
   protected readonly copyFailed = signal(false);
+  protected readonly photoCopied = linkedSignal<unknown[], boolean>({
+    source: () => [this.sentPhotos()],
+    computation: () => false,
+  });
 
   private async build(): Promise<File | null> {
     const items = this.chosen();
@@ -376,6 +389,44 @@ export class PriceListPage {
       this.copied.set(false);
       this.copyFailed.set(true);
     }
+  }
+
+  /**
+   * Copies the first marked photo, apart from the text: WhatsApp pastes only the photo of a copy
+   * that holds both. With the keyboard's clipboard (Gboard) both can be pasted, one after the
+   * other. Browsers copy images only as PNG, one at a time.
+   */
+  protected async copyPhoto(): Promise<void> {
+    this.photoNotice.set(null);
+    const photo = this.files.hasValue() ? this.files.value()[0] : undefined;
+    const win = this.document.defaultView;
+    const Item = (win as (Window & { ClipboardItem?: typeof ClipboardItem }) | null)?.ClipboardItem;
+    const clipboard = win?.navigator.clipboard;
+    if (!photo) {
+      this.photoNotice.set('notReady');
+      return;
+    }
+    try {
+      if (!Item || !clipboard?.write) throw new Error('unsupported');
+      // A promise keeps the tap's permission while the PNG is made (Safari needs this).
+      await clipboard.write([new Item({ 'image/png': this.toPng(photo) })]);
+      this.photoCopied.set(true);
+    } catch {
+      this.photoCopied.set(false);
+      this.photoNotice.set('photoCopyFailed');
+    }
+  }
+
+  private async toPng(photo: Blob): Promise<Blob> {
+    const bitmap = await createImageBitmap(photo);
+    const canvas = this.document.createElement('canvas');
+    canvas.width = bitmap.width;
+    canvas.height = bitmap.height;
+    canvas.getContext('2d')?.drawImage(bitmap, 0, 0);
+    bitmap.close();
+    const png = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'));
+    if (!png) throw new Error('png');
+    return png;
   }
 
   /**

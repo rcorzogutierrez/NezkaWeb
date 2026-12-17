@@ -537,6 +537,9 @@ export const es = {
       photosHelp:
         'Un solo envío: las fotos marcadas con «Mandar» y la lista completa escrita debajo.',
       copyText: 'Copiar texto',
+      copyPhoto: 'Copiar foto',
+      photoCopied: 'Foto copiada',
+      photoCopyFailed: 'Este navegador no deja copiar fotos. Usa «Compartir lista y fotos».',
       photosDownloaded:
         'Este equipo no puede mandar fotos directamente: se descargaron y se abrió WhatsApp con el texto. Adjunta las fotos en ese chat.',
       send: 'Mandar',
