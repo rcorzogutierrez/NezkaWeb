@@ -208,8 +208,8 @@ describe('PriceListPage', () => {
     Reflect.deleteProperty(navigator, 'share');
     Reflect.deleteProperty(navigator, 'canShare');
 
-    // On a computer (no touch screen, like this test browser) WhatsApp pastes only the photo of
-    // a text+photo copy, so Copy takes the text alone; the photos go with Share.
+    // WhatsApp pastes only the photo of a text+photo copy, so Copy takes the text alone; the
+    // photos go with Share.
     const writeText = vi.fn(async () => undefined);
     const write = vi.fn(async () => undefined);
     Object.defineProperty(navigator, 'clipboard', {

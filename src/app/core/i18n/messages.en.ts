@@ -534,9 +534,6 @@ export const en: Messages = {
       photosBusy: 'Preparing photos…',
       photosHelp: 'One send: the photos marked «Send» with the whole list written under them.',
       copyText: 'Copy text',
-      copyWithPhoto: 'Copy text and photo',
-      copiedTextOnly:
-        'This browser only let the text be copied. For the photo use «Share list and photos».',
       photosDownloaded:
         'This device cannot send photos directly: they were downloaded and WhatsApp opened with the text. Attach the photos in that chat.',
       send: 'Send',
