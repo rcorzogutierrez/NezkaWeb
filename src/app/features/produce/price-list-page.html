@@ -387,7 +387,7 @@
                   <span aria-live="polite">{{ t().produce.list.copiedAll }}</span>
                 } @else {
                   <svg lucideCopy class="size-4" aria-hidden="true"></svg>
-                  {{ t().produce.list.copyWithPhoto }}
+                  {{ copiesPhoto ? t().produce.list.copyWithPhoto : t().produce.list.copyText }}
                 }
               </button>
             </div>

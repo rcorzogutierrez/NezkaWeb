@@ -368,13 +368,21 @@ export class PriceListPage {
     if (file) await this.offer(file);
   }
 
-  /** Copies the whole WhatsApp text. */
+  /**
+   * Whether "Copy" also takes the first photo. Only on phones and tablets: there WhatsApp pastes
+   * the photo with the list as its caption. On a computer, WhatsApp (Web and app) pastes only the
+   * photo and drops the text, so there it copies the text and the photos go with "Share".
+   */
+  protected readonly copiesPhoto =
+    this.document.defaultView?.matchMedia?.('(pointer: coarse)').matches ?? false;
+
+  /** Copies the whole WhatsApp text (and, on phones, the first photo with it). */
   protected async copy(): Promise<void> {
     this.copyFailed.set(false);
     this.photoNotice.set(null);
     const clipboard = this.document.defaultView?.navigator.clipboard;
     const photo = this.files.hasValue() ? this.files.value()[0] : undefined;
-    if (photo && this.sentPhotos().length) {
+    if (this.copiesPhoto && photo && this.sentPhotos().length) {
       try {
         await this.copyWithPhoto(this.text(), photo);
         this.copied.set(true);

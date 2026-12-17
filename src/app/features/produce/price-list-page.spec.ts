@@ -208,14 +208,21 @@ describe('PriceListPage', () => {
     Reflect.deleteProperty(navigator, 'share');
     Reflect.deleteProperty(navigator, 'canShare');
 
-    // Without image copy (like this test browser), the text is copied and the page says so.
+    // On a computer (no touch screen, like this test browser) WhatsApp pastes only the photo of
+    // a text+photo copy, so Copy takes the text alone; the photos go with Share.
     const writeText = vi.fn(async () => undefined);
-    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
-    buttonByText(page, 'Copy text and photo').click();
+    const write = vi.fn(async () => undefined);
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText, write },
+      configurable: true,
+    });
+    expect(page.textContent).not.toContain('Copy text and photo');
+    buttonByText(page, 'Copy text').click();
     await settle();
     await settle();
+    expect(write).not.toHaveBeenCalled();
     expect(writeText).toHaveBeenCalledWith(expect.stringContaining('Leek case *$33.00* 📷'));
-    expect(page.textContent).toContain('This browser only let the text be copied.');
+    expect(page.textContent).not.toContain('This browser only let the text be copied.');
     Reflect.deleteProperty(navigator, 'clipboard');
 
     send.click();
