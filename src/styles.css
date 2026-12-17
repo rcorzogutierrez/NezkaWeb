@@ -153,21 +153,39 @@
     @apply bg-brand-600 font-semibold text-white hover:bg-brand-700 hover:text-white;
   }
 
-  /* Home page: one figure of the summary band, a link to its section. */
-  .tile {
-    @apply flex h-full flex-col px-5 py-4 transition-colors duration-150 hover:bg-canvas sm:py-5;
+  /* Home page: a section heading in small capitals. */
+  .home-heading {
+    @apply text-[0.8125rem] font-bold tracking-wider text-ink-muted uppercase;
   }
 
-  .tile-label {
-    @apply text-sm font-semibold text-ink-muted;
+  /* Home page: a shortcut card; the most used one is filled with the brand blue. */
+  .shortcut {
+    @apply flex h-full min-h-26 flex-col gap-2.5 rounded-2xl border border-line bg-white p-3.5 text-ink transition-colors duration-150 hover:border-brand-200 hover:bg-brand-50/40 sm:min-h-30 sm:p-4.5;
   }
 
-  .tile-figure {
-    @apply mt-1.5 text-[1.75rem] leading-none font-bold tracking-tight text-ink tabular-nums;
+  .shortcut-icon {
+    @apply grid size-9 shrink-0 place-items-center rounded-xl bg-brand-50 text-brand-600 sm:size-10;
   }
 
-  .tile-detail {
-    @apply mt-2 text-sm text-ink-muted;
+  .shortcut-hint {
+    @apply mt-0.5 block text-sm leading-snug text-ink-muted;
+  }
+
+  .shortcut-first {
+    @apply border-brand-600 bg-brand-600 text-white hover:border-brand-700 hover:bg-brand-700 focus-visible:outline-offset-2;
+  }
+
+  .shortcut-first .shortcut-icon {
+    @apply bg-white/15 text-white;
+  }
+
+  .shortcut-first .shortcut-hint {
+    @apply text-brand-100;
+  }
+
+  /* Home page: a small link to a screen that is hardly used. */
+  .chip-link {
+    @apply inline-flex h-10 items-center gap-2 rounded-full border border-line bg-white px-3.5 text-[0.9375rem] font-medium text-ink transition-colors duration-150 hover:border-brand-200 hover:bg-brand-50/40 pointer-coarse:h-11;
   }
 
   /* Home page: a row of "needs attention", with its icon in a tinted circle. */

@@ -1,366 +1,189 @@
-<header class="flex flex-wrap items-end justify-between gap-x-6 gap-y-5">
-  <div class="min-w-0">
-    <h1 class="text-[1.75rem] leading-tight font-bold tracking-tight text-balance text-ink">
-      {{ greeting() }}
-    </h1>
-    <p class="mt-1.5 text-base text-ink-muted first-letter:uppercase">{{ todayText() }}</p>
-  </div>
-  <nav
-    class="grid w-full grid-cols-2 gap-2.5 sm:flex sm:w-auto sm:flex-wrap"
-    [attr.aria-label]="t().home.quickActions"
-  >
-    <a routerLink="/invoices/new" class="btn-primary col-span-2">
-      <svg lucideFilePlus class="size-[1.125rem]" aria-hidden="true"></svg>
-      {{ t().home.newInvoice }}
-    </a>
-    <a routerLink="/clients/new" class="btn-secondary px-4">
-      <svg lucideUserPlus class="size-[1.125rem] text-brand-600" aria-hidden="true"></svg>
-      {{ t().home.newClient }}
-    </a>
-    <a routerLink="/products/new" class="btn-secondary px-4">
-      <svg lucidePackagePlus class="size-[1.125rem] text-brand-600" aria-hidden="true"></svg>
-      {{ t().home.newProduct }}
-    </a>
-    <a routerLink="/price-list" class="btn-secondary col-span-2 px-4">
-      <svg lucideReceiptText class="size-[1.125rem] text-brand-600" aria-hidden="true"></svg>
-      {{ t().home.priceList }}
-    </a>
-  </nav>
+<header>
+  <h1 class="text-[1.75rem] leading-tight font-bold tracking-tight text-balance text-ink">
+    {{ greeting() }}
+  </h1>
+  <p class="mt-1.5 text-base text-ink-muted first-letter:uppercase">{{ todayText() }}</p>
 </header>
 
 @if (loadFailed()) {
   <app-form-alert class="mt-6">{{ t().home.loadFailed }}</app-form-alert>
-} @else if (summary(); as s) {
-  <!-- The money: only figures above zero; the year's total sits in the invoice's blue. -->
-  @if (figures().length) {
-    <section class="mt-7" aria-labelledby="home-summary">
-      <h2 id="home-summary" class="sr-only">{{ t().home.summary }}</h2>
-      <ul
-        class="grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-line bg-line"
-        [class]="columns()"
-      >
-        @for (f of figures(); track f.key) {
-          <li
-            class="max-lg:odd:last:col-span-2"
-            [class]="f.tone === 'brand' ? 'bg-brand-600' : 'bg-white'"
-          >
-            <a
-              [routerLink]="f.link"
-              class="tile group"
-              [class]="
-                f.tone === 'brand'
-                  ? 'hover:bg-brand-700 focus-visible:-outline-offset-4 focus-visible:outline-white'
-                  : ''
-              "
-            >
-              <span
-                class="tile-label"
-                [class.text-brand-100]="f.tone === 'brand'"
-                [class.text-danger-700]="f.tone === 'danger'"
-                [class.font-semibold]="f.tone === 'danger'"
-              >
-                @if (f.tone === 'danger') {
-                  <svg
-                    lucideCircleAlert
-                    class="mr-1 inline size-4 align-[-0.2em]"
-                    aria-hidden="true"
-                  ></svg>
-                }
-                {{ f.label }}
-              </span>
-              <span
-                class="tile-figure"
-                [class.text-white]="f.tone === 'brand'"
-                [class.text-danger-700]="f.tone === 'danger'"
-                >{{ f.value }}</span
-              >
-              <span class="tile-detail" [class.text-brand-100]="f.tone === 'brand'">{{
-                f.detail
-              }}</span>
-            </a>
-          </li>
-        }
-      </ul>
-    </section>
-  }
+}
 
-  <div class="mt-6 grid items-start gap-6 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
-    <!-- On phones the two columns melt into one list, with "needs attention" on top. -->
-    <div class="contents lg:grid lg:gap-6">
-      <!-- Recent invoices, under the invoice's blue header -->
-      <section
-        class="overflow-hidden rounded-2xl border border-line bg-white"
-        aria-labelledby="home-recent"
-      >
-        <div class="flex items-center justify-between gap-3 bg-brand-600 py-2.5 pr-2.5 pl-5">
-          <h2 id="home-recent" class="text-sm font-bold tracking-wide text-white uppercase">
-            {{ t().home.recentTitle }}
-          </h2>
-          @if (s.recent.length) {
-            <a
-              routerLink="/invoices"
-              class="inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-sm font-semibold text-white transition-colors duration-150 hover:bg-white/15 focus-visible:outline-white pointer-coarse:h-11"
-              [attr.aria-label]="t().home.seeAllInvoicesLabel"
-            >
-              {{ t().home.seeAllInvoices }}
-              <svg lucideArrowRight class="size-4" aria-hidden="true"></svg>
-            </a>
-          }
-        </div>
-        @if (s.recent.length) {
-          <ul class="divide-y divide-line">
-            @for (r of s.recent; track r.invoice.id) {
-              <li>
-                <a
-                  [routerLink]="['/invoices', r.invoice.id]"
-                  class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 px-5 py-3.5 transition-colors duration-150 hover:bg-brand-50/50 sm:grid-cols-[minmax(0,1fr)_auto_auto]"
-                >
-                  <span class="min-w-0">
-                    <span class="block truncate font-semibold text-ink">{{
-                      r.invoice.clientName || t().home.noClient
-                    }}</span>
-                    <span class="block text-sm text-ink-muted tabular-nums">
-                      {{ r.invoice.number }} · {{ date(r.invoice.date) }}
-                    </span>
-                  </span>
-                  <span
-                    class="rounded-full px-2.5 py-1 text-xs font-semibold whitespace-nowrap max-sm:col-start-1 max-sm:row-start-2 max-sm:justify-self-start"
-                    [class]="
-                      r.overdue
-                        ? 'bg-danger-50 text-danger-700'
-                        : r.invoice.status === 'paid'
-                          ? 'bg-success-50 text-success-700'
-                          : 'bg-brand-50 text-brand-700'
-                    "
-                    >{{
-                      r.overdue ? t().home.overdueBadge : t().invoices.status[r.invoice.status]
-                    }}</span
-                  >
-                  <span class="text-right max-sm:col-start-2 max-sm:row-span-2 max-sm:row-start-1">
-                    <span class="block font-bold text-ink tabular-nums">{{
-                      money(r.invoice.total)
-                    }}</span>
-                    <span class="block text-sm text-ink-muted tabular-nums">{{
-                      t().home.boxes(r.invoice.totalBoxes)
-                    }}</span>
-                  </span>
-                </a>
-              </li>
-            }
-          </ul>
-        } @else {
-          <div class="px-6 py-10 text-center">
-            <p class="mx-auto max-w-[42ch] text-[0.9375rem] text-ink-muted">
-              {{ t().home.recentEmpty }}
-            </p>
-            <a routerLink="/invoices/new" class="btn-primary mt-5">
-              <svg lucideFilePlus class="size-[1.125rem]" aria-hidden="true"></svg>
-              {{ t().home.newInvoice }}
-            </a>
-          </div>
-        }
-      </section>
+<!-- The screens this person opens most, in that order. -->
+<section class="mt-7" aria-labelledby="home-most-used">
+  <div class="mb-3 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+    <h2 id="home-most-used" class="home-heading">{{ t().home.mostUsed }}</h2>
+    <p class="text-sm text-ink-muted">{{ t().home.mostUsedHint }}</p>
+  </div>
+  <ul class="grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-4">
+    @for (s of cards(); track s.key; let i = $index) {
+      <li [class.max-sm:hidden]="i >= phoneCards">
+        <a
+          [routerLink]="s.path"
+          class="shortcut group"
+          [class.shortcut-first]="i === 0"
+          [attr.data-key]="s.key"
+        >
+          <span class="shortcut-icon">
+            <svg [lucideIcon]="s.icon" class="size-5" aria-hidden="true"></svg>
+          </span>
+          <span>
+            <span class="block text-base leading-tight font-bold sm:text-[1.0625rem]">{{
+              s.label
+            }}</span>
+            <span class="shortcut-hint">{{ s.hint }}</span>
+          </span>
+        </a>
+      </li>
+    }
+  </ul>
+</section>
 
-      <!-- Who was invoiced the most this year; hidden until there is someone. -->
-      @if (s.topClients.length) {
-        <section class="rounded-2xl border border-line bg-white" aria-labelledby="home-top">
-          <h2
-            id="home-top"
-            class="border-b border-line px-5 py-3.5 text-base font-semibold text-ink"
-          >
-            {{ t().home.topClientsTitle(year) }}
-          </h2>
-          <ol class="divide-y divide-line">
-            @for (c of s.topClients; track c.clientId) {
-              <li class="px-5 py-3">
-                <span class="flex items-baseline justify-between gap-4">
-                  <span class="min-w-0 truncate font-semibold text-ink">{{ c.name }}</span>
-                  <span class="font-bold text-ink tabular-nums">{{ money(c.total) }}</span>
+<div class="mt-8 grid items-start gap-x-6 gap-y-8 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
+  <!-- What was opened last, to go straight back. -->
+  <section aria-labelledby="home-recent">
+    <h2 id="home-recent" class="home-heading mb-3">{{ t().home.continueTitle }}</h2>
+    <div class="rounded-2xl border border-line bg-white p-1.5">
+      @if (recent().length) {
+        <ul>
+          @for (r of recent(); track r.path) {
+            <li>
+              <a [routerLink]="r.path" class="todo">
+                <span class="todo-icon rounded-xl bg-brand-50 text-brand-600">
+                  <svg [lucideIcon]="r.icon" class="size-[1.125rem]" aria-hidden="true"></svg>
                 </span>
-                <span class="mt-2 flex items-center gap-3">
-                  <span class="h-1.5 flex-1 overflow-hidden rounded-full bg-brand-50">
-                    <span
-                      class="block h-full rounded-full bg-brand-600"
-                      [style.width.%]="c.share * 100"
-                    ></span>
-                  </span>
-                  <span class="w-24 text-right text-sm text-ink-muted tabular-nums">{{
-                    t().home.invoices(c.invoices)
+                <span class="min-w-0 flex-1">
+                  <span class="block truncate font-semibold">{{ r.title }}</span>
+                  <span class="block truncate text-sm font-normal text-ink-muted">{{
+                    r.detail
                   }}</span>
                 </span>
-              </li>
-            }
-          </ol>
-          @if (s.paidYear > 0) {
-            <p class="border-t border-line px-5 py-3 text-sm text-ink-muted">
-              <svg
-                lucideCircleCheck
-                class="mr-1 inline size-4 align-[-0.2em] text-success-700"
-                aria-hidden="true"
-              ></svg>
-              {{ t().home.paid(money(s.paidYear)) }}
-            </p>
+                <span class="shrink-0 text-sm font-normal text-ink-muted">{{ r.when }}</span>
+                <svg
+                  lucideChevronRight
+                  class="size-4 shrink-0 text-ink-subtle"
+                  aria-hidden="true"
+                ></svg>
+              </a>
+            </li>
           }
-        </section>
+        </ul>
+      } @else {
+        <p class="px-4 py-5 text-[0.9375rem] text-ink-muted">{{ t().home.continueEmpty }}</p>
       }
     </div>
+  </section>
 
-    <div class="contents lg:grid lg:gap-6">
-      <!-- What someone should pick up next: only what exists, or one "all caught up" line. -->
+  <!-- Only what exists, or one "all caught up" line. On phones it comes first. -->
+  <section class="max-lg:order-first" aria-labelledby="home-attention">
+    <h2 id="home-attention" class="home-heading mb-3">{{ t().home.attentionTitle }}</h2>
+    <div class="rounded-2xl border border-line bg-white p-1.5">
       @if (hasAttention()) {
-        <section
-          class="rounded-2xl border border-line bg-white max-lg:order-first"
-          aria-labelledby="home-attention"
-        >
-          <h2
-            id="home-attention"
-            class="border-b border-line px-5 py-3.5 text-base font-semibold text-ink"
-          >
-            {{ t().home.attentionTitle }}
-          </h2>
-          <ul class="space-y-1 p-2">
-            @if (s.overdue.oldest; as o) {
-              <li>
-                <a
-                  [routerLink]="s.overdue.count === 1 ? ['/invoices', o.invoice.id] : '/invoices'"
-                  class="todo"
-                >
-                  <span class="todo-icon bg-danger-50 text-danger-700">
-                    <svg lucideCircleAlert class="size-[1.125rem]" aria-hidden="true"></svg>
-                  </span>
-                  <span class="flex-1">
-                    {{ t().home.attentionOverdue(s.overdue.count) }}
-                    <span class="mt-0.5 block text-sm text-ink-muted">{{
-                      s.overdue.count === 1
-                        ? t().home.attentionOverdueOne(
-                            o.invoice.clientName,
-                            money(o.invoice.total),
-                            o.days
-                          )
-                        : t().home.attentionOverdueMany(o.invoice.clientName, o.days)
-                    }}</span>
-                  </span>
-                  <svg lucideChevronRight class="size-4 text-ink-subtle" aria-hidden="true"></svg>
-                </a>
-              </li>
-            }
-            @if (s.missingData) {
-              <li>
-                <a routerLink="/products" [queryParams]="{ missing: 'any' }" class="todo">
-                  <span class="todo-icon bg-amber-50 text-amber-700">
-                    <svg lucideTriangleAlert class="size-[1.125rem]" aria-hidden="true"></svg>
-                  </span>
-                  <span class="flex-1">{{ t().home.attentionMissing(s.missingData) }}</span>
-                  <svg lucideChevronRight class="size-4 text-ink-subtle" aria-hidden="true"></svg>
-                </a>
-              </li>
-            }
-            @if (websiteChanges(); as n) {
-              <li>
-                <a routerLink="/website" class="todo">
-                  <span class="todo-icon bg-brand-50 text-brand-600">
-                    <svg lucideGlobe class="size-[1.125rem]" aria-hidden="true"></svg>
-                  </span>
-                  <span class="flex-1">{{ t().home.attentionWebsite(n) }}</span>
-                  <svg lucideChevronRight class="size-4 text-ink-subtle" aria-hidden="true"></svg>
-                </a>
-              </li>
-            }
-          </ul>
-        </section>
+        <ul>
+          @if (toOrder().length) {
+            <li>
+              <a routerLink="/inventory" [queryParams]="{ sort: 'need' }" class="todo">
+                <span class="todo-icon bg-amber-50 text-amber-700">
+                  <svg lucideTriangleAlert class="size-[1.125rem]" aria-hidden="true"></svg>
+                </span>
+                <span class="min-w-0 flex-1">
+                  <span class="block font-semibold">{{
+                    t().home.attentionToOrder(toOrder().length)
+                  }}</span>
+                  <span class="block truncate text-sm font-normal text-ink-muted">{{
+                    firstToOrder()
+                  }}</span>
+                </span>
+                <svg
+                  lucideChevronRight
+                  class="size-4 shrink-0 text-ink-subtle"
+                  aria-hidden="true"
+                ></svg>
+              </a>
+            </li>
+          }
+          @if (missingCount()) {
+            <li>
+              <a routerLink="/products" [queryParams]="{ missing: 'any' }" class="todo">
+                <span class="todo-icon bg-amber-50 text-amber-700">
+                  <svg lucideTriangleAlert class="size-[1.125rem]" aria-hidden="true"></svg>
+                </span>
+                <span class="min-w-0 flex-1">
+                  <span class="block font-semibold">{{
+                    t().home.attentionMissing(missingCount())
+                  }}</span>
+                  <span class="block text-sm font-normal text-ink-muted">{{
+                    t().home.attentionMissingDetail
+                  }}</span>
+                </span>
+                <svg
+                  lucideChevronRight
+                  class="size-4 shrink-0 text-ink-subtle"
+                  aria-hidden="true"
+                ></svg>
+              </a>
+            </li>
+          }
+          @if (websiteChanges(); as n) {
+            <li>
+              <a routerLink="/website" class="todo">
+                <span class="todo-icon bg-brand-50 text-brand-600">
+                  <svg lucideGlobe class="size-[1.125rem]" aria-hidden="true"></svg>
+                </span>
+                <span class="min-w-0 flex-1">
+                  <span class="block font-semibold">{{ t().home.attentionWebsite(n) }}</span>
+                  <span class="block text-sm font-normal text-ink-muted">{{
+                    t().home.attentionWebsiteDetail
+                  }}</span>
+                </span>
+                <svg
+                  lucideChevronRight
+                  class="size-4 shrink-0 text-ink-subtle"
+                  aria-hidden="true"
+                ></svg>
+              </a>
+            </li>
+          }
+        </ul>
       } @else {
-        <section
-          class="flex items-center gap-3 rounded-2xl border border-line bg-white px-5 py-4 max-lg:order-first"
-          aria-labelledby="home-attention"
-        >
+        <p class="flex items-center gap-3 px-3 py-2">
           <span class="todo-icon bg-success-50 text-success-700">
             <svg lucideCircleCheck class="size-[1.125rem]" aria-hidden="true"></svg>
           </span>
-          <div>
-            <h2 id="home-attention" class="font-semibold text-ink">{{ t().home.allClear }}</h2>
-            <p class="text-sm text-ink-muted">{{ t().home.allClearBody }}</p>
-          </div>
-        </section>
+          <span>
+            <span class="block font-semibold text-ink">{{ t().home.allClear }}</span>
+            <span class="block text-sm text-ink-muted">{{ t().home.allClearBody }}</span>
+          </span>
+        </p>
       }
+    </div>
+  </section>
+</div>
 
-      <app-inventory-card class="contents" />
-
-      <!-- Products added in the last 30 days; hidden when there are none. -->
-      @if (s.newProducts.length) {
-        <section
-          class="rounded-2xl border border-line bg-white"
-          aria-labelledby="home-new-products"
-        >
-          <div class="flex items-center justify-between gap-3 border-b border-line py-2 pr-2 pl-5">
-            <h2 id="home-new-products" class="py-1.5 text-base font-semibold text-ink">
-              {{ t().home.newProductsTitle }}
-            </h2>
-            <a routerLink="/products" class="btn-ghost">
-              {{ t().home.seeCatalog }}
-              <svg lucideArrowRight class="size-4" aria-hidden="true"></svg>
-            </a>
-          </div>
-          <ul class="grid grid-cols-2 gap-2 p-2">
-            @for (p of s.newProducts; track p.id) {
-              <li>
-                <a
-                  [routerLink]="['/products', p.id]"
-                  class="block h-full rounded-xl p-2 transition-colors duration-150 hover:bg-canvas"
-                >
-                  <span
-                    class="relative grid aspect-[4/3] place-items-center overflow-hidden rounded-lg border border-line bg-white"
-                  >
-                    @if (p.photoUrl) {
-                      <img
-                        [ngSrc]="p.photoUrl"
-                        [alt]="t().products.photoOf(p.description)"
-                        fill
-                        class="object-contain p-2"
-                      />
-                    } @else {
-                      <svg
-                        lucideImageOff
-                        class="size-6 text-ink-subtle"
-                        role="img"
-                        [attr.aria-label]="t().home.noPhoto"
-                      ></svg>
-                    }
-                  </span>
-                  <span
-                    class="mt-2 line-clamp-2 text-sm leading-snug font-semibold text-ink"
-                    [title]="p.description"
-                    >{{ p.description }}</span
-                  >
-                  <span class="mt-0.5 block text-sm text-ink-muted tabular-nums">
-                    @if (p.ref) {
-                      {{ p.ref }} ·
-                    }
-                    {{ p.pricePerBox ? money(p.pricePerBox) : t().home.noPrice }}
-                  </span>
-                </a>
-              </li>
-            }
-          </ul>
-        </section>
-      }
-    </div>
+<!-- The rest, small. On phones the cards past the sixth join them. -->
+<nav class="mt-8" aria-labelledby="home-other">
+  <div class="mb-3 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+    <h2 id="home-other" class="home-heading">{{ t().home.otherTitle }}</h2>
+    <p class="text-sm text-ink-muted">{{ t().home.otherHint }}</p>
   </div>
-} @else {
-  <div class="mt-7" role="status" [attr.aria-label]="t().home.loading">
-    <div
-      class="grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-line bg-line lg:grid-cols-4"
-    >
-      @for (i of skeleton; track i) {
-        <div class="space-y-3 bg-white px-5 py-5">
-          <div class="h-3.5 w-28 max-w-full animate-pulse rounded bg-line"></div>
-          <div class="h-7 w-16 animate-pulse rounded bg-line"></div>
-          <div class="h-3 w-24 max-w-full animate-pulse rounded bg-canvas"></div>
-        </div>
+  <ul class="flex flex-wrap gap-2">
+    @for (s of cards(); track s.key; let i = $index) {
+      @if (i >= phoneCards) {
+        <li class="sm:hidden">
+          <a [routerLink]="s.path" class="chip-link">
+            <svg [lucideIcon]="s.icon" class="size-4 text-brand-600" aria-hidden="true"></svg>
+            {{ s.label }}
+          </a>
+        </li>
       }
-    </div>
-    <div class="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
-      <div class="h-80 animate-pulse rounded-2xl border border-line bg-white"></div>
-      <div class="h-80 animate-pulse rounded-2xl border border-line bg-white"></div>
-    </div>
-  </div>
-}
+    }
+    @for (s of others(); track s.key) {
+      <li>
+        <a [routerLink]="s.path" class="chip-link">
+          <svg [lucideIcon]="s.icon" class="size-4 text-brand-600" aria-hidden="true"></svg>
+          {{ s.label }}
+        </a>
+      </li>
+    }
+  </ul>
+</nav>

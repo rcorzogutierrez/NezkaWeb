@@ -47,6 +47,7 @@ import { AuthService } from '../../core/auth/auth.service';
 import { I18nService } from '../../core/i18n/i18n.service';
 import type { Messages } from '../../core/i18n/messages.es';
 import { UnsavedChanges } from '../../core/session/unsaved-changes.service';
+import { rememberOpenRecord } from '../../core/usage/usage.service';
 import { PhotoError, preparePhoto } from '../../core/products/photo';
 import {
   PRODUCT_MAX_LENGTH,
@@ -291,6 +292,10 @@ export class ProductForm {
 
   constructor() {
     inject(UnsavedChanges).watch(() => this.dirty());
+    rememberOpenRecord(() => {
+      const p = this.existing.value();
+      return p && { title: p.description, detail: p.ref };
+    });
     inject(DestroyRef).onDestroy(() => this.setNewPhotoUrl(null));
     // An automatic price per unit shows the calculation and follows price and pack.
     effect(() => {
