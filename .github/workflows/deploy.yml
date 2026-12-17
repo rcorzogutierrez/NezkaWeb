@@ -33,7 +33,7 @@ jobs:
       - name: Falta el secreto FIREBASE_SERVICE_ACCOUNT
         if: env.HAS_KEY != 'true'
         run: echo "::notice::Deploy omitido. Agrega el secreto FIREBASE_SERVICE_ACCOUNT en GitHub."
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         if: env.HAS_KEY == 'true'
         with:
           # The commit CI tested, not whatever main points to now.
