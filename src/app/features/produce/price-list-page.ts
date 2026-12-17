@@ -26,7 +26,6 @@ import {
   LucideMessageCircle,
   LucidePencil,
   LucideShare2,
-  LucideX,
 } from '@lucide/angular';
 import { displayDate, todayIso } from '../../core/estimates/estimate';
 import { I18nService } from '../../core/i18n/i18n.service';
@@ -77,7 +76,6 @@ const MARKED_KEY = 'nezka.priceList.sendPhotos';
     LucideMessageCircle,
     LucidePencil,
     LucideShare2,
-    LucideX,
     FormAlert,
     Paginator,
   ],

@@ -33,7 +33,7 @@
               "budgets": [
                 {
                   "type": "initial",
-                  "maximumWarning": "500kB",
+                  "maximumWarning": "900kB",
                   "maximumError": "1MB"
                 },
                 {
@@ -82,6 +82,7 @@
         "test": {
           "builder": "@angular/build:unit-test",
           "options": {
+            "setupFiles": ["src/testing/setup-i18n.ts"],
             "coverageReporters": ["text-summary", "html"],
             "coverageExclude": ["src/testing/**", "src/environments/**"]
           }

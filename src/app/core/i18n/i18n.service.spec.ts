@@ -19,6 +19,14 @@ describe('I18nService', () => {
     expect(document.documentElement.lang).toBe('en');
   });
 
+  it('starts in the language chosen on an earlier visit', async () => {
+    localStorage.setItem('nezka.idioma', 'en');
+    const i18n = TestBed.inject(I18nService);
+    await i18n.ready();
+    expect(i18n.language()).toBe('en');
+    expect(i18n.t().nav.clients).toBe('Clients');
+  });
+
   it('remembers the choice for the next visit', () => {
     TestBed.inject(I18nService).use('en');
     expect(localStorage.getItem('nezka.idioma')).toBe('en');

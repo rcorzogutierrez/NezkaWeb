@@ -81,7 +81,7 @@ En desarrollo la app usa los **emuladores** con el proyecto `demo-nezka`, así q
 
 ## Publicar
 
-Cada **merge a `main`** publica la app, junto con las reglas de Firestore y Storage, en Firebase Hosting mediante el flujo `Deploy` de GitHub Actions. Cada pull request pasa antes por el flujo `CI`.
+Cada **merge a `main`** publica la app, junto con las reglas de Firestore y Storage, en Firebase Hosting mediante el flujo `Deploy` de GitHub Actions, pero solo después de que el flujo `CI` (formato, lint, pruebas, reglas y build) pase en `main`. Si CI falla, no se publica nada. Cada pull request pasa antes por el mismo `CI`.
 
 <details>
 <summary><b>Configuración inicial del proyecto Firebase</b> (una sola vez)</summary>

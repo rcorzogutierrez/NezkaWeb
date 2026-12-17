@@ -1,13 +1,16 @@
 name: Deploy
 
-# Publishes the app to Firebase Hosting and the Firestore and Storage security rules on every
-# push to main. The Storage bucket is named in .firebaserc (target "photos"), so the deploy
+# Publishes the app to Firebase Hosting and the Firestore and Storage security rules after the CI
+# workflow passes on main (format, lint, tests, rules tests and build), so a push that breaks a
+# test never reaches the live app. "Run workflow" in the Actions tab deploys main by hand. The Storage bucket is named in .firebaserc (target "photos"), so the deploy
 # does not depend on Firebase's "default bucket" lookup, which fails for this project. It needs the repository secret FIREBASE_SERVICE_ACCOUNT (the JSON key of a service
 # account with Firebase Hosting Admin, Firebase Rules Admin, API Keys Viewer, Service Usage
 # Consumer and Service Account User). Without the secret the job is skipped.
 
 on:
-  push:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
     branches: [main]
   workflow_dispatch:
 
@@ -18,6 +21,10 @@ concurrency:
 jobs:
   deploy:
     name: Firebase Hosting y reglas
+    # Only a CI run that passed for a push to main (not a pull request run on a branch named main).
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
@@ -28,6 +35,9 @@ jobs:
         run: echo "::notice::Deploy omitido. Agrega el secreto FIREBASE_SERVICE_ACCOUNT en GitHub."
       - uses: actions/checkout@v4
         if: env.HAS_KEY == 'true'
+        with:
+          # The commit CI tested, not whatever main points to now.
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
       - uses: actions/setup-node@v4
         if: env.HAS_KEY == 'true'
         with:
