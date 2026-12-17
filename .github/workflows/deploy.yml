@@ -38,7 +38,7 @@ jobs:
         with:
           # The commit CI tested, not whatever main points to now.
           ref: ${{ github.event.workflow_run.head_sha || github.sha }}
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         if: env.HAS_KEY == 'true'
         with:
           node-version: 22
