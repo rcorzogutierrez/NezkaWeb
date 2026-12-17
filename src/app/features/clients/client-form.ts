@@ -34,6 +34,7 @@ import {
 import { ClientsService } from '../../core/clients/clients.service';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { UnsavedChanges } from '../../core/session/unsaved-changes.service';
+import { rememberOpenRecord } from '../../core/usage/usage.service';
 import { FormAlert } from '../../shared/ui/form-alert';
 import { NoticeService } from '../../shared/ui/notice.service';
 import { TextField } from '../../shared/ui/text-field';
@@ -142,6 +143,10 @@ export class ClientForm {
 
   constructor() {
     inject(UnsavedChanges).watch(() => this.clientForm().dirty());
+    rememberOpenRecord(() => {
+      const c = this.existing.value();
+      return c && { title: c.name };
+    });
   }
 
   // Deleting, behind a confirmation dialog (administrators only).

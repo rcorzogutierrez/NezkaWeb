@@ -7,20 +7,6 @@ import {
   testUser,
 } from '../../../testing/auth-service.mock';
 import {
-  createInvoicesServiceMock,
-  provideInvoicesServiceMock,
-  testInvoice,
-} from '../../../testing/invoices-service.mock';
-import {
-  createProductsServiceMock,
-  provideProductsServiceMock,
-  testProduct,
-} from '../../../testing/products-service.mock';
-import {
-  createShowcaseServiceMock,
-  provideShowcaseServiceMock,
-} from '../../../testing/showcase-service.mock';
-import {
   createInventoryServiceMock,
   provideInventoryServiceMock,
   testStock,
@@ -30,55 +16,33 @@ import {
   provideProduceServiceMock,
   testProduce,
 } from '../../../testing/produce-service.mock';
+import {
+  createProductsServiceMock,
+  provideProductsServiceMock,
+  testProduct,
+} from '../../../testing/products-service.mock';
+import {
+  createShowcaseServiceMock,
+  provideShowcaseServiceMock,
+} from '../../../testing/showcase-service.mock';
 import { useLanguage } from '../../../testing/setup';
 import type { Stock } from '../../core/inventory/inventory';
-import { todayIso } from '../../core/estimates/estimate';
-import type { Invoice } from '../../core/invoices/invoice';
+import type { Usage } from '../../core/usage/usage';
 import type { UserProfile } from '../../core/users/user-profile';
 import { HomePage } from './home-page';
 
 describe('HomePage', () => {
   let page: HTMLElement;
-  const now = new Date();
-  const year = now.getFullYear();
-  const today = todayIso(now);
-  const daysAgo = (n: number) => todayIso(new Date(now.getTime() - n * 24 * 60 * 60 * 1000));
+  const now = Date.now();
+  const MIN = 60_000;
 
-  /** One open invoice from today, one paid, and one open that fell due 4 days ago. */
-  const someInvoices = [
-    testInvoice({
-      id: '121291',
-      number: '121291',
-      date: today,
-      dueDate: '9999-12-31',
-      total: 4420,
-    }),
-    testInvoice({
-      id: '121290',
-      number: '121290',
-      clientId: 'cafe',
-      clientName: 'Café Habana',
-      date: today,
-      status: 'paid',
-      total: 720,
-    }),
-    testInvoice({
-      id: '121286',
-      number: '121286',
-      clientId: 'sedano',
-      clientName: "Sedano's",
-      date: daysAgo(19),
-      dueDate: daysAgo(4),
-      total: 7320,
-    }),
-  ];
+  function saveUsage(user: UserProfile, usage: Usage) {
+    localStorage.setItem(`nezka.usage.${user.uid}`, JSON.stringify(usage));
+  }
 
   async function open(
     user: UserProfile,
-    language: 'en' | 'es' = 'en',
-    invoices: readonly Invoice[] = someInvoices,
-    stock: readonly Stock[] = [],
-    complete = false,
+    options: { language?: 'en' | 'es'; stock?: readonly Stock[]; complete?: boolean } = {},
   ) {
     const showcase = createShowcaseServiceMock({
       items: [{ ref: '99', description: 'Gone', size: '', pack: '', photoUrl: '' }],
@@ -89,13 +53,8 @@ describe('HomePage', () => {
         provideRouter([{ path: '', component: HomePage }]),
         provideAuthServiceMock(createAuthServiceMock(user)),
         provideProductsServiceMock(
-          createProductsServiceMock(
-            complete
-              ? []
-              : [testProduct({ createdAt: { toMillis: () => now.getTime() } as never })],
-          ),
+          createProductsServiceMock(options.complete ? [] : [testProduct()]),
         ),
-        provideInvoicesServiceMock(createInvoicesServiceMock(invoices)),
         provideShowcaseServiceMock(showcase),
         provideProduceServiceMock(
           createProduceServiceMock([
@@ -103,62 +62,107 @@ describe('HomePage', () => {
             testProduce({ id: 'mango', name: 'Mango Tommy', unit: '9 ct', category: 'fruits' }),
           ]),
         ),
-        provideInventoryServiceMock(createInventoryServiceMock(stock)),
+        provideInventoryServiceMock(createInventoryServiceMock(options.stock ?? [])),
       ],
     });
-    useLanguage(language);
+    useLanguage(options.language ?? 'en');
     const harness = await RouterTestingHarness.create('/');
     await harness.fixture.whenStable();
     page = harness.routeNativeElement as HTMLElement;
     return showcase;
   }
 
-  const band = () => page.querySelector('#home-summary + ul')?.textContent ?? '';
+  const cards = () =>
+    [...page.querySelectorAll('[aria-labelledby="home-most-used"] a')].map((a) =>
+      a.getAttribute('data-key'),
+    );
+  const others = () =>
+    [...page.querySelectorAll('[aria-labelledby="home-other"] li:not(.sm\\:hidden) a')].map((a) =>
+      a.textContent?.trim(),
+    );
 
-  it('greets by first name and offers the quick actions', async () => {
+  beforeEach(() => localStorage.clear());
+
+  it('greets by first name and starts with the default order', async () => {
     await open(testUser());
     expect(page.querySelector('h1')?.textContent).toMatch(/Good (morning|afternoon|evening), Ana/);
-    const actions = [...page.querySelectorAll('nav a')].map((a) => a.textContent?.trim());
-    expect(actions).toEqual(['New invoice', 'New client', 'New product', 'Price list']);
-    expect(page.textContent).not.toMatch(/estimate/i);
+    expect(cards()).toEqual([
+      'produce',
+      'priceList',
+      'inventory',
+      'catalog',
+      'products',
+      'clients',
+      'importSales',
+      'newProduct',
+    ]);
+    expect(others()).toEqual([
+      'USDA market',
+      'Receive goods',
+      'Price history',
+      'New client',
+      'Invoices',
+    ]);
+    expect(page.textContent).toContain('What you open last shows up here');
   });
 
-  it('shows what to collect, what is overdue and what was invoiced', async () => {
-    await open(testUser());
-    expect(band()).toContain('To collect');
-    expect(band()).toContain('$11,740.00');
-    expect(band()).toContain('2 open invoices');
-    expect(band()).toContain('Overdue');
-    expect(band()).toContain('$7,320.00');
-    expect(band()).toContain("1 invoice · Sedano's");
-    expect(band()).toContain(`Invoiced in ${year}`);
-    expect(page.textContent).toContain('121291');
-    expect(page.textContent).toContain('1 overdue invoice');
-    expect(page.textContent).toContain("Sedano's · $7,320.00 · due 4 days ago");
-    expect(page.textContent).toContain('1 product with missing data');
-    expect(page.textContent).toContain(`Top clients by amount invoiced in ${year}`);
-    expect(page.textContent).toContain('$720.00 collected');
-    expect(page.textContent).toContain('New products');
+  it('puts first what is used most', async () => {
+    const user = testUser();
+    saveUsage(user, {
+      screens: {
+        usda: { score: 9, at: now - MIN },
+        clients: { score: 4, at: now - MIN },
+        produce: { score: 1, at: now - 60 * 24 * 60 * MIN },
+      },
+      recent: [],
+    });
+    await open(user);
+    // Used long ago still counts, but less than what is used now.
+    expect(cards().slice(0, 4)).toEqual(['usda', 'clients', 'produce', 'priceList']);
+    expect(others()).not.toContain('USDA market');
+    expect(others()).toContain('Receive goods');
   });
 
-  it('hides figures at zero and says all is caught up, in Spanish too', async () => {
-    const paid = someInvoices.map((i) => ({ ...i, status: 'paid' as const }));
-    await open(testUser(), 'es', paid, [], true);
-    expect(band()).not.toContain('Por cobrar');
-    expect(band()).not.toContain('Vencidas');
-    expect(band()).toContain(`Facturado en ${year}`);
-    expect(band()).not.toMatch(/\$0\.00/);
+  it('lists the records and screens opened last, by name', async () => {
+    const user = testUser();
+    saveUsage(user, {
+      screens: {},
+      recent: [
+        { path: '/products/mango', at: now - 20 * MIN, title: 'Mango Pulp', detail: '12' },
+        { path: '/clients/x', at: now - 30 * MIN },
+        { path: '/price-list', at: now - 26 * 60 * MIN },
+      ],
+    });
+    await open(user);
+    const recent = page.querySelector('[aria-labelledby="home-recent"]')!;
+    const links = [...recent.querySelectorAll('a')];
+    expect(links.map((a) => a.getAttribute('href'))).toEqual(['/products/mango', '/price-list']);
+    expect(links[0]!.textContent).toContain('Product · Ref. 12');
+    expect(links[0]!.textContent).toContain('20 minutes ago');
+    expect(links[1]!.textContent).toContain('Price list');
+    expect(links[1]!.textContent).toContain('yesterday');
+  });
+
+  it('lists what to order and products with missing data', async () => {
+    await open(testUser(), {
+      stock: [
+        testStock({ id: 'mango', qty: 0, min: 6 }),
+        testStock({ id: 'leek', qty: 9, min: 4 }),
+      ],
+    });
+    const attention = page.querySelector('[aria-labelledby="home-attention"]')!;
+    expect(attention.textContent).toContain('1 Produce item to order');
+    expect(attention.textContent).toContain('Mango Tommy: 0 left');
+    expect(attention.textContent).toContain('1 product with missing data');
+    const inventory = page.querySelector('[data-key="inventory"]')!;
+    expect(inventory.textContent).toContain('1 product to order');
+  });
+
+  it('says all is caught up, in Spanish too', async () => {
+    await open(testUser(), { language: 'es', complete: true });
+    expect(page.textContent).toContain('Lo que más usas');
     expect(page.textContent).toContain('Todo al día');
-    expect(page.textContent).not.toContain('Por atender');
-    expect(page.textContent).not.toContain('Productos nuevos');
-  });
-
-  it('shows no figures and no zeros before the first invoice', async () => {
-    await open(testUser(), 'es', [], [], true);
-    expect(page.querySelector('#home-summary')).toBeNull();
-    expect(page.textContent).toContain('Todavía no hay facturas.');
-    expect(page.textContent).not.toContain('Clientes con más facturado');
-    expect(page.textContent).not.toMatch(/\b0\b|\$0\.00/);
+    expect(page.textContent).not.toMatch(/vencida|por cobrar|facturado/i);
   });
 
   it('tells administrators about website changes not published', async () => {
@@ -167,28 +171,10 @@ describe('HomePage', () => {
     expect(page.textContent).toContain('2 changes not published on the website');
   });
 
-  it('does not read the website for other users', async () => {
+  it('does not read the website or offer admin screens to other users', async () => {
     const showcase = await open(testUser());
     expect(showcase.watch).not.toHaveBeenCalled();
     expect(page.textContent).not.toContain('not published');
-  });
-
-  it('shows nothing about the inventory until it is used', async () => {
-    await open(testUser());
-    expect(page.textContent).not.toContain('To order');
-  });
-
-  it('lists what to order, with the order ready for WhatsApp', async () => {
-    await open(testUser(), 'en', someInvoices, [
-      testStock({ id: 'mango', qty: 0, min: 6 }),
-      testStock({ id: 'leek', qty: 9, min: 4 }),
-    ]);
-    await new Promise((r) => setTimeout(r));
-    const card = page.querySelector('[aria-labelledby="home-inventory"]') as HTMLElement;
-    expect(card.textContent).toContain('To order');
-    expect(card.textContent).toContain('Mango Tommy');
-    expect(card.textContent).not.toContain('Leek');
-    const link = card.querySelector('a[href^="https://wa.me/"]') as HTMLAnchorElement;
-    expect(decodeURIComponent(link.href)).toContain('Mango Tommy 9 ct: 0 on hand (min. 6)');
+    expect(page.textContent).not.toContain('Users');
   });
 });

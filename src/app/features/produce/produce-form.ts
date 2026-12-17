@@ -31,6 +31,7 @@ import {
   type ProduceData,
 } from '../../core/produce/produce';
 import { ProduceService } from '../../core/produce/produce.service';
+import { rememberOpenRecord } from '../../core/usage/usage.service';
 import { parsePrice, priceText } from '../../core/products/product';
 import { UnsavedChanges } from '../../core/session/unsaved-changes.service';
 import { FormAlert } from '../../shared/ui/form-alert';
@@ -163,6 +164,10 @@ export class ProduceForm {
 
   constructor() {
     inject(UnsavedChanges).watch(() => this.produceForm().dirty());
+    rememberOpenRecord(() => {
+      const p = this.existing.value();
+      return p && { title: p.name, detail: p.unit };
+    });
     let focused = false;
     effect(() => {
       const host = this.unitField()?.nativeElement as HTMLElement | undefined;

@@ -22,6 +22,7 @@ import { filter } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AuthService } from '../core/auth/auth.service';
 import { I18nService } from '../core/i18n/i18n.service';
+import { UsageService } from '../core/usage/usage.service';
 import { LanguageSwitch } from '../shared/ui/language-switch';
 import { IdleLogout } from './idle-logout';
 import { ADMIN_NAV_ITEMS, NAV_GROUPS } from './nav-items';
@@ -67,6 +68,9 @@ export class Shell {
   });
 
   constructor() {
+    // Counts the pages opened, for the home page's shortcuts.
+    inject(UsageService);
+
     this.router.events
       .pipe(
         filter((e) => e instanceof NavigationEnd),

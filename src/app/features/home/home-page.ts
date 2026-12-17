@@ -1,90 +1,129 @@
-import { NgOptimizedImage } from '@angular/common';
 import { Component, computed, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import {
-  LucideArrowRight,
+  LucideBookOpen,
+  LucideCarrot,
   LucideChevronRight,
-  LucideCircleAlert,
   LucideCircleCheck,
-  LucideFilePlus,
+  LucideDynamicIcon,
+  LucideFileSpreadsheet,
   LucideGlobe,
-  LucideImageOff,
+  LucideHistory,
+  LucidePackage,
+  LucidePackageOpen,
   LucidePackagePlus,
+  LucideReceipt,
   LucideReceiptText,
+  LucideTrendingUp,
   LucideTriangleAlert,
+  LucideUserCog,
   LucideUserPlus,
+  LucideUsers,
+  LucideWarehouse,
+  type LucideIcon,
 } from '@lucide/angular';
 import { AuthService } from '../../core/auth/auth.service';
-import { dayPart, firstName, summarize } from '../../core/dashboard/summary';
-import { displayDate, todayIso } from '../../core/estimates/estimate';
+import { countMissing, dayPart, firstName } from '../../core/dashboard/summary';
 import { I18nService } from '../../core/i18n/i18n.service';
-import { InvoicesService } from '../../core/invoices/invoices.service';
-import { formatMoney } from '../../core/products/product';
+import { qtyText, stockRows, toOrder } from '../../core/inventory/inventory';
+import { InventoryService } from '../../core/inventory/inventory.service';
+import { ProduceService } from '../../core/produce/produce.service';
 import { ProductsService } from '../../core/products/products.service';
+import {
+  DESTINATIONS,
+  type DestinationKey,
+  destinationOf,
+  recordKindOf,
+} from '../../core/usage/destinations';
+import { rank } from '../../core/usage/usage';
+import { UsageService } from '../../core/usage/usage.service';
 import { pendingChanges } from '../../core/website/pending-changes';
 import { ShowcaseService } from '../../core/website/showcase.service';
 import { FormAlert } from '../../shared/ui/form-alert';
-import { InventoryCard } from './inventory-card';
 
-/** A figure in the top band. Only figures above zero are shown. */
-interface Figure {
-  readonly key: string;
+/** Shortcuts shown as cards; the rest go to "other screens". Phones show `PHONE_CARDS`. */
+const CARDS = 8;
+const PHONE_CARDS = 6;
+/** Entries under "pick up where you left off". */
+const RECENT_SHOWN = 5;
+
+const ICONS: Record<DestinationKey, LucideIcon> = {
+  produce: LucideCarrot,
+  priceList: LucideReceiptText,
+  inventory: LucideWarehouse,
+  catalog: LucideBookOpen,
+  products: LucidePackage,
+  clients: LucideUsers,
+  importSales: LucideFileSpreadsheet,
+  newProduct: LucidePackagePlus,
+  usda: LucideTrendingUp,
+  receive: LucidePackageOpen,
+  priceHistory: LucideHistory,
+  newClient: LucideUserPlus,
+  invoices: LucideReceipt,
+  website: LucideGlobe,
+  users: LucideUserCog,
+};
+
+interface Shortcut {
+  readonly key: DestinationKey;
+  readonly path: string;
+  readonly icon: LucideIcon;
   readonly label: string;
-  readonly value: string;
-  readonly detail: string;
-  readonly link: string | readonly string[];
-  readonly tone: 'plain' | 'danger' | 'brand';
+  readonly hint: string;
 }
 
-/** Tailwind needs the literal class names. */
-const COLUMNS = ['', 'lg:grid-cols-1', 'lg:grid-cols-2', 'lg:grid-cols-3', 'lg:grid-cols-4'];
+interface Recent {
+  readonly path: string;
+  readonly icon: LucideIcon;
+  readonly title: string;
+  readonly detail: string;
+  readonly when: string;
+}
 
 /**
- * The page after signing in: greeting, quick actions, the money that matters (only figures
- * above zero), what needs attention (only what exists), recent invoices and the inventory.
+ * The page after signing in, arranged by what each person uses: the screens they open most
+ * as cards, the last things they opened, what needs attention, and the rest in small links.
+ * Usage is counted in this browser (see `UsageService`), so it costs no Firebase reads.
  */
 @Component({
   selector: 'app-home-page',
   imports: [
-    NgOptimizedImage,
     RouterLink,
-    LucideArrowRight,
+    LucideDynamicIcon,
     LucideChevronRight,
-    LucideCircleAlert,
     LucideCircleCheck,
-    LucideFilePlus,
     LucideGlobe,
-    LucideImageOff,
-    LucidePackagePlus,
-    LucideReceiptText,
     LucideTriangleAlert,
-    LucideUserPlus,
     FormAlert,
-    InventoryCard,
   ],
   templateUrl: './home-page.html',
 })
 export class HomePage {
   private readonly auth = inject(AuthService);
   private readonly i18n = inject(I18nService);
+  private readonly usage = inject(UsageService).usage;
   protected readonly t = this.i18n.t;
 
   private readonly now = new Date();
-  protected readonly year = this.now.getFullYear();
-  private readonly today = todayIso(this.now);
+  protected readonly cardsShown = CARDS;
+  protected readonly phoneCards = PHONE_CARDS;
 
   private readonly products = inject(ProductsService).watchAll();
-  private readonly invoices = inject(InvoicesService).watchAll();
+  private readonly produce = inject(ProduceService).watchAll();
+  private readonly stock = inject(InventoryService).watchStock().stock;
   /** Changes not yet on the website: administrators publish it, so only they see them. */
   private readonly showcase = this.auth.isAdmin() ? inject(ShowcaseService).watch() : null;
 
-  protected readonly loadFailed = computed(() => this.products.error() || this.invoices.error());
+  protected readonly loadFailed = this.products.error;
 
-  protected readonly summary = computed(() => {
-    const products = this.products.products();
-    const invoices = this.invoices.invoices();
-    if (!products || !invoices) return null;
-    return summarize(products, invoices, this.today, this.now.getTime());
+  private readonly missing = computed(() => countMissing(this.products.products() ?? []));
+
+  /** Produce that is out or under its minimum, once the inventory is in use. */
+  protected readonly toOrder = computed(() => {
+    const stock = this.stock();
+    if (!stock?.size) return [];
+    return toOrder(stockRows(this.produce.items() ?? [], stock));
   });
 
   protected readonly websiteChanges = computed(() => {
@@ -94,68 +133,62 @@ export class HomePage {
     return pendingChanges(published, products, published.showPrices).changes.length;
   });
 
-  private readonly monthName = computed(() =>
-    new Intl.DateTimeFormat(this.locale(), { month: 'long' }).format(this.now),
+  /** Every shortcut this person may use, most used first. */
+  private readonly ranked = computed<readonly Shortcut[]>(() => {
+    const h = this.t().home;
+    const allowed = DESTINATIONS.filter((d) => !('admin' in d) || this.auth.isAdmin());
+    const byKey = new Map(allowed.map((d) => [d.key as string, d]));
+    const order = rank(this.usage(), [...byKey.keys()], Date.now());
+    return order.map((key) => {
+      const d = byKey.get(key)!;
+      return {
+        key: d.key,
+        path: d.path,
+        icon: ICONS[d.key],
+        label: h.shortcut[d.key],
+        hint: this.liveHint(d.key) ?? h.hint[d.key],
+      };
+    });
+  });
+
+  protected readonly cards = computed(() => this.ranked().slice(0, CARDS));
+  protected readonly others = computed(() => this.ranked().slice(CARDS));
+
+  /** The last screens and records opened, newest first. */
+  protected readonly recent = computed<readonly Recent[]>(() => {
+    const h = this.t().home;
+    const now = Date.now();
+    const list: Recent[] = [];
+    for (const r of this.usage().recent) {
+      const kind = recordKindOf(r.path);
+      const destination = destinationOf(r.path);
+      if (!destination || (kind && !r.title)) continue;
+      list.push({
+        path: r.path,
+        icon: ICONS[destination.key],
+        title: kind ? r.title! : h.shortcut[destination.key],
+        detail: kind
+          ? [h.recentKind[kind], kind === 'products' && r.detail ? h.recentRef(r.detail) : r.detail]
+              .filter(Boolean)
+              .join(' · ')
+          : h.screen,
+        when: this.ago(r.at, now),
+      });
+      if (list.length === RECENT_SHOWN) break;
+    }
+    return list;
+  });
+
+  protected readonly hasAttention = computed(
+    () => this.toOrder().length > 0 || this.missing() > 0 || this.websiteChanges() > 0,
   );
 
-  /** Figures above zero, in this order: to collect, overdue, this month, this year. */
-  protected readonly figures = computed<readonly Figure[]>(() => {
-    const s = this.summary();
-    if (!s) return [];
-    const h = this.t().home;
-    const oldest = s.overdue.oldest?.invoice;
-    const all: (Figure | null)[] = [
-      s.receivable.total > 0
-        ? {
-            key: 'receivable',
-            label: h.receivable,
-            value: formatMoney(s.receivable.total),
-            detail: h.receivableDetail(s.receivable.count),
-            link: '/invoices',
-            tone: 'plain',
-          }
-        : null,
-      s.overdue.total > 0 && oldest
-        ? {
-            key: 'overdue',
-            label: h.overdue,
-            value: formatMoney(s.overdue.total),
-            detail: h.overdueDetail(s.overdue.count, oldest.clientName),
-            link: s.overdue.count === 1 ? ['/invoices', oldest.id] : '/invoices',
-            tone: 'danger',
-          }
-        : null,
-      s.month.total > 0
-        ? {
-            key: 'month',
-            label: h.invoicedIn(this.monthName()),
-            value: formatMoney(s.month.total),
-            detail: h.invoices(s.month.count),
-            link: '/invoices',
-            tone: 'plain',
-          }
-        : null,
-      s.year.total > 0
-        ? {
-            key: 'year',
-            label: h.invoicedIn(String(this.year)),
-            value: formatMoney(s.year.total),
-            detail: h.invoices(s.year.count),
-            link: '/invoices',
-            tone: 'brand',
-          }
-        : null,
-    ];
-    return all.filter((f): f is Figure => f !== null);
+  protected readonly firstToOrder = computed(() => {
+    const r = this.toOrder()[0];
+    return r ? this.t().home.attentionToOrderFirst(r.item.name, qtyText(r.stock?.qty ?? 0)) : '';
   });
 
-  protected readonly columns = computed(() => COLUMNS[this.figures().length] ?? '');
-
-  /** Something on the "needs attention" list. */
-  protected readonly hasAttention = computed(() => {
-    const s = this.summary();
-    return !!s && (s.overdue.count > 0 || s.missingData > 0 || this.websiteChanges() > 0);
-  });
+  protected readonly missingCount = this.missing;
 
   protected readonly greeting = computed(() => {
     const u = this.auth.user();
@@ -172,14 +205,27 @@ export class HomePage {
     }).format(this.now),
   );
 
-  protected readonly money = formatMoney;
-  protected readonly skeleton = [0, 1, 2, 3];
+  /** A figure for the card when there is one worth seeing; otherwise the fixed hint. */
+  private liveHint(key: DestinationKey): string | null {
+    const h = this.t().home;
+    if (key === 'inventory' && this.toOrder().length) return h.toOrderHint(this.toOrder().length);
+    if (key === 'products' && this.missing()) return h.missingHint(this.missing());
+    if (key === 'website' && this.websiteChanges()) return h.websiteHint(this.websiteChanges());
+    return null;
+  }
+
+  /** "hace 20 minutos", "ayer", "hace 3 días"… */
+  private ago(at: number, now: number): string {
+    const minutes = Math.round((now - at) / 60_000);
+    if (minutes < 1) return this.t().home.justNow;
+    const rtf = new Intl.RelativeTimeFormat(this.locale(), { numeric: 'auto' });
+    if (minutes < 60) return rtf.format(-minutes, 'minute');
+    const hours = Math.round(minutes / 60);
+    if (hours < 24) return rtf.format(-hours, 'hour');
+    return rtf.format(-Math.round(hours / 24), 'day');
+  }
 
   private locale(): string {
     return this.i18n.language() === 'es' ? 'es-US' : 'en-US';
-  }
-
-  protected date(iso: string): string {
-    return displayDate(iso, this.i18n.language());
   }
 }
