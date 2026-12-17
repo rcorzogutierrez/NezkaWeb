@@ -20,6 +20,7 @@ import {
   LucideCopy,
   LucideExternalLink,
   LucideFileDown,
+  LucideImage,
   LucideLoaderCircle,
   LucideMail,
   LucideMessageCircle,
@@ -70,6 +71,7 @@ const MARKED_KEY = 'nezka.priceList.sendPhotos';
     LucideCopy,
     LucideExternalLink,
     LucideFileDown,
+    LucideImage,
     LucideLoaderCircle,
     LucideMail,
     LucideMessageCircle,
@@ -168,7 +170,7 @@ export class PriceListPage {
     | 'downloaded'
     | 'shareFailed'
     | 'notReady'
-    | 'copiedTextOnly'
+    | 'photoCopyFailed'
     | null
   >(null);
   protected readonly maxPhotos = SHARE_PHOTOS_MAX;
@@ -331,6 +333,10 @@ export class PriceListPage {
     computation: () => false,
   });
   protected readonly copyFailed = signal(false);
+  protected readonly photoCopied = linkedSignal<unknown[], boolean>({
+    source: () => [this.sentPhotos()],
+    computation: () => false,
+  });
 
   private async build(): Promise<File | null> {
     const items = this.chosen();
@@ -368,51 +374,47 @@ export class PriceListPage {
     if (file) await this.offer(file);
   }
 
-  /** Copies the whole WhatsApp text. */
+  /**
+   * Copies the whole WhatsApp text. Only the text: with a photo in the same copy, WhatsApp
+   * (Android, Web and desktop) pastes just the photo and drops the list. Photos go with "Share".
+   */
   protected async copy(): Promise<void> {
     this.copyFailed.set(false);
     this.photoNotice.set(null);
     const clipboard = this.document.defaultView?.navigator.clipboard;
-    const photo = this.files.hasValue() ? this.files.value()[0] : undefined;
-    if (photo && this.sentPhotos().length) {
-      try {
-        await this.copyWithPhoto(this.text(), photo);
-        this.copied.set(true);
-        return;
-      } catch {
-        // This browser copies text only: fall through, and say the photo stayed out.
-      }
-      this.photoNotice.set('copiedTextOnly');
-    }
     try {
       await clipboard?.writeText(this.text());
       this.copied.set(true);
     } catch {
       this.copied.set(false);
       this.copyFailed.set(true);
-      this.photoNotice.set(null);
     }
   }
 
   /**
-   * The text and the first photo in one copy, as when a photo with its caption is copied on the
-   * phone: pasted in WhatsApp, the photo comes with the list as its text. Browsers only copy
-   * images as PNG, and only one at a time.
+   * Copies the first marked photo, apart from the text: WhatsApp pastes only the photo of a copy
+   * that holds both. With the keyboard's clipboard (Gboard) both can be pasted, one after the
+   * other. Browsers copy images only as PNG, one at a time.
    */
-  private async copyWithPhoto(text: string, photo: Blob): Promise<void> {
+  protected async copyPhoto(): Promise<void> {
+    this.photoNotice.set(null);
+    const photo = this.files.hasValue() ? this.files.value()[0] : undefined;
     const win = this.document.defaultView;
     const Item = (win as (Window & { ClipboardItem?: typeof ClipboardItem }) | null)?.ClipboardItem;
     const clipboard = win?.navigator.clipboard;
-    if (!Item || !clipboard?.write || !Item.supports?.('image/png')) {
-      throw new Error('unsupported');
+    if (!photo) {
+      this.photoNotice.set('notReady');
+      return;
     }
-    // Promises keep the tap's permission while the PNG is made (Safari needs this).
-    await clipboard.write([
-      new Item({
-        'text/plain': new Blob([text], { type: 'text/plain' }),
-        'image/png': this.toPng(photo),
-      }),
-    ]);
+    try {
+      if (!Item || !clipboard?.write) throw new Error('unsupported');
+      // A promise keeps the tap's permission while the PNG is made (Safari needs this).
+      await clipboard.write([new Item({ 'image/png': this.toPng(photo) })]);
+      this.photoCopied.set(true);
+    } catch {
+      this.photoCopied.set(false);
+      this.photoNotice.set('photoCopyFailed');
+    }
   }
 
   private async toPng(photo: Blob): Promise<Blob> {

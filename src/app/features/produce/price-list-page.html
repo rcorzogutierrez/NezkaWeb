@@ -387,7 +387,21 @@
                   <span aria-live="polite">{{ t().produce.list.copiedAll }}</span>
                 } @else {
                   <svg lucideCopy class="size-4" aria-hidden="true"></svg>
-                  {{ t().produce.list.copyWithPhoto }}
+                  {{ t().produce.list.copyText }}
+                }
+              </button>
+              <button
+                type="button"
+                class="btn-ghost"
+                [disabled]="!filesReady()"
+                (click)="copyPhoto()"
+              >
+                @if (photoCopied()) {
+                  <svg lucideCheck class="size-4" aria-hidden="true"></svg>
+                  <span aria-live="polite">{{ t().produce.list.photoCopied }}</span>
+                } @else {
+                  <svg lucideImage class="size-4" aria-hidden="true"></svg>
+                  {{ t().produce.list.copyPhoto }}
                 }
               </button>
             </div>
@@ -425,9 +439,9 @@
                 t().produce.list.photosShareFailed
               }}</app-form-alert>
             }
-            @case ('copiedTextOnly') {
-              <app-form-alert class="m-4 block" tone="info">{{
-                t().produce.list.copiedTextOnly
+            @case ('photoCopyFailed') {
+              <app-form-alert class="m-4 block">{{
+                t().produce.list.photoCopyFailed
               }}</app-form-alert>
             }
             @case ('notReady') {
