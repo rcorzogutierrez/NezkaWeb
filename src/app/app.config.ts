@@ -1,6 +1,8 @@
 import {
   type ApplicationConfig,
+  inject,
   isDevMode,
+  provideAppInitializer,
   provideBrowserGlobalErrorListeners,
 } from '@angular/core';
 import {
@@ -15,12 +17,15 @@ import { provideServiceWorker } from '@angular/service-worker';
 import { environment } from '../environments/environment';
 import { routes } from './app.routes';
 import { provideFirebase } from './core/firebase/firebase.providers';
+import { I18nService } from './core/i18n/i18n.service';
 import { PageTitleStrategy } from './core/page-title.strategy';
 import { AppRouteReuseStrategy } from './core/route-reuse.strategy';
 
 export const appConfig: ApplicationConfig = {
   providers: [
     provideBrowserGlobalErrorListeners(),
+    // English texts are downloaded on demand: someone who chose English sees no Spanish flash.
+    provideAppInitializer(() => inject(I18nService).ready()),
     provideRouter(
       routes,
       withComponentInputBinding(),
