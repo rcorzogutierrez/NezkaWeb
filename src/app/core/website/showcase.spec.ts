@@ -29,11 +29,27 @@ describe('planShowcase', () => {
   it('keeps active products with a Ref., in catalog order, with only public fields', () => {
     const plan = planShowcase(products, true);
     expect(plan.items).toEqual([
-      { ref: '2', description: 'Mango Pulp', size: '14 oz', pack: '24', photoUrl: '', price: 24 },
-      { ref: '10', description: 'Guava Paste', size: '', pack: '', photoUrl: '', price: 30.46 },
-      { ref: '11', description: 'Coconut Water', size: '', pack: '', photoUrl: '' },
+      {
+        ref: '2',
+        description: 'Mango Pulp',
+        size: '14 oz',
+        pack: '24',
+        pallet: '',
+        photoUrl: '',
+        price: 24,
+      },
+      {
+        ref: '10',
+        description: 'Guava Paste',
+        size: '',
+        pack: '',
+        pallet: '80',
+        photoUrl: '',
+        price: 30.46,
+      },
+      { ref: '11', description: 'Coconut Water', size: '', pack: '', pallet: '', photoUrl: '' },
     ]);
-    expect(JSON.stringify(plan.items)).not.toMatch(/cost|012345678905|80/);
+    expect(JSON.stringify(plan.items)).not.toMatch(/cost|012345678905/);
     expect(plan.withoutPrice).toBe(1);
     expect(Object.fromEntries(plan.skipped)).toEqual({ inactive: 1, noRef: 1, duplicateRef: 1 });
   });
@@ -49,12 +65,17 @@ describe('toShowcase', () => {
   it('drops malformed entries and bad prices', () => {
     const s = toShowcase({
       showPrices: true,
-      items: [{ ref: '1', description: 'A', price: 5 }, { ref: '' }, 'x', { ref: '2', price: -1 }],
+      items: [
+        { ref: '1', description: 'A', price: 5, pallet: '60' },
+        { ref: '' },
+        'x',
+        { ref: '2', price: -1, pallet: 7 },
+      ],
     });
     expect(s.showPrices).toBe(true);
     expect(s.items).toEqual([
-      { ref: '1', description: 'A', size: '', pack: '', photoUrl: '', price: 5 },
-      { ref: '2', description: '', size: '', pack: '', photoUrl: '' },
+      { ref: '1', description: 'A', size: '', pack: '', pallet: '60', photoUrl: '', price: 5 },
+      { ref: '2', description: '', size: '', pack: '', pallet: '', photoUrl: '' },
     ]);
   });
 });

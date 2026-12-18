@@ -1587,6 +1587,7 @@ export const es = {
         description: 'Descripción',
         size: 'Tamaño / peso',
         pack: 'Pack',
+        pallet: 'Cajas por pallet',
         price: 'Precio por caja',
         photo: 'Foto',
       },

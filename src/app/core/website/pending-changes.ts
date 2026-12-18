@@ -3,7 +3,11 @@ import { type Showcase, type ShowcaseItem, planShowcase } from './showcase';
 
 /** One published field that is different now. Only fields the website shows are compared. */
 export type FieldChange =
-  | { readonly field: 'ref' | 'description' | 'size' | 'pack'; before: string; after: string }
+  | {
+      readonly field: 'ref' | 'description' | 'size' | 'pack' | 'pallet';
+      before: string;
+      after: string;
+    }
   | { readonly field: 'price'; before: number | null; after: number | null }
   /** `before` / `after` say whether there is a photo; both true means it was replaced. */
   | { readonly field: 'photo'; before: boolean; after: boolean };
@@ -42,7 +46,7 @@ function fieldChanges(
 ): FieldChange[] {
   const fields: FieldChange[] = [];
   if (before.ref !== after.ref) fields.push({ field: 'ref', before: before.ref, after: after.ref });
-  for (const field of ['description', 'size', 'pack'] as const) {
+  for (const field of ['description', 'size', 'pack', 'pallet'] as const) {
     if (before[field] !== after[field]) {
       fields.push({ field, before: before[field], after: after[field] });
     }

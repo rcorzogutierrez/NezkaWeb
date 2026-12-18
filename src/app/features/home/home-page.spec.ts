@@ -45,7 +45,7 @@ describe('HomePage', () => {
     options: { language?: 'en' | 'es'; stock?: readonly Stock[]; complete?: boolean } = {},
   ) {
     const showcase = createShowcaseServiceMock({
-      items: [{ ref: '99', description: 'Gone', size: '', pack: '', photoUrl: '' }],
+      items: [{ ref: '99', description: 'Gone', size: '', pack: '', pallet: '', photoUrl: '' }],
       showPrices: false,
     });
     TestBed.configureTestingModule({

@@ -391,7 +391,7 @@ service cloud.firestore {
     }
 
     // Public showcase for the website (elpidiojrproduce.us): the ONLY document anyone can read
-    // without signing in. The app copies into it just ref, description, size, pack, photo URL
+    // without signing in. The app copies into it just ref, description, size, pack, boxes per pallet, photo URL
     // and, if chosen, the price per box (see core/website/showcase.ts). Rules cannot loop over
     // the list, so they check its shape and size; the app builds each item from a fixed list
     // of fields.
