@@ -30,7 +30,13 @@ describe('pendingChanges', () => {
       published,
       [
         { ...mango, pricePerBox: 26, notes: 'cost 18', upc: '012345678905' },
-        { ...guava, size: '16 oz', description: 'Guava Paste Bar', photoUrl: '' },
+        {
+          ...guava,
+          size: '16 oz',
+          qtyPerPallet: '80',
+          description: 'Guava Paste Bar',
+          photoUrl: '',
+        },
         jam,
       ],
       true,
@@ -49,6 +55,7 @@ describe('pendingChanges', () => {
         fields: [
           { field: 'description', before: 'Guava Paste', after: 'Guava Paste Bar' },
           { field: 'size', before: '14 oz', after: '16 oz' },
+          { field: 'pallet', before: '', after: '80' },
           { field: 'photo', before: true, after: false },
         ],
       },
@@ -56,7 +63,7 @@ describe('pendingChanges', () => {
   });
 
   it('ignores notes, UPC and costs', () => {
-    const edited = { ...mango, notes: 'x', upc: '1', qtyPerPallet: '80', pricePerUnit: 3 };
+    const edited = { ...mango, notes: 'x', upc: '1', pricePerUnit: 3 };
     expect(pendingChanges(published, [edited, guava, jam], true).changes).toEqual([]);
   });
 

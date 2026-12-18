@@ -18,6 +18,8 @@ export interface ShowcaseItem {
   readonly description: string;
   readonly size: string;
   readonly pack: string;
+  /** Boxes per pallet, as typed in the product (empty when not known). */
+  readonly pallet: string;
   readonly photoUrl: string;
   readonly price?: number;
 }
@@ -71,6 +73,7 @@ export function planShowcase(products: readonly Product[], showPrices: boolean):
       description: p.description.trim(),
       size: p.size.trim(),
       pack: p.pack.trim(),
+      pallet: p.qtyPerPallet.trim(),
       photoUrl: p.photoUrl,
     };
     if (showPrices && p.pricePerBox > 0) {
@@ -100,6 +103,7 @@ export function toShowcase(data: Record<string, unknown>): Showcase {
       description: text(e['description']),
       size: text(e['size']),
       pack: text(e['pack']),
+      pallet: text(e['pallet']),
       photoUrl: text(e['photoUrl']),
     };
     const price = e['price'];

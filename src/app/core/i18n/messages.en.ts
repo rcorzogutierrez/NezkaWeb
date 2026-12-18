@@ -1570,6 +1570,7 @@ export const en: Messages = {
         description: 'Description',
         size: 'Size / weight',
         pack: 'Pack',
+        pallet: 'Boxes per pallet',
         price: 'Price per box',
         photo: 'Photo',
       },

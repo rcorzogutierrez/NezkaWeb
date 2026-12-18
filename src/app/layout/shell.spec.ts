@@ -44,7 +44,15 @@ describe('Shell', () => {
         provideShowcaseServiceMock(
           createShowcaseServiceMock({
             items: [
-              { ref: '12', description: 'Mango Pulp', size: '', pack: '', photoUrl: '', price: 24 },
+              {
+                ref: '12',
+                description: 'Mango Pulp',
+                size: '',
+                pack: '',
+                pallet: '',
+                photoUrl: '',
+                price: 24,
+              },
             ],
             showPrices: true,
           }),
