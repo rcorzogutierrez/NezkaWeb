@@ -82,6 +82,7 @@ import {
   formatAmount,
   parseSizeValue,
   readSize,
+  ozAsMillilitres,
   sizeConversions,
   sizeText,
 } from '../../core/products/size';
@@ -415,6 +416,14 @@ export class ProductForm {
     }
     const value = parseSizeValue(size);
     return value ? '= ' + sizeConversions(value, sizeUnit) : t.sizeHint;
+  });
+  /** With plain oz, the millilitres it would be if the product is a liquid (approximate). */
+  protected readonly sizeLiquid = computed(() => {
+    const { size, sizeUnit } = this.model();
+    if (sizeUnit !== 'oz') return null;
+    const value = parseSizeValue(size);
+    const ml = value ? ozAsMillilitres(value, sizeUnit) : null;
+    return ml ? this.t().products.form.sizeIfLiquid(ml) : null;
   });
 
   // Box weight: typed in one unit, shown in the others with exact factors.

@@ -304,6 +304,9 @@
             class="col-span-2 text-sm text-ink-muted sm:min-w-56 sm:flex-1 sm:self-center sm:pt-6"
           >
             {{ sizeHint() }}
+            @if (sizeLiquid(); as liquid) {
+              <span class="block text-brand-700">{{ liquid }}</span>
+            }
           </p>
         </div>
       </section>

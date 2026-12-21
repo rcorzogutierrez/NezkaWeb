@@ -1,4 +1,4 @@
-import { readSize, sizeConversions, sizeText, sortOutSizes } from './size';
+import { ozAsMillilitres, readSize, sizeConversions, sizeText, sortOutSizes } from './size';
 
 describe('sizes', () => {
   it('reads one unit and normalises how it is written', () => {
@@ -27,7 +27,14 @@ describe('sizes', () => {
   it('shows the other units with exact factors', () => {
     expect(sizeConversions(3.52, 'oz')).toBe('99.79 g · 0.22 lb');
     expect(sizeConversions(250, 'g')).toBe('8.82 oz · 0.551 lb');
-    expect(sizeConversions(13.5, 'fl oz')).toBe('399.24 ml');
+    expect(sizeConversions(13.5, 'fl oz')).toBe('399.24 ml · 0.399 L');
+    expect(sizeConversions(8.5, 'fl oz')).toBe('251.38 ml · 0.251 L');
+  });
+
+  it('reads ounces as fluid ounces for liquids, approximately', () => {
+    expect(ozAsMillilitres(8.5, 'oz')).toBe('251.38 ml');
+    expect(ozAsMillilitres(8.5, 'fl oz')).toBeNull();
+    expect(ozAsMillilitres(250, 'g')).toBeNull();
     expect(sizeText(2.72, 'kg')).toBe('2.72 kg');
   });
 

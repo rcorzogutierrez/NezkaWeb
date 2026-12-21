@@ -53,11 +53,20 @@ export function sizeConversions(value: number, unit: SizeUnit): string {
       ? (['oz', 'g', 'lb', 'kg'] as SizeUnit[]).filter(
           (u) => !((unit === 'g' || unit === 'oz') && u === 'kg' && value * GRAMS[unit]! < 1000),
         )
-      : ['fl oz', 'ml'];
+      : ['fl oz', 'ml', 'L'];
   return targets
     .filter((u) => u !== unit)
     .map((u) => sizeText(convertSize(value, unit, u)!, u))
     .join(' · ');
+}
+
+/**
+ * Millilitres for a size in ounces of weight, read as fluid ounces: many liquids are labelled in
+ * plain "oz". Only an approximation (it holds for water and juices, not for oil or honey), so the
+ * form says "if it is a liquid". Null for any other unit.
+ */
+export function ozAsMillilitres(value: number, unit: SizeUnit): string | null {
+  return unit === 'oz' ? sizeText(convertSize(value, 'fl oz', 'ml')!, 'ml') : null;
 }
 
 /** How a size typed as free text reads. */
