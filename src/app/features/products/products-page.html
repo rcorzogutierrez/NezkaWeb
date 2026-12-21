@@ -5,7 +5,7 @@
     </h1>
     <p class="mt-1.5 text-base text-ink-muted">{{ t().products.intro }}</p>
   </div>
-  <div class="flex flex-wrap items-center gap-2">
+  <div class="flex flex-wrap items-center gap-2 max-sm:w-full max-sm:flex-col max-sm:items-stretch">
     <button
       type="button"
       class="btn-secondary"
@@ -17,6 +17,12 @@
       <svg lucideFileSpreadsheet class="size-[1.125rem]" aria-hidden="true"></svg>
       {{ t().products.exportMissing }}
     </button>
+    <app-cost-sheet-button
+      [products]="listedProducts()"
+      [costs]="costs()"
+      [scope]="costSheetScope()"
+      (failed)="costSheetFailed.set($event)"
+    />
     <a routerLink="new" class="btn-primary">
       <svg lucidePlus class="size-[1.125rem]" aria-hidden="true"></svg>
       {{ t().products.new }}
@@ -30,6 +36,9 @@
   }
   @if (exportFailed()) {
     <app-form-alert>{{ t().products.exportFailed }}</app-form-alert>
+  }
+  @if (costSheetFailed()) {
+    <app-form-alert>{{ t().products.costSheet.failed }}</app-form-alert>
   }
 </div>
 

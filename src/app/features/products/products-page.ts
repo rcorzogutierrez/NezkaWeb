@@ -36,6 +36,7 @@ import {
   formatMoney,
   unitPrice,
 } from '../../core/products/product';
+import { CostSheetButton } from './cost-sheet-button';
 import { ProductCostsService } from '../../core/products/product-costs.service';
 import { ProductsService } from '../../core/products/products.service';
 import { sizeConversions, sortOutSizes } from '../../core/products/size';
@@ -98,6 +99,7 @@ const SKIPPED_CODES_KEY = 'nezka.qbCodes.skipped';
     Paginator,
     QuickbooksCodes,
     StatusBadge,
+    CostSheetButton,
   ],
   templateUrl: './products-page.html',
 })
@@ -393,6 +395,32 @@ export class ProductsPage {
       this.loadingWeights.set(false);
     }
   }
+
+  // "Costos y pesos" (administrators): the listed products with their private cost.
+  protected readonly costSheetFailed = signal(false);
+  protected readonly listedProducts = computed(() => this.shown().map(({ product }) => product));
+  /** The filters in words for the sheet's heading: "Bebidas · Activos · Búsqueda: coco". */
+  protected readonly costSheetScope = computed(() => {
+    const t = this.t().products;
+    const category = this.categoryFilter();
+    const status = this.statusFilter();
+    const missing = this.missingFilter();
+    const q = this.search().trim();
+    return [
+      category === NO_CATEGORY ? t.categoryNone : category || t.categoryAll,
+      status === 'all' ? '' : t.filters[status],
+      !missing
+        ? ''
+        : missing === 'any'
+          ? t.missingAny
+          : missing === 'cost'
+            ? t.missingCost
+            : t.missingFilter[missing],
+      q ? t.costSheet.search(q) : '',
+    ]
+      .filter(Boolean)
+      .join(' · ');
+  });
 
   // "Exportar faltantes": the listed products that lack something, as an Excel file.
   protected readonly exporting = signal(false);

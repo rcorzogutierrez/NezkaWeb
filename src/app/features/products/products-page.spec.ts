@@ -17,6 +17,11 @@ import {
 } from '../../../testing/produce-service.mock';
 import { buttonByText } from '../../../testing/dom';
 import { useLanguage } from '../../../testing/setup';
+import {
+  createAuthServiceMock,
+  provideAuthServiceMock,
+  testUser,
+} from '../../../testing/auth-service.mock';
 import { PdfService } from '../../core/pdf/pdf.service';
 import { ProductsPage } from './products-page';
 
@@ -44,7 +49,12 @@ const old = testProduct({
 describe('ProductsPage', () => {
   let harness: RouterTestingHarness;
   let page: HTMLElement;
-  const files = { download: vi.fn() };
+  const files = {
+    download: vi.fn(),
+    costSheet: vi.fn(async () => new Blob(['%PDF'])),
+    open: vi.fn(),
+  };
+  let auth = createAuthServiceMock(testUser({ role: 'admin' }));
 
   let products: ReturnType<typeof createProductsServiceMock>;
   let produce: ReturnType<typeof createProduceServiceMock>;
@@ -64,6 +74,7 @@ describe('ProductsPage', () => {
         provideProductCostsServiceMock(costs),
         provideProduceServiceMock(produce),
         { provide: PdfService, useValue: files },
+        provideAuthServiceMock(auth),
       ],
     });
     useLanguage('en');
@@ -73,6 +84,8 @@ describe('ProductsPage', () => {
 
   // The product list, not the tables of the data tasks above it.
   const rows = () => [...page.querySelectorAll('tbody tr')].filter((r) => !r.closest('details'));
+  const costButton = () =>
+    [...page.querySelectorAll('button')].find((b) => b.textContent?.includes('Costs & weights'));
   const names = () =>
     rows().map((r) =>
       r
@@ -100,13 +113,42 @@ describe('ProductsPage', () => {
     const hidden = createProductCostsServiceMock();
     hidden.costs.set(undefined);
     await open('/products', undefined, undefined, hidden);
-    expect(page.textContent).not.toContain('Cost');
+    expect(rows().some((r) => r.textContent?.includes('Cost'))).toBe(false);
 
     TestBed.resetTestingModule();
     await open('/products', undefined, undefined, createProductCostsServiceMock({ mango: 12.4 }));
     const [first, second] = rows();
     expect(first.textContent).toContain('Cost $12.40');
     expect(second.textContent).toContain('Cost —');
+  });
+
+  it('only administrators get the costs and weights sheet', async () => {
+    auth = createAuthServiceMock(testUser({ role: 'user' }));
+    await open('/products', undefined, undefined, createProductCostsServiceMock({ mango: 12.4 }));
+    expect(costButton()).toBeUndefined();
+    auth = createAuthServiceMock(testUser({ role: 'admin' }));
+  });
+
+  it('opens the costs and weights sheet of the listed products, with their costs', async () => {
+    vi.spyOn(window, 'open').mockReturnValue(null);
+    await open(
+      '/products?status=active&q=mango',
+      undefined,
+      undefined,
+      createProductCostsServiceMock({ mango: 12.4 }),
+    );
+    const button = costButton() as HTMLButtonElement;
+    expect(button.textContent).toContain('Private');
+    button.click();
+    await harness.fixture.whenStable();
+    expect(files.costSheet).toHaveBeenCalledOnce();
+    const [input] = files.costSheet.mock.calls[0] as unknown as [
+      { products: { id: string }[]; costs: Map<string, number>; scope: string },
+    ];
+    expect(input.products.map((p) => p.id)).toEqual(['mango']);
+    expect(input.costs.get('mango')).toBe(12.4);
+    expect(input.scope).toBe('All categories · Active · Search: mango · 1 product');
+    expect(files.open).toHaveBeenCalledOnce();
   });
 
   it('searches and keeps the search in the URL', async () => {

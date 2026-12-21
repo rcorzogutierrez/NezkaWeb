@@ -6,6 +6,7 @@ import type { Produce } from '../produce/produce';
 import type { Product } from '../products/product';
 import { ProductsService } from '../products/products.service';
 import type { BrandImages, PdfImage } from './pdf-kit';
+import type { CostSheetInput } from './cost-sheet';
 import type { StockListInput } from './stock-list';
 
 /** Color with photos, or black and white without them (saves ink). */
@@ -90,6 +91,12 @@ export class PdfService {
   async stockList(input: StockListInput): Promise<Blob> {
     const [lazy, brand] = await Promise.all([import('./pdf.lazy'), this.brandImages()]);
     return lazy.stockListPdf(input, brand);
+  }
+
+  /** The internal sheet of costs, prices and weights (administrators only). */
+  async costSheet(input: CostSheetInput): Promise<Blob> {
+    const [lazy, brand] = await Promise.all([import('./pdf.lazy'), this.brandImages()]);
+    return lazy.costSheetPdf(input, brand);
   }
 
   /** Saves the file with its name, as the browser's download. */

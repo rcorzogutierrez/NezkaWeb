@@ -1,6 +1,7 @@
 /** jsPDF and the document layouts, loaded the first time someone asks for a PDF. */
 import { jsPDF } from 'jspdf';
 import { COMPANY_NAME, type BrandImages } from './pdf-kit';
+import { type CostSheetInput, drawCostSheet } from './cost-sheet';
 import { CATALOG_TITLE, type CatalogInput, drawCatalog } from './catalog';
 import { PRICE_LIST_TITLE, type PriceListInput, drawPriceList } from './price-list';
 import { type ProformaInput, drawProforma } from './proforma';
@@ -54,5 +55,12 @@ export function priceListPdf(input: PriceListInput, brand: BrandImages): Blob {
 export function stockListPdf(input: StockListInput, brand: BrandImages): Blob {
   const doc = newDocument(STOCK_LIST_TITLE);
   drawStockList(doc, input, brand);
+  return doc.output('blob');
+}
+
+/** Internal sheet of costs, prices and weights, for administrators. */
+export function costSheetPdf(input: CostSheetInput, brand: BrandImages): Blob {
+  const doc = newDocument(input.text.title);
+  drawCostSheet(doc, input, brand);
   return doc.output('blob');
 }
