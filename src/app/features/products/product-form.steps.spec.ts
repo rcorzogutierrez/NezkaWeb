@@ -1,3 +1,4 @@
+import { provideProductCostsServiceMock } from '../../../testing/product-costs-service.mock';
 import { TestBed } from '@angular/core/testing';
 import {
   RouteReuseStrategy,
@@ -71,6 +72,7 @@ describe('ProductForm previous / next', () => {
         ),
         { provide: RouteReuseStrategy, useClass: AppRouteReuseStrategy },
         provideProductsServiceMock(products),
+        provideProductCostsServiceMock(),
         provideAuthServiceMock(createAuthServiceMock(testUser())),
       ],
     });

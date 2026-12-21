@@ -178,6 +178,20 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
+    // Cost of a product (what Elpidio pays per box): private to administrators. It lives apart
+    // from `products`, which every active user reads, so nobody else can see it, not even in the
+    // browser's network tab. One document per product, with the product's id.
+    match /productCosts/{productId} {
+      allow read, delete: if isAdmin();
+      allow create, update: if isAdmin()
+        && request.resource.data.keys().hasOnly(['costPerBox', 'updatedAt', 'updatedBy'])
+        && request.resource.data.costPerBox is number
+        && request.resource.data.costPerBox > 0
+        && request.resource.data.costPerBox < 1000000
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.updatedBy == request.auth.uid;
+    }
+
     // Fresh produce for the price list: every active user reads, creates and edits it (prices
     // change daily); only administrators delete. A price is a positive number, or null while
     // the item has none.

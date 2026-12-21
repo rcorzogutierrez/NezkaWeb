@@ -635,6 +635,15 @@
                       {{ t().products.perUnit(money(unit)) }}
                     </span>
                   }
+                  @if (costs(); as c) {
+                    @let cost = c.get(p.id);
+                    <span
+                      class="mt-0.5 flex items-center justify-end gap-1 text-xs font-medium text-brand-700"
+                    >
+                      <svg lucideLock class="size-3" aria-hidden="true"></svg>
+                      {{ t().products.cost(cost ? money(cost) : '—') }}
+                    </span>
+                  }
                 </td>
                 <td class="px-3 py-2 max-lg:col-start-3 max-lg:row-start-1 max-lg:p-0">
                   <app-status-badge [active]="p.active">{{

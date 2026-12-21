@@ -1,3 +1,8 @@
+import {
+  type ProductCostsServiceMock,
+  createProductCostsServiceMock,
+  provideProductCostsServiceMock,
+} from '../../../testing/product-costs-service.mock';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter, withComponentInputBinding } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
@@ -57,11 +62,13 @@ function fakeImageSupport() {
 
 describe('ProductForm', () => {
   let products: ProductsServiceMock;
+  let costs: ProductCostsServiceMock;
   let harness: RouterTestingHarness;
   let page: HTMLElement;
 
   async function open(url: string, role: 'admin' | 'user' = 'user') {
     products = createProductsServiceMock([mango, coconut]);
+    costs = createProductCostsServiceMock({ mango: 10 });
     TestBed.configureTestingModule({
       providers: [
         provideRouter(
@@ -73,6 +80,7 @@ describe('ProductForm', () => {
           withComponentInputBinding(),
         ),
         provideProductsServiceMock(products),
+        provideProductCostsServiceMock(costs),
         provideAuthServiceMock(createAuthServiceMock(testUser({ role }))),
       ],
     });
@@ -520,6 +528,63 @@ describe('ProductForm', () => {
     products.save.mockRejectedValue(new FirebaseError('permission-denied', 'x'));
     await send();
     expect(page.textContent).toContain('You do not have permission to do this.');
+  });
+
+  describe('private cost', () => {
+    const costInput = () =>
+      [...page.querySelectorAll('label')]
+        .find((l) => l.textContent?.trim().startsWith('Cost per box'))
+        ?.parentElement?.querySelector('input') ?? null;
+
+    it('is not shown to other users, and nothing reads or writes it', async () => {
+      await open('/products/mango');
+      expect(costInput()).toBeNull();
+      expect(page.textContent).not.toContain('Private');
+      await send();
+      expect(costs.set).not.toHaveBeenCalled();
+    });
+
+    it('administrators type it on a new product; it is saved apart, never in the product', async () => {
+      await open('/products/new', 'admin');
+      expect(page.textContent).toContain('Customers never see it.');
+      type(page, 'Ref.', 'NZ-301');
+      type(page, 'Description', 'Guava Paste');
+      const input = costInput()!;
+      input.value = '$12.40';
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      await send();
+      const data = products.save.mock.calls[0][1];
+      expect(Object.keys(data)).not.toContain('cost');
+      expect(JSON.stringify(data)).not.toContain('12.4');
+      expect(costs.set).toHaveBeenCalledWith('new-id', 12.4);
+    });
+
+    it('loads the saved cost and writes nothing when it did not change', async () => {
+      await open('/products/mango', 'admin');
+      expect(costInput()!.value).toBe('10.00');
+      await send();
+      expect(costs.set).not.toHaveBeenCalled();
+    });
+
+    it('removes the cost when it is emptied', async () => {
+      await open('/products/mango', 'admin');
+      const input = costInput()!;
+      input.value = '';
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      await send();
+      expect(costs.set).toHaveBeenCalledWith('mango', 0);
+    });
+
+    it('rejects a cost that is not a price', async () => {
+      await open('/products/mango', 'admin');
+      const input = costInput()!;
+      input.value = 'abc';
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      input.dispatchEvent(new Event('blur'));
+      await send();
+      expect(products.save).not.toHaveBeenCalled();
+      expect(costs.set).not.toHaveBeenCalled();
+    });
   });
 
   it('only administrators can delete, after confirming', async () => {

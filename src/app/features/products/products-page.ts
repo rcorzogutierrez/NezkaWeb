@@ -15,6 +15,7 @@ import {
   LucideChevronDown,
   LucideFileSpreadsheet,
   LucideImageOff,
+  LucideLock,
   LucidePackage,
   LucidePencil,
   LucidePlus,
@@ -35,6 +36,7 @@ import {
   formatMoney,
   unitPrice,
 } from '../../core/products/product';
+import { ProductCostsService } from '../../core/products/product-costs.service';
 import { ProductsService } from '../../core/products/products.service';
 import { sizeConversions, sortOutSizes } from '../../core/products/size';
 import { convertWeight, formatWeight } from '../../core/estimates/weight';
@@ -82,6 +84,7 @@ const SKIPPED_CODES_KEY = 'nezka.qbCodes.skipped';
     LucideChevronDown,
     LucideFileSpreadsheet,
     LucideImageOff,
+    LucideLock,
     LucidePackage,
     LucidePencil,
     LucidePlus,
@@ -185,6 +188,8 @@ export class ProductsPage {
 
   protected readonly money = formatMoney;
   protected readonly unitPrice = unitPrice;
+  /** Private costs by product id; loaded (and shown) only for administrators. */
+  protected readonly costs = inject(ProductCostsService).watchAll();
   protected readonly skeletonRows = [0, 1, 2, 3, 4];
 
   protected missingText(lacks: readonly MissingInfo[]): string {

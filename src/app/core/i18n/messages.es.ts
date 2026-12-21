@@ -1220,6 +1220,7 @@ export const es = {
       },
     },
     perUnit: (price: string) => `${price} / unidad`,
+    cost: (price: string) => `Costo ${price}`,
     caption: 'Productos',
     colPhoto: 'Foto',
     colRef: 'Ref.',
@@ -1355,6 +1356,9 @@ export const es = {
       replacing: 'Reemplazando…',
       unitPrice: 'Precio por unidad',
       unitPriceHint: 'Opcional.',
+      cost: 'Costo por caja',
+      costPrivate: 'Privado',
+      costHint: 'Solo administradores. El cliente nunca lo ve.',
       unitPriceAuto: (units: string) => `Automático: caja ÷ ${units}.`,
       unitPriceManual: 'Escrito a mano.',
       unitPriceUseAuto: (price: string, units: string) =>

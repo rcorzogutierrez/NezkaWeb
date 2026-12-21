@@ -1,3 +1,7 @@
+import {
+  createProductCostsServiceMock,
+  provideProductCostsServiceMock,
+} from '../../../testing/product-costs-service.mock';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter, withComponentInputBinding } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
@@ -49,6 +53,7 @@ describe('ProductsPage', () => {
     url: string,
     list = [mango, guava, old],
     produceList = [testProduce({ code: 'LK' })],
+    costs = createProductCostsServiceMock(),
   ) {
     products = createProductsServiceMock(list);
     produce = createProduceServiceMock(produceList);
@@ -56,6 +61,7 @@ describe('ProductsPage', () => {
       providers: [
         provideRouter([{ path: 'products', component: ProductsPage }], withComponentInputBinding()),
         provideProductsServiceMock(products),
+        provideProductCostsServiceMock(costs),
         provideProduceServiceMock(produce),
         { provide: PdfService, useValue: files },
       ],
@@ -88,6 +94,19 @@ describe('ProductsPage', () => {
       'Missing: UPC, size, pack, cases/pallet, price, photo, gross weight',
     );
     expect(page.textContent).toContain('3 products');
+  });
+
+  it('shows the private cost under the price only when it was loaded (administrators)', async () => {
+    const hidden = createProductCostsServiceMock();
+    hidden.costs.set(undefined);
+    await open('/products', undefined, undefined, hidden);
+    expect(page.textContent).not.toContain('Cost');
+
+    TestBed.resetTestingModule();
+    await open('/products', undefined, undefined, createProductCostsServiceMock({ mango: 12.4 }));
+    const [first, second] = rows();
+    expect(first.textContent).toContain('Cost $12.40');
+    expect(second.textContent).toContain('Cost —');
   });
 
   it('searches and keeps the search in the URL', async () => {
