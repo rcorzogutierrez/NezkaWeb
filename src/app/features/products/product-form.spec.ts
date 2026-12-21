@@ -377,6 +377,7 @@ describe('ProductForm', () => {
     type(page, 'Size', '3.52');
     await harness.fixture.whenStable();
     expect(page.textContent).toContain('= 99.79 g · 0.22 lb');
+    expect(page.textContent).toContain('≈ 104.1 ml if it is a liquid');
 
     type(page, 'Size', '3.52OZ');
     await harness.fixture.whenStable();
@@ -388,6 +389,7 @@ describe('ProductForm', () => {
     unit.dispatchEvent(new Event('input'));
     unit.dispatchEvent(new Event('change'));
     harness.detectChanges();
+    expect(page.textContent).not.toContain('if it is a liquid');
     await send();
     expect(products.save).toHaveBeenCalledWith(
       undefined,

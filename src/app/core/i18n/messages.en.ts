@@ -1344,6 +1344,7 @@ export const en: Messages = {
       unitPriceHint: 'Optional.',
       cost: 'Cost per box',
       costPrivate: 'Private',
+      sizeIfLiquid: (ml) => `≈ ${ml} if it is a liquid`,
       costLoss: (loss) => `Above the price: you lose ${loss}.`,
       costHint: 'Admins only. Customers never see it.',
       unitPriceAuto: (units) => `Automatic: case ÷ ${units}.`,
