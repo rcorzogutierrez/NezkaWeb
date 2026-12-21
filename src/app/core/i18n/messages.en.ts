@@ -1131,6 +1131,28 @@ export const en: Messages = {
       'Saves the listed products that lack information to Excel, to ask the supplier for it.',
     exportNothing: 'None of the listed products lacks information.',
     exportFailed: 'The Excel file could not be created. Try again.',
+    costSheet: {
+      button: 'Costs & weights',
+      private: 'Private',
+      hint: 'Opens the cost, price and weights of the listed products to print. Administrators only.',
+      failed: 'Could not create the costs and weights PDF. Please try again.',
+      title: 'Costs & Weights',
+      internal: 'INTERNAL · DO NOT SHARE',
+      columns: {
+        ref: 'Ref.',
+        product: 'Product',
+        pack: 'Pack',
+        itemWeight: ['Weight per item', '(net)'],
+        boxWeight: ['Box weight', 'gross'],
+        cost: ['Cost', '/ box'],
+        price: ['Price', '/ box'],
+      },
+      note: 'Weight per item = the product\'s Size (contents of one unit). Gross box weight = with carton. "—" = missing.',
+      cont: '(cont.)',
+      page: (page: number, pages: number) => `Page ${page} of ${pages}`,
+      count: (n: number) => (n === 1 ? '1 product' : `${n} products`),
+      search: (q: string) => `Search: ${q}`,
+    },
     sizes: {
       title: 'Sort out the sizes',
       intro:

@@ -177,18 +177,19 @@ export function pendingCategories(products: readonly Product[]): SuggestedCatego
 }
 
 /**
- * Products grouped by category for the catalog PDF: groups in alphabetical order of the
- * printed name, those without a category last, and each group in the order given.
+ * Products grouped by category for the PDFs: groups in alphabetical order of the printed name
+ * (`name`, English by default), those without a category last, and each group in the order given.
  */
 export function groupByCategory<T extends Pick<Product, 'category'>>(
   products: readonly T[],
+  name: (category: string) => string = categoryPdfName,
 ): { readonly title: string; readonly items: T[] }[] {
   const groups = new Map<string, { title: string; items: T[] }>();
   for (const p of products) {
     const key = p.category.trim() ? fold(p.category) : '';
     let group = groups.get(key);
     if (!group) {
-      group = { title: categoryPdfName(p.category), items: [] };
+      group = { title: name(p.category), items: [] };
       groups.set(key, group);
     }
     group.items.push(p);

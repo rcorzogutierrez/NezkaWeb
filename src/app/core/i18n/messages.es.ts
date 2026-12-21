@@ -1146,6 +1146,28 @@ export const es = {
       'Guarda en Excel los productos listados a los que les falta información, para pedírsela al proveedor.',
     exportNothing: 'A ninguno de los productos listados le falta información.',
     exportFailed: 'No se pudo crear el Excel. Inténtalo de nuevo.',
+    costSheet: {
+      button: 'Costos y pesos',
+      private: 'Privado',
+      hint: 'Abre para imprimir el costo, el precio y los pesos de los productos listados. Solo administradores.',
+      failed: 'No se pudo crear el PDF de costos y pesos. Inténtalo de nuevo.',
+      title: 'Costos y pesos',
+      internal: 'INTERNO · NO COMPARTIR',
+      columns: {
+        ref: 'Ref.',
+        product: 'Producto',
+        pack: 'Pack',
+        itemWeight: ['Peso por item', '(neto)'],
+        boxWeight: ['Peso caja', 'bruto'],
+        cost: ['Costo', '/ caja'],
+        price: ['Precio', '/ caja'],
+      },
+      note: 'Peso por item = el Tamaño del producto (contenido de una unidad). Peso caja bruto = con cartón. "—" = falta el dato.',
+      cont: '(cont.)',
+      page: (page: number, pages: number) => `Página ${page} de ${pages}`,
+      count: (n: number) => (n === 1 ? '1 producto' : `${n} productos`),
+      search: (q: string) => `Búsqueda: ${q}`,
+    },
     sizes: {
       title: 'Ordenar los tamaños',
       intro:
