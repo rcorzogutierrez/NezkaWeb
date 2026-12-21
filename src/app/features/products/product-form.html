@@ -364,7 +364,7 @@
                 class="block w-1/2 sm:w-40"
                 [field]="productForm.cost"
                 [label]="t().products.form.cost"
-                describedByExtra="cost-hint"
+                describedByExtra="cost-hint cost-loss"
                 [placeholder]="t().products.form.pricePlaceholder"
                 prefix="$"
                 [numeric]="true"
@@ -382,6 +382,14 @@
               </app-text-field>
               <p id="cost-hint" class="mt-1.5 text-sm text-ink-muted">
                 {{ t().products.form.costHint }}
+              </p>
+              <p id="cost-loss" aria-live="polite">
+                @if (costLoss(); as loss) {
+                  <span class="mt-1 flex items-center gap-1.5 text-sm font-medium text-danger-700">
+                    <svg lucideTriangleAlert class="size-4 shrink-0" aria-hidden="true"></svg>
+                    {{ t().products.form.costLoss(loss) }}
+                  </span>
+                }
               </p>
             </div>
           }

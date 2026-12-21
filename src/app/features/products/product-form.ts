@@ -33,6 +33,7 @@ import {
   LucideImagePlus,
   LucideLoaderCircle,
   LucideLock,
+  LucideTriangleAlert,
   LucideNotebookPen,
   LucidePackage,
   LucideScanBarcode,
@@ -191,6 +192,7 @@ const duplicateKey = (m: Pick<ProductModel, 'ref' | 'upc'>) =>
     LucideImagePlus,
     LucideLoaderCircle,
     LucideLock,
+    LucideTriangleAlert,
     LucideNotebookPen,
     LucidePackage,
     LucideScanBarcode,
@@ -378,6 +380,17 @@ export class ProductForm {
     return value === null ? null : { value, text: formatMoney(value), units: m.pack.trim() };
   });
   protected readonly unitManual = computed(() => this.model().unitManual);
+
+  /**
+   * What is lost per box when the cost is above the price per box. Only a warning: selling at a
+   * loss on purpose is allowed, so it never blocks saving.
+   */
+  protected readonly costLoss = computed(() => {
+    const m = this.model();
+    const cost = parsePrice(m.cost) ?? 0;
+    const price = parsePrice(m.price) ?? 0;
+    return cost > 0 && price > 0 && cost > price ? formatMoney(cost - price) : null;
+  });
 
   /** Typing in the field makes the price per unit manual. */
   protected unitTyped(): void {

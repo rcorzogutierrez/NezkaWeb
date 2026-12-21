@@ -1358,6 +1358,7 @@ export const es = {
       unitPriceHint: 'Opcional.',
       cost: 'Costo por caja',
       costPrivate: 'Privado',
+      costLoss: (loss: string) => `Mayor que el precio: pierdes ${loss}.`,
       costHint: 'Solo administradores. El cliente nunca lo ve.',
       unitPriceAuto: (units: string) => `Automático: caja ÷ ${units}.`,
       unitPriceManual: 'Escrito a mano.',

@@ -1343,6 +1343,7 @@ export const en: Messages = {
       unitPriceHint: 'Optional.',
       cost: 'Cost per box',
       costPrivate: 'Private',
+      costLoss: (loss) => `Above the price: you lose ${loss}.`,
       costHint: 'Admins only. Customers never see it.',
       unitPriceAuto: (units) => `Automatic: case ÷ ${units}.`,
       unitPriceManual: 'Typed by hand.',
