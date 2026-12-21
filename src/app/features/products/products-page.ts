@@ -174,7 +174,9 @@ export class ProductsPage {
     category: this.categoryFilter(),
   }));
 
-  protected readonly shown = computed(() => filterProducts(this.products() ?? [], this.filter()));
+  protected readonly shown = computed(() =>
+    filterProducts(this.products() ?? [], this.filter(), this.costs()),
+  );
 
   /** Carried to a product's form, so Previous / Next and "Back" follow this same list. */
   protected readonly linkParams = computed(() =>
@@ -413,7 +415,7 @@ export class ProductsPage {
       const filter = this.missingFilter();
       const title =
         filter && filter !== 'any'
-          ? `${t.exportSheet.title} (${t.missingFilter[filter].toLowerCase()})`
+          ? `${t.exportSheet.title} (${(filter === 'cost' ? t.missingCost : t.missingFilter[filter]).toLowerCase()})`
           : t.exportSheet.title;
       const date = todayIso();
       const text = { ...t.exportSheet, missingShort: t.missingShort };

@@ -1116,6 +1116,7 @@ export const en: Messages = {
       pallet: 'No cases per pallet',
       boxWeight: 'No gross case weight',
     },
+    missingCost: 'No cost (private)',
     missingShort: {
       upc: 'UPC',
       photo: 'photo',

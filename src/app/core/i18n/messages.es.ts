@@ -1131,6 +1131,7 @@ export const es = {
       pallet: 'Sin cajas por pallet',
       boxWeight: 'Sin peso bruto de caja',
     },
+    missingCost: 'Sin costo (privado)',
     missingShort: {
       upc: 'UPC',
       photo: 'foto',

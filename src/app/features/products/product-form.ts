@@ -265,6 +265,8 @@ export class ProductForm {
 
   // Category: picked from the list (approved ones and those other products use) or typed new.
   private readonly allProducts = this.products.watchAll().products;
+  /** Private costs (administrators only), so Previous / Next follow a "Sin costo" list too. */
+  private readonly allCosts = this.costs.watchAll();
   protected readonly newCategoryValue = NEW_CATEGORY;
   protected readonly categoryOptions = computed(() => {
     const current = this.model().category;
@@ -528,7 +530,7 @@ export class ProductForm {
     const id = this.id();
     const all = this.allProducts();
     if (!id || !all) return null;
-    const list = filterProducts(all, this.listFilter()).map((r) => r.product);
+    const list = filterProducts(all, this.listFilter(), this.allCosts()).map((r) => r.product);
     const index = list.findIndex((p) => p.id === id);
     if (index < 0) return null;
     return {

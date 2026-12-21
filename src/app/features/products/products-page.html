@@ -429,6 +429,11 @@
               {{ t().products.missingFilter[m] }}
             </option>
           }
+          @if (costs()) {
+            <option value="cost" [selected]="missingFilter() === 'cost'">
+              {{ t().products.missingCost }}
+            </option>
+          }
         </select>
       </div>
 
