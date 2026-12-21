@@ -33,6 +33,7 @@ import {
   LucideImagePlus,
   LucideLoaderCircle,
   LucideLock,
+  LucideTriangleAlert,
   LucideNotebookPen,
   LucidePackage,
   LucideScanBarcode,
@@ -191,6 +192,7 @@ const duplicateKey = (m: Pick<ProductModel, 'ref' | 'upc'>) =>
     LucideImagePlus,
     LucideLoaderCircle,
     LucideLock,
+    LucideTriangleAlert,
     LucideNotebookPen,
     LucidePackage,
     LucideScanBarcode,
@@ -263,6 +265,8 @@ export class ProductForm {
 
   // Category: picked from the list (approved ones and those other products use) or typed new.
   private readonly allProducts = this.products.watchAll().products;
+  /** Private costs (administrators only), so Previous / Next follow a "Sin costo" list too. */
+  private readonly allCosts = this.costs.watchAll();
   protected readonly newCategoryValue = NEW_CATEGORY;
   protected readonly categoryOptions = computed(() => {
     const current = this.model().category;
@@ -378,6 +382,17 @@ export class ProductForm {
     return value === null ? null : { value, text: formatMoney(value), units: m.pack.trim() };
   });
   protected readonly unitManual = computed(() => this.model().unitManual);
+
+  /**
+   * What is lost per box when the cost is above the price per box. Only a warning: selling at a
+   * loss on purpose is allowed, so it never blocks saving.
+   */
+  protected readonly costLoss = computed(() => {
+    const m = this.model();
+    const cost = parsePrice(m.cost) ?? 0;
+    const price = parsePrice(m.price) ?? 0;
+    return cost > 0 && price > 0 && cost > price ? formatMoney(cost - price) : null;
+  });
 
   /** Typing in the field makes the price per unit manual. */
   protected unitTyped(): void {
@@ -515,7 +530,7 @@ export class ProductForm {
     const id = this.id();
     const all = this.allProducts();
     if (!id || !all) return null;
-    const list = filterProducts(all, this.listFilter()).map((r) => r.product);
+    const list = filterProducts(all, this.listFilter(), this.allCosts()).map((r) => r.product);
     const index = list.findIndex((p) => p.id === id);
     if (index < 0) return null;
     return {

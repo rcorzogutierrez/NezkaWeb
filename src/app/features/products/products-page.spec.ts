@@ -135,6 +135,26 @@ describe('ProductsPage', () => {
     expect(TestBed.inject(Router).url).toBe('/products?missing=any');
   });
 
+  it('administrators filter the products without a private cost', async () => {
+    await open('/products', undefined, undefined, createProductCostsServiceMock({ mango: 12.4 }));
+    const select = page.querySelector('#product-missing') as HTMLSelectElement;
+    expect([...select.options].map((o) => o.textContent?.trim())).toContain('No cost (private)');
+    select.value = 'cost';
+    select.dispatchEvent(new Event('change'));
+    await harness.fixture.whenStable();
+    expect(names()).toEqual(['Guayaba en almíbar', 'Tamarindo']);
+    expect(TestBed.inject(Router).url).toBe('/products?missing=cost');
+  });
+
+  it('others get no cost filter, and a cost filter in the URL filters nothing', async () => {
+    const hidden = createProductCostsServiceMock();
+    hidden.costs.set(undefined);
+    await open('/products?missing=cost', undefined, undefined, hidden);
+    const select = page.querySelector('#product-missing') as HTMLSelectElement;
+    expect([...select.options].map((o) => o.value)).not.toContain('cost');
+    expect(names()).toEqual(['Mango Pulp', 'Guayaba en almíbar', 'Tamarindo']);
+  });
+
   it('filters the products without a gross case weight', async () => {
     await open('/products?missing=boxWeight');
     expect(names()).toEqual(['Guayaba en almíbar']);

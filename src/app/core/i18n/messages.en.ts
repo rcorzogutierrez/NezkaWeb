@@ -1116,6 +1116,7 @@ export const en: Messages = {
       pallet: 'No cases per pallet',
       boxWeight: 'No gross case weight',
     },
+    missingCost: 'No cost (private)',
     missingShort: {
       upc: 'UPC',
       photo: 'photo',
@@ -1343,6 +1344,7 @@ export const en: Messages = {
       unitPriceHint: 'Optional.',
       cost: 'Cost per box',
       costPrivate: 'Private',
+      costLoss: (loss) => `Above the price: you lose ${loss}.`,
       costHint: 'Admins only. Customers never see it.',
       unitPriceAuto: (units) => `Automatic: case ÷ ${units}.`,
       unitPriceManual: 'Typed by hand.',

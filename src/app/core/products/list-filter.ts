@@ -10,8 +10,12 @@ import {
 
 export type StatusFilter = 'all' | 'active' | 'inactive';
 export const STATUS_FILTERS: readonly StatusFilter[] = ['all', 'active', 'inactive'];
-/** `any` lists products missing something; a MissingInfo lists those missing that one item. */
-export type MissingFilter = '' | 'any' | MissingInfo;
+/**
+ * `any` lists products missing something; a MissingInfo lists those missing that one item.
+ * `cost` lists those without a private cost: only administrators get the option, and it filters
+ * nothing when the costs are not loaded.
+ */
+export type MissingFilter = '' | 'any' | 'cost' | MissingInfo;
 
 /** The search and filters of the product list, as kept in its URL. */
 export interface ProductListFilter {
@@ -29,7 +33,9 @@ export function readStatus(value: string | undefined): StatusFilter {
 
 export function readMissing(value: string | undefined): MissingFilter {
   const m = value ?? '';
-  return m === 'any' || MISSING_INFO.includes(m as MissingInfo) ? (m as MissingFilter) : '';
+  return m === 'any' || m === 'cost' || MISSING_INFO.includes(m as MissingInfo)
+    ? (m as MissingFilter)
+    : '';
 }
 
 export function readListFilter(params: {
@@ -51,20 +57,36 @@ export interface ListedProduct {
   readonly missing: readonly MissingInfo[];
 }
 
-/** The products the list shows for these filters, in the list's order (by reference). */
+/**
+ * The products the list shows for these filters, in the list's order (by reference). `costs` are
+ * the private costs by product id, when loaded (administrators only).
+ */
 export function filterProducts(
   products: readonly Product[],
   { q, status, missing, category }: ProductListFilter,
+  costs?: ReadonlyMap<string, number>,
 ): ListedProduct[] {
   return products
     .map((p) => ({ product: p, missing: missingInfo(p) }))
     .filter(
       ({ product, missing: lacks }) =>
         (status === 'all' || product.active === (status === 'active')) &&
-        (missing === '' || (missing === 'any' ? lacks.length > 0 : lacks.includes(missing))) &&
+        matchesMissing(missing, lacks, costs && !costs.get(product.id)) &&
         matchesCategory(product, category) &&
         matchesProductSearch(product, q),
     );
+}
+
+function matchesMissing(
+  missing: MissingFilter,
+  lacks: readonly MissingInfo[],
+  /** True when the product has no cost; undefined when the costs are not loaded. */
+  noCost: boolean | undefined,
+): boolean {
+  if (missing === '') return true;
+  if (missing === 'any') return lacks.length > 0;
+  if (missing === 'cost') return noCost ?? true;
+  return lacks.includes(missing);
 }
 
 /** Query params that bring the list back with these filters (and page / page size). */

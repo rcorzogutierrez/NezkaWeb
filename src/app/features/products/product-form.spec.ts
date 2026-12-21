@@ -575,6 +575,24 @@ describe('ProductForm', () => {
       expect(costs.set).toHaveBeenCalledWith('mango', 0);
     });
 
+    it('warns, without blocking the save, when the cost is above the price per case', async () => {
+      await open('/products/mango', 'admin');
+      const input = costInput()!;
+      input.value = '26.50';
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      await harness.fixture.whenStable();
+      expect(page.textContent).toContain('Above the price: you lose $2.50.');
+      expect(input.getAttribute('aria-describedby')).toContain('cost-loss');
+      input.value = '20';
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      await harness.fixture.whenStable();
+      expect(page.textContent).not.toContain('you lose');
+      input.value = '30';
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      await send();
+      expect(costs.set).toHaveBeenCalledWith('mango', 30);
+    });
+
     it('rejects a cost that is not a price', async () => {
       await open('/products/mango', 'admin');
       const input = costInput()!;
