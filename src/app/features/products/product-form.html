@@ -356,6 +356,35 @@
               }
             </div>
           </div>
+          @if (isAdmin()) {
+            <div
+              class="mt-5 rounded-lg border border-dashed border-brand-200 bg-brand-50 px-4 py-3 sm:w-fit"
+            >
+              <app-text-field
+                class="block w-1/2 sm:w-40"
+                [field]="productForm.cost"
+                [label]="t().products.form.cost"
+                describedByExtra="cost-hint"
+                [placeholder]="t().products.form.pricePlaceholder"
+                prefix="$"
+                [numeric]="true"
+                [compact]="true"
+                inputMode="decimal"
+                autocomplete="off"
+              >
+                <span
+                  labelExtra
+                  class="ml-2 inline-flex items-center gap-1 rounded-full bg-brand-100 px-2 py-0.5 text-xs font-semibold text-brand-800"
+                >
+                  <svg lucideLock class="size-3" aria-hidden="true"></svg>
+                  {{ t().products.form.costPrivate }}
+                </span>
+              </app-text-field>
+              <p id="cost-hint" class="mt-1.5 text-sm text-ink-muted">
+                {{ t().products.form.costHint }}
+              </p>
+            </div>
+          }
         </section>
 
         <section aria-labelledby="sec-logistics" class="px-5 py-6 sm:px-8">

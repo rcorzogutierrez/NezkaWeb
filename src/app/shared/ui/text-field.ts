@@ -15,8 +15,8 @@ let nextId = 0;
       class="mb-1.5 block text-sm font-semibold text-ink"
       [class.marked]="markRequired()"
       [class.whitespace-nowrap]="compact()"
-      >{{ label() }}</label
-    >
+      >{{ label() }}<ng-content select="[labelExtra]"
+    /></label>
     <div class="relative">
       @if (prefix()) {
         <span

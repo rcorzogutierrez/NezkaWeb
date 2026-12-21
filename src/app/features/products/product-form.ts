@@ -32,6 +32,7 @@ import {
   LucideDollarSign,
   LucideImagePlus,
   LucideLoaderCircle,
+  LucideLock,
   LucideNotebookPen,
   LucidePackage,
   LucideScanBarcode,
@@ -69,6 +70,7 @@ import {
   upcPendingInNotes,
   withoutUpcPending,
 } from '../../core/products/product';
+import { ProductCostsService } from '../../core/products/product-costs.service';
 import { type PhotoChange, ProductsService } from '../../core/products/products.service';
 import { canonicalCategory, categoryNames } from '../../core/products/category';
 import { filterProducts, listQueryParams, readListFilter } from '../../core/products/list-filter';
@@ -99,6 +101,8 @@ type ProductModel = Record<ProductTextField, string> & {
   /** Unit of the size; with a real unit `size` holds just the number. */
   sizeUnit: SizeKind;
   active: boolean;
+  /** Private cost per box, as typed; only administrators see it. Saved apart from the product. */
+  cost: string;
 };
 
 /** Size and unit for the form: the stored ones, or read from the text of older products. */
@@ -115,7 +119,7 @@ function sizeModel(p?: Product | null): Pick<ProductModel, 'size' | 'sizeUnit'> 
   return { size: p.size, sizeUnit: p.size.trim() ? 'text' : 'oz' };
 }
 
-function toModel(p?: Product | null): ProductModel {
+function toModel(p?: Product | null, cost = 0): ProductModel {
   const text = Object.fromEntries(PRODUCT_TEXT_FIELDS.map((f) => [f, p?.[f] ?? ''])) as Record<
     ProductTextField,
     string
@@ -129,6 +133,7 @@ function toModel(p?: Product | null): ProductModel {
     weightUnit: p?.boxWeightUnit ?? 'lb',
     ...sizeModel(p),
     active: p?.active ?? true,
+    cost: priceText(cost),
   };
 }
 
@@ -142,7 +147,7 @@ function toData({
   size,
   sizeUnit,
   ...rest
-}: ProductModel): ProductData {
+}: Omit<ProductModel, 'cost'>): ProductData {
   const pricePerUnit = unitManual ? (parsePrice(unitPrice) ?? 0) : 0;
   const amount = sizeUnit && sizeUnit !== 'text' ? parseSizeValue(size) : null;
   const sized =
@@ -185,6 +190,7 @@ const duplicateKey = (m: Pick<ProductModel, 'ref' | 'upc'>) =>
     LucideDollarSign,
     LucideImagePlus,
     LucideLoaderCircle,
+    LucideLock,
     LucideNotebookPen,
     LucidePackage,
     LucideScanBarcode,
@@ -202,6 +208,7 @@ const duplicateKey = (m: Pick<ProductModel, 'ref' | 'upc'>) =>
 })
 export class ProductForm {
   private readonly products = inject(ProductsService);
+  private readonly costs = inject(ProductCostsService);
   private readonly notices = inject(NoticeService);
   private readonly router = inject(Router);
   private readonly injector = inject(Injector);
@@ -222,6 +229,12 @@ export class ProductForm {
     loader: ({ params }) => this.products.get(params),
   });
 
+  /** The private cost (0 when none, or when the person is not an administrator). */
+  private readonly existingCost = resource({
+    params: () => this.id(),
+    loader: ({ params }) => this.costs.get(params),
+  });
+
   protected readonly editing = computed(() => !!this.id());
   /** The Ref. is required, except when editing an older product saved without one. */
   protected readonly refRequired = computed(
@@ -231,7 +244,9 @@ export class ProductForm {
   protected readonly isMac = /Mac|iPhone|iPad/.test(
     inject(DOCUMENT).defaultView?.navigator.platform ?? '',
   );
-  protected readonly loading = computed(() => this.editing() && this.existing.isLoading());
+  protected readonly loading = computed(
+    () => this.editing() && (this.existing.isLoading() || this.existingCost.isLoading()),
+  );
   protected readonly notFound = computed(
     () => this.editing() && !this.existing.isLoading() && this.existing.value() === null,
   );
@@ -242,7 +257,9 @@ export class ProductForm {
   /** A message from the product saved just before (Save and continue). */
   protected readonly notice = signal(inject(NoticeService).take());
 
-  private readonly model = linkedSignal<ProductModel>(() => toModel(this.existing.value()));
+  private readonly model = linkedSignal<ProductModel>(() =>
+    toModel(this.existing.value(), this.existingCost.value() ?? 0),
+  );
 
   // Category: picked from the list (approved ones and those other products use) or typed new.
   private readonly allProducts = this.products.watchAll().products;
@@ -430,6 +447,7 @@ export class ProductForm {
       validate(path.unitPrice, ({ value }) =>
         parsePrice(value()) === null ? { kind: 'price' } : null,
       );
+      validate(path.cost, ({ value }) => (parsePrice(value()) === null ? { kind: 'price' } : null));
       validate(path.weight, ({ value }) =>
         parseWeight(value()) === null ? { kind: 'weight' } : null,
       );
@@ -439,7 +457,9 @@ export class ProductForm {
         action: async (f) => {
           this.error.set(null);
           const model = f().value();
-          const typed = toData(model);
+          // The cost never goes into the product, which every user can read.
+          const { cost, ...product } = model;
+          const typed = toData(product);
           const data = {
             ...typed,
             // Saving with the UPC filled in is the confirmation.
@@ -460,7 +480,13 @@ export class ProductForm {
               this.checked.set({ key: duplicateKey(model), ...found });
               return;
             }
-            await this.products.save(id, data, this.photo(), this.existing.value() ?? undefined);
+            const saved = await this.products.save(
+              id,
+              data,
+              this.photo(),
+              this.existing.value() ?? undefined,
+            );
+            await this.saveCost(saved, cost);
           } catch (e) {
             this.error.set(errorKey(e));
             return;
@@ -652,6 +678,8 @@ export class ProductForm {
         this.photo(),
         c.existing,
       );
+      // An empty cost in the new entry keeps the saved one, like the other fields.
+      if (parsePrice(this.model().cost)) await this.saveCost(c.existing.id, this.model().cost);
     } catch (e) {
       this.compareError.set(errorKey(e));
       return;
@@ -663,6 +691,14 @@ export class ProductForm {
     const name = c.incoming.description.trim() || c.existing.description;
     this.notices.show({ tone: 'success', text: () => this.t().products.form.replaced(name) });
     await this.backToList();
+  }
+
+  /** Writes the private cost of a product when an administrator changed it. */
+  private async saveCost(productId: string, typed: string): Promise<void> {
+    if (!this.isAdmin()) return;
+    const cost = parsePrice(typed) ?? 0;
+    const before = productId === this.id() ? (this.existingCost.value() ?? 0) : null;
+    if (cost !== before) await this.costs.set(productId, cost);
   }
 
   /** Nothing left to save: leaving the page must not ask about unsaved changes. */
@@ -709,6 +745,7 @@ export class ProductForm {
     this.deleteError.set(null);
     try {
       await this.products.remove(product);
+      if (this.existingCost.value()) await this.costs.set(product.id, 0);
     } catch (e) {
       this.deleteError.set(errorKey(e));
       return;

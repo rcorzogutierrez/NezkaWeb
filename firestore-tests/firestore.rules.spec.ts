@@ -6,8 +6,10 @@ import {
 } from '@firebase/rules-unit-testing';
 import { readFileSync } from 'node:fs';
 import {
+  collection,
   doc,
   getDoc,
+  getDocs,
   runTransaction,
   serverTimestamp,
   setDoc,
@@ -416,6 +418,55 @@ describe('products', () => {
   it('only administrators delete products', async () => {
     await assertFails(deleteDoc(doc(as('beto'), 'products/p1')));
     await assertSucceeds(deleteDoc(doc(as('ana'), 'products/p1')));
+  });
+});
+
+describe('product costs', () => {
+  const cost = (uid: string, extra: Record<string, unknown> = {}) => ({
+    costPerBox: 12.4,
+    updatedAt: serverTimestamp(),
+    updatedBy: uid,
+    ...extra,
+  });
+
+  beforeEach(async () => {
+    await seed({
+      'users/ana': profile('Ana', 'admin'),
+      'users/beto': profile('Beto', 'user'),
+      'users/dani': profile('Dani', 'admin', { active: false }),
+      'productCosts/p1': { costPerBox: 10, updatedAt: new Date(), updatedBy: 'ana' },
+    });
+  });
+
+  it('only active administrators read the cost', async () => {
+    await assertSucceeds(getDoc(doc(as('ana'), 'productCosts/p1')));
+    await assertSucceeds(getDocs(collection(as('ana'), 'productCosts')));
+    await assertFails(getDoc(doc(as('beto'), 'productCosts/p1')));
+    await assertFails(getDocs(collection(as('beto'), 'productCosts')));
+    await assertFails(getDoc(doc(as('dani'), 'productCosts/p1')));
+    await assertFails(getDoc(doc(anonymous(), 'productCosts/p1')));
+  });
+
+  it('only active administrators write or delete it', async () => {
+    await assertSucceeds(setDoc(doc(as('ana'), 'productCosts/p2'), cost('ana')));
+    await assertSucceeds(
+      setDoc(doc(as('ana'), 'productCosts/p1'), cost('ana', { costPerBox: 11 })),
+    );
+    await assertFails(setDoc(doc(as('beto'), 'productCosts/p3'), cost('beto')));
+    await assertFails(setDoc(doc(as('dani'), 'productCosts/p3'), cost('dani')));
+    await assertFails(deleteDoc(doc(as('beto'), 'productCosts/p1')));
+    await assertSucceeds(deleteDoc(doc(as('ana'), 'productCosts/p1')));
+  });
+
+  it('rejects a bad cost, extra fields and someone else as author', async () => {
+    const at = doc(as('ana'), 'productCosts/x');
+    await assertFails(setDoc(at, cost('ana', { costPerBox: 0 })));
+    await assertFails(setDoc(at, cost('ana', { costPerBox: -1 })));
+    await assertFails(setDoc(at, cost('ana', { costPerBox: '12.40' })));
+    await assertFails(setDoc(at, cost('ana', { costPerBox: 1000000 })));
+    await assertFails(setDoc(at, cost('ana', { notes: 'x' })));
+    await assertFails(setDoc(at, cost('beto')));
+    await assertFails(setDoc(at, cost('ana', { updatedAt: new Date(0) })));
   });
 });
 
