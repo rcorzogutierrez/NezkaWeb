@@ -257,6 +257,11 @@ describe('clients', () => {
   });
 });
 
+const STORAGE_URL =
+  'https://firebasestorage.googleapis.com/v0/b/nezka-web.firebasestorage.app/o/products%2Fp1%2Fa.webp?alt=media&token=c1d87cf4-12b6-433b-a891-fa520b54aa11';
+const EMULATOR_URL =
+  'http://127.0.0.1:9199/v0/b/demo-nezka.appspot.com/o/products%2Fp8%2Fa.webp?alt=media&token=x';
+
 describe('products', () => {
   const product = (uid: string, extra: Record<string, unknown> = {}) => ({
     ref: '01',
@@ -296,12 +301,28 @@ describe('products', () => {
         pricePerBox: 25.5,
         pricePerUnit: 1.06,
         photoPath: 'products/p1/a.webp',
-        photoUrl: 'https://example.com/a.webp',
+        photoUrl: STORAGE_URL,
         photoThumb: 'data:image/jpeg;base64,/9j/4AAQSkZJRg==',
         updatedAt: serverTimestamp(),
         updatedBy: 'beto',
       }),
     );
+  });
+
+  it('takes a photo URL only from the project bucket, never from another site', async () => {
+    const withPhoto = (photoUrl: string) =>
+      product('beto', { photoPath: 'products/p9/a.webp', photoUrl });
+    await assertSucceeds(setDoc(doc(as('beto'), 'products/p9'), withPhoto(STORAGE_URL)));
+    await assertSucceeds(setDoc(doc(as('beto'), 'products/p8'), withPhoto(EMULATOR_URL)));
+    for (const url of [
+      'https://example.com/a.webp',
+      'https://firebasestorage.googleapis.com/v0/b/other-project.appspot.com/o/products%2Fp9%2Fa.webp?alt=media',
+      'https://firebasestorage.googleapis.com.evil.com/v0/b/nezka-web.firebasestorage.app/o/products%2Fp9%2Fa.webp?alt=media',
+      'https://firebasestorage.googleapis.com/v0/b/nezka-web.firebasestorage.app/o/users%2Fana%2Fa.webp?alt=media',
+      'javascript:alert(1)',
+    ]) {
+      await assertFails(setDoc(doc(as('beto'), 'products/p7'), withPhoto(url)));
+    }
   });
 
   it('accepts the size as number + unit, or as a measure, and nothing else', async () => {
