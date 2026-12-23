@@ -90,4 +90,15 @@ describe('categories', () => {
     ]);
     expect(categoryPdfName('Lácteos')).toBe('Dairy');
   });
+
+  it('groups under the names it is given, such as the Spanish ones of the costs sheet', () => {
+    const groups = groupByCategory(
+      [product('1', 'Bebidas'), product('2'), product('3', 'bebidas')],
+      (c) => c || 'Sin categoría',
+    );
+    expect(groups.map((g) => [g.title, g.items.map((p) => p.ref)])).toEqual([
+      ['Bebidas', ['1', '3']],
+      ['Sin categoría', ['2']],
+    ]);
+  });
 });
