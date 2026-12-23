@@ -151,6 +151,23 @@ describe('ProductsPage', () => {
     expect(files.open).toHaveBeenCalledOnce();
   });
 
+  it('says so when the costs and weights sheet fails, until it works again', async () => {
+    const tab = { close: vi.fn() } as unknown as Window;
+    vi.spyOn(window, 'open').mockReturnValue(tab);
+    files.costSheet.mockRejectedValueOnce(new Error('jsPDF failed'));
+    await open('/products', undefined, undefined, createProductCostsServiceMock({ mango: 12.4 }));
+    const message = 'Could not create the costs and weights PDF. Please try again.';
+
+    (costButton() as HTMLButtonElement).click();
+    await harness.fixture.whenStable();
+    expect(page.textContent).toContain(message);
+    expect(tab.close).toHaveBeenCalledOnce();
+
+    (costButton() as HTMLButtonElement).click();
+    await harness.fixture.whenStable();
+    expect(page.textContent).not.toContain(message);
+  });
+
   it('searches and keeps the search in the URL', async () => {
     await open('/products');
     const input = page.querySelector('input[type=search]') as HTMLInputElement;

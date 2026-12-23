@@ -66,6 +66,32 @@ describe('costs and weights sheet', () => {
     expect(doc.getNumberOfPages()).toBe(2);
   });
 
+  it('prints the cost of each box, and "—" when a product has none', () => {
+    const doc = new jsPDF({ unit: 'pt', format: 'letter' });
+    const text = vi.spyOn(doc, 'text');
+    drawCostSheet(
+      doc,
+      {
+        products: [
+          testProduct({ id: 'a', ref: '1', description: 'With cost', pricePerBox: 20 }),
+          testProduct({ id: 'b', ref: '2', description: 'Without cost', pricePerBox: 20 }),
+        ],
+        costs: new Map([['a', 12.4]]),
+        when: '21 de diciembre de 2026',
+        scope: 'Todas las categorías',
+        categoryName: (c: string) => c || 'Sin categoría',
+        text: es.products.costSheet,
+      },
+      brand,
+    );
+    const printed = text.mock.calls.map(([t]) => (Array.isArray(t) ? t.join(' ') : String(t)));
+    const row = (name: string) => printed.slice(printed.indexOf(name), printed.indexOf(name) + 8);
+    expect(row('With cost')).toContain('$12.40');
+    expect(row('Without cost')).not.toContain('$12.40');
+    expect(row('Without cost').filter((t) => t === '$20.00')).toHaveLength(1);
+    expect(row('Without cost')).toContain('—');
+  });
+
   it('names the file in the app language', () => {
     expect(costSheetFileName('2026-12-21', 'es')).toBe('Costos_y_pesos_2026-12-21.pdf');
     expect(costSheetFileName('2026-12-21', 'en')).toBe('Costs_and_weights_2026-12-21.pdf');

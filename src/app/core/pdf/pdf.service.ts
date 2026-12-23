@@ -46,7 +46,9 @@ export class PdfService {
     const [lazy, brand, clients, photos] = await Promise.all([
       import('./pdf.lazy'),
       this.brandImages(),
-      Promise.all(clientIds.map((id) => this.clients.get(id).catch(() => null))),
+      // A client that could not be read fails the PDF, so an invoice never goes out without its
+      // address; a deleted client (null) still prints with the saved name.
+      Promise.all(clientIds.map((id) => this.clients.get(id))),
       layout === 'simple'
         ? new Map<string, PdfImage>()
         : this.photos(documents.flatMap((d) => d.lines.map((l) => l.productId).filter(Boolean))),
