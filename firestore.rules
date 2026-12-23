@@ -128,6 +128,15 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
+    // A product photo URL is the download URL of a file under products/ in this project's
+    // bucket (or the emulator's demo bucket), never a link to another site: the photo goes to
+    // the public website when an administrator publishes it.
+    function isPhotoDownloadUrl(url) {
+      return url.matches('^(https://firebasestorage[.]googleapis[.]com/v0/b/nezka-web[.]firebasestorage[.]app'
+        + '|http://(127[.]0[.]0[.]1|localhost):9199/v0/b/demo-nezka[a-z-]*[.]appspot[.]com)'
+        + '/o/products%2F[^/?#]+[?]alt=media(&[^/#]*)?$');
+    }
+
     // Products: every active user reads, creates and edits them; only administrators delete.
     function validProduct(data) {
       return data.keys().hasOnly(['ref', 'code', 'description', 'upc', 'size', 'pack', 'qtyPerPallet',
@@ -158,6 +167,7 @@ service cloud.firestore {
         && shortText(data, 'photoPath', 300)
         && shortText(data, 'photoUrl', 1000)
         && (data.photoPath == '' || data.photoPath.matches('^products/[^/]+/[^/]+$'))
+        && (data.photoUrl == '' || isPhotoDownloadUrl(data.photoUrl))
         && (!('photoThumb' in data) || (shortText(data, 'photoThumb', 40000)
           && (data.photoThumb == ''
             || data.photoThumb.matches('^data:image/jpeg;base64,[A-Za-z0-9+/=]+$'))))
