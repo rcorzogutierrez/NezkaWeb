@@ -55,6 +55,8 @@ import {
   pageSlice,
 } from '../../shared/ui/paginator';
 import { PriceHistoryDialog } from './price-history-dialog';
+import { EmptyState } from '../../shared/ui/empty-state';
+import { ListSkeleton } from '../../shared/ui/list-skeleton';
 
 /** What the person typed in a row and has not saved yet. */
 interface Draft {
@@ -71,6 +73,8 @@ type Row =
 @Component({
   selector: 'app-produce-page',
   imports: [
+    ListSkeleton,
+    EmptyState,
     NgTemplateOutlet,
     RouterLink,
     LucideArrowUpDown,

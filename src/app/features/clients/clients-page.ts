@@ -11,7 +11,9 @@ import {
 import { type Client, clientLocation, matchesSearch } from '../../core/clients/client';
 import { ClientsService } from '../../core/clients/clients.service';
 import { I18nService } from '../../core/i18n/i18n.service';
+import { EmptyState } from '../../shared/ui/empty-state';
 import { FormAlert } from '../../shared/ui/form-alert';
+import { ListSkeleton } from '../../shared/ui/list-skeleton';
 import {
   DEFAULT_PAGE_SIZE,
   Paginator,
@@ -36,7 +38,9 @@ const FILTERS: readonly ClientFilter[] = ['all', 'active', 'inactive'];
     LucideUpload,
     LucideUsers,
     LucideX,
+    EmptyState,
     FormAlert,
+    ListSkeleton,
     Paginator,
     StatusBadge,
   ],
@@ -79,7 +83,6 @@ export class ClientsPage {
   });
 
   protected readonly location = clientLocation;
-  protected readonly skeletonRows = [0, 1, 2, 3, 4];
 
   protected phone(c: Client): string {
     return c.phone || c.mobile;

@@ -229,14 +229,24 @@
 
       @if (products(); as all) {
         @if (all.length === 0) {
-          <p class="px-6 py-12 text-center text-ink-muted">
-            {{ t().catalog.noProducts }}
-            <a routerLink="/products/new" class="link font-semibold">{{ t().products.new }}</a>
-          </p>
+          <app-empty-state [heading]="t().products.emptyTitle" [body]="t().catalog.noProducts">
+            <svg icon lucidePackage class="size-6" aria-hidden="true"></svg>
+            <a actions routerLink="/products/new" class="btn-primary">
+              <svg lucidePlus class="size-[1.125rem]" aria-hidden="true"></svg>
+              {{ t().products.new }}
+            </a>
+          </app-empty-state>
         } @else if (shown().length === 0) {
-          <p class="px-6 py-12 text-center text-ink-muted" role="status">
-            {{ t().catalog.noMatches(search().trim()) }}
-          </p>
+          <app-empty-state
+            kind="no-match"
+            [heading]="t().products.noMatchesTitle"
+            [body]="t().products.noMatchesBody(search().trim())"
+          >
+            <button actions type="button" class="btn-ghost" (click)="clearFilters()">
+              <svg lucideX class="size-4" aria-hidden="true"></svg>
+              {{ t().lists.clearFilters }}
+            </button>
+          </app-empty-state>
         } @else {
           <table
             #list
@@ -358,10 +368,7 @@
           />
         }
       } @else {
-        <p class="flex items-center gap-2.5 px-5 py-8 text-ink-muted" role="status">
-          <svg lucideLoaderCircle class="size-4 animate-spin" aria-hidden="true"></svg>
-          {{ t().catalog.loading }}
-        </p>
+        <app-list-skeleton [label]="t().catalog.loading" [check]="true" [photo]="true" />
       }
     </section>
   </div>

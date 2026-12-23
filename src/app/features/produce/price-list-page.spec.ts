@@ -172,7 +172,7 @@ describe('PriceListPage', () => {
     buttonByText(page, 'Yesterday').click();
     await settle();
     await settle();
-    expect(page.textContent).toContain('No goods were received on those days.');
+    expect(page.textContent).toContain('No goods were received on those days');
 
     const all = [...page.querySelectorAll<HTMLInputElement>('input[name=which-items]')][0];
     all.checked = true;

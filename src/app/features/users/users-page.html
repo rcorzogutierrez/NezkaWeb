@@ -154,10 +154,7 @@
         {{ t().users.count(counts().total, counts().inactive) }}
       </p>
     } @else {
-      <p class="flex items-center gap-2.5 px-5 py-6 text-ink-muted">
-        <svg lucideLoaderCircle class="size-4 animate-spin" aria-hidden="true"></svg>
-        {{ t().users.loading }}
-      </p>
+      <app-list-skeleton [label]="t().users.loading" [rows]="4" [badge]="true" />
     }
   </section>
 }

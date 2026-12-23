@@ -71,6 +71,8 @@ import { FormAlert } from '../../shared/ui/form-alert';
 import { type Notice, NoticeService } from '../../shared/ui/notice.service';
 import { Paginator, pageOf, pageSizeOf, pageSlice } from '../../shared/ui/paginator';
 import { StatusBadge } from '../../shared/ui/status-badge';
+import { EmptyState } from '../../shared/ui/empty-state';
+import { ListSkeleton } from '../../shared/ui/list-skeleton';
 
 /** Device storage of the produce items and products left without a QuickBooks code. */
 const SKIPPED_CODES_KEY = 'nezka.qbCodes.skipped';
@@ -79,6 +81,8 @@ const SKIPPED_CODES_KEY = 'nezka.qbCodes.skipped';
 @Component({
   selector: 'app-products-page',
   imports: [
+    ListSkeleton,
+    EmptyState,
     NgOptimizedImage,
     RouterLink,
     LucideBarcode,
@@ -194,7 +198,6 @@ export class ProductsPage {
   protected readonly unitPrice = unitPrice;
   /** Private costs by product id; loaded (and shown) only for administrators. */
   protected readonly costs = inject(ProductCostsService).watchAll();
-  protected readonly skeletonRows = [0, 1, 2, 3, 4];
 
   protected missingText(lacks: readonly MissingInfo[]): string {
     const short = this.t().products.missingShort;

@@ -37,7 +37,7 @@ Figtree Variable, self-hosted via `@fontsource-variable/figtree`, one family for
 - `app-text-field`: label above, 44px input, error replaces hint below, password fields get a show/hide toggle.
 - `.btn-secondary` / `.btn-ghost`: outlined and text buttons. `.btn-danger` (solid red) only inside a delete confirmation; `.btn-danger-ghost` opens it.
 - `app-status-badge`: green Active / grey Inactive pill in lists.
-- Lists: white panel, toolbar with search and a segmented filter that shows counts, blue table header (from the proforma), rows turn into stacked cards below `lg` (the header row is hidden there, and each figure gets a screen-reader-only label such as "Teléfono:"). Skeleton rows while loading; empty states say what to do next. No stat cards.
+- Lists: white panel, toolbar with search and a segmented filter that shows counts, blue table header (from the proforma), rows turn into stacked cards below `lg` (the header row is hidden there, and each figure gets a screen-reader-only label such as "Teléfono:"). While loading, `app-list-skeleton` draws grey rows shaped like the list (they appear after 0.3 s, pulse unless reduced motion is asked for, and say "Loading invoices…" where the paginator goes). When there is nothing to show, `app-empty-state`: `empty` (nothing exists yet: blue icon, heading, one line, the action that fixes it) or `no-match` (the search or filters found nothing: grey search icon, what was searched, a button to clear it). Load errors stay in `app-form-alert`. No stat cards.
 - Forms (one look everywhere, Dec 2026): a white `.form-card` of 1024px at most (estimates and invoices, which carry a lines table, use the full width with the same pieces); sections in `.form-block`, divided by lines, each titled with `.form-heading` (Lucide icon + small upper-case brand-blue text); fields as wide as what is typed (36px tall, 44px on touch); required fields marked with `*` (`.marked`), never "(optional)"; placeholders start with "Ej." / "e.g."; hints fit on one line. The `.save-bar` sticks to the bottom: primary Save + Cancel on the left, "Unsaved · Ctrl + S" (`app-save-shortcut`, with `form[appSaveShortcut]`) on the right, delete at the far right; form-level messages sit above the buttons.
 - Home (`/`, after sign-in): greeting with the date, then arranged by each person's use (counted in the browser, no Firebase cost): "What you use most" as 8 shortcut cards (6 on phones; the first filled in brand blue), each with a live line when there is one (to order, missing data); "Pick up where you left off" (last screens and records by name); "Needs attention" (Produce to order, missing data, website changes; first on phones); the rest as small chip links. No money figures: invoices are made in QuickBooks.
 - Confirmations use a native `<dialog>` (focus trapped, Escape closes), only for destructive actions. The one other dialog is the inactivity warning (`app-idle-logout`): one minute before the 15-minute sign-out, a countdown with "Stay signed in" (primary, focused) and "Sign out"; Escape counts as staying.
@@ -62,6 +62,10 @@ Short colour transitions (150ms), drawer slide (200ms ease-out), router view tra
 ## Browser surfaces
 
 Selection in brand tint, brand caret, 2px brand focus ring with offset, thin neutral scrollbars.
+
+## Accessibility checks
+
+`src/app/accessibility.spec.ts` runs axe on every list in each state (loading, with data, no matches, empty) as part of `npm test`; `src/testing/axe.ts` is the helper. Colour contrast cannot be measured in jsdom, so it rests on the tokens above.
 
 ## Touch
 

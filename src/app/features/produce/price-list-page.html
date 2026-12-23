@@ -327,28 +327,34 @@
             [focusTarget]="preview"
           />
         } @else {
-          @if (arrivedOnly()) {
-            <p class="px-6 py-12 text-center text-ink-muted">
-              {{
-                arrivedIds.isLoading()
-                  ? t().produce.list.arrivedLoading
-                  : t().produce.list.arrivedNone
-              }}
-            </p>
+          @if (arrivedOnly() && arrivedIds.isLoading()) {
+            <app-list-skeleton [label]="t().produce.list.arrivedLoading" [rows]="6" />
+          } @else if (arrivedOnly()) {
+            <app-empty-state
+              kind="no-match"
+              [heading]="t().produce.list.arrivedNone"
+              [body]="t().produce.list.arrivedNoneBody"
+            >
+              <button actions type="button" class="btn-ghost" (click)="setArrivedOnly(false)">
+                <svg lucideX class="size-4" aria-hidden="true"></svg>
+                {{ t().produce.list.allItems }}
+              </button>
+            </app-empty-state>
           } @else {
-            <p class="px-6 py-12 text-center text-ink-muted">
-              {{ t().produce.list.empty }}
-              <a routerLink="/produce" class="link font-semibold">{{
-                t().produce.list.editPrices
-              }}</a>
-            </p>
+            <app-empty-state
+              [heading]="t().produce.list.emptyTitle"
+              [body]="t().produce.list.emptyBody"
+            >
+              <svg icon lucideTag class="size-6" aria-hidden="true"></svg>
+              <a actions routerLink="/produce" class="btn-primary">
+                <svg lucideArrowRight class="size-[1.125rem]" aria-hidden="true"></svg>
+                {{ t().produce.list.goToPrices }}
+              </a>
+            </app-empty-state>
           }
         }
       } @else {
-        <p class="flex items-center gap-2.5 px-5 py-8 text-ink-muted" role="status">
-          <svg lucideLoaderCircle class="size-4 animate-spin" aria-hidden="true"></svg>
-          {{ t().produce.loading }}
-        </p>
+        <app-list-skeleton [label]="t().produce.loading" [rows]="6" />
       }
     </section>
 

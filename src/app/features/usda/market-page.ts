@@ -35,6 +35,8 @@ import {
 } from '../../shared/ui/paginator';
 import { MarketLineDialog } from './market-line-dialog';
 import { Sparkline } from './sparkline';
+import { EmptyState } from '../../shared/ui/empty-state';
+import { ListSkeleton } from '../../shared/ui/list-skeleton';
 
 type PairFilter = 'all' | 'paired' | 'unpaired';
 
@@ -55,6 +57,8 @@ interface Row {
 @Component({
   selector: 'app-market-page',
   imports: [
+    ListSkeleton,
+    EmptyState,
     LucideExternalLink,
     LucideLink,
     LucideLoaderCircle,

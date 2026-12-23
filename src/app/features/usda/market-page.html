@@ -40,16 +40,14 @@
 @if (market.error()) {
   <app-form-alert class="mt-6">{{ t().usda.loadFailed }}</app-form-alert>
 } @else if (market.isLoading() && !market.value()?.lines?.length) {
-  <p class="mt-6 text-ink-muted" role="status">{{ t().usda.loading }}</p>
+  <section class="mt-6 overflow-hidden rounded-2xl border border-line bg-white">
+    <app-list-skeleton [label]="t().usda.loading" />
+  </section>
 } @else if (!market.value()?.lines?.length) {
-  <section class="mt-6 rounded-2xl border border-line bg-white px-6 py-14 text-center">
-    <span class="mx-auto grid size-12 place-items-center rounded-full bg-brand-50 text-brand-700">
-      <svg lucideTrendingUp class="size-6" aria-hidden="true"></svg>
-    </span>
-    <h2 class="mt-4 text-lg font-semibold text-ink">{{ t().usda.emptyTitle }}</h2>
-    <p class="mx-auto mt-1.5 max-w-[56ch] text-[0.9375rem] leading-relaxed text-ink-muted">
-      {{ t().usda.emptyBody }}
-    </p>
+  <section class="mt-6 rounded-2xl border border-line bg-white">
+    <app-empty-state [heading]="t().usda.emptyTitle" [body]="t().usda.emptyBody">
+      <svg icon lucideTrendingUp class="size-6" aria-hidden="true"></svg>
+    </app-empty-state>
   </section>
 } @else {
   <section class="mt-6 rounded-2xl border border-line bg-white">
@@ -114,15 +112,18 @@
     </div>
 
     @if (shown().length === 0) {
-      <div class="px-6 py-12 text-center" role="status">
-        <p class="text-[0.9375rem] text-ink-muted">{{ t().usda.noMatches }}</p>
+      <app-empty-state
+        kind="no-match"
+        [heading]="t().usda.noMatches"
+        [body]="t().lists.checkFilters"
+      >
         @if (filtersOn()) {
-          <button type="button" class="btn-ghost mt-3" (click)="clearFilters()">
+          <button actions type="button" class="btn-ghost" (click)="clearFilters()">
             <svg lucideX class="size-4" aria-hidden="true"></svg>
             {{ t().usda.clearFilters }}
           </button>
         }
-      </div>
+      </app-empty-state>
     } @else {
       <div #list tabindex="-1" class="scroll-mt-4 outline-hidden">
         <p class="sr-only">{{ t().usda.caption }}</p>

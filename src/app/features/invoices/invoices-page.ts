@@ -23,11 +23,15 @@ import {
   pageSizeOf,
   pageSlice,
 } from '../../shared/ui/paginator';
+import { EmptyState } from '../../shared/ui/empty-state';
+import { ListSkeleton } from '../../shared/ui/list-skeleton';
 
 /** `/invoices`: every invoice, newest first, with search, its PDF and several in one PDF. */
 @Component({
   selector: 'app-invoices-page',
   imports: [
+    ListSkeleton,
+    EmptyState,
     RouterLink,
     LucideExternalLink,
     LucideFileDown,

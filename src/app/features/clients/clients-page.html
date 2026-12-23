@@ -73,17 +73,9 @@
 
     @if (clients(); as all) {
       @if (all.length === 0) {
-        <div class="px-6 py-14 text-center">
-          <span
-            class="mx-auto grid size-12 place-items-center rounded-full bg-brand-50 text-brand-600"
-          >
-            <svg lucideUsers class="size-6" aria-hidden="true"></svg>
-          </span>
-          <h2 class="mt-4 text-lg font-semibold text-ink">{{ t().clients.emptyTitle }}</h2>
-          <p class="mx-auto mt-1.5 max-w-[46ch] text-[0.9375rem] leading-relaxed text-ink-muted">
-            {{ t().clients.emptyBody }}
-          </p>
-          <div class="mt-6 flex flex-wrap justify-center gap-3">
+        <app-empty-state [heading]="t().clients.emptyTitle" [body]="t().clients.emptyBody">
+          <svg icon lucideUsers class="size-6" aria-hidden="true"></svg>
+          <ng-container actions>
             <a routerLink="import" class="btn-secondary">
               <svg lucideUpload class="size-[1.125rem]" aria-hidden="true"></svg>
               {{ t().clients.import.open }}
@@ -92,19 +84,19 @@
               <svg lucidePlus class="size-[1.125rem]" aria-hidden="true"></svg>
               {{ t().clients.new }}
             </a>
-          </div>
-        </div>
+          </ng-container>
+        </app-empty-state>
       } @else if (shown().length === 0) {
-        <div class="px-6 py-12 text-center" role="status">
-          <h2 class="text-lg font-semibold text-ink">{{ t().clients.noMatchesTitle }}</h2>
-          <p class="mx-auto mt-1.5 max-w-[46ch] text-[0.9375rem] text-ink-muted">
-            {{ t().clients.noMatchesBody(search().trim()) }}
-          </p>
-          <button type="button" class="btn-ghost mt-4" (click)="clear()">
+        <app-empty-state
+          kind="no-match"
+          [heading]="t().clients.noMatchesTitle"
+          [body]="t().clients.noMatchesBody(search().trim())"
+        >
+          <button actions type="button" class="btn-ghost" (click)="clear()">
             <svg lucideX class="size-4" aria-hidden="true"></svg>
             {{ t().clients.clearSearch }}
           </button>
-        </div>
+        </app-empty-state>
       } @else {
         <div
           class="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-line px-4 py-2 sm:px-5"
@@ -217,21 +209,7 @@
         />
       }
     } @else {
-      <div aria-busy="true">
-        <p class="sr-only" role="status">{{ t().clients.loading }}</p>
-        <ul class="divide-y divide-line" aria-hidden="true">
-          @for (row of skeletonRows; track row) {
-            <li class="flex items-center gap-6 px-5 py-4">
-              <div class="flex-1 space-y-2">
-                <div class="h-3.5 w-48 max-w-full animate-pulse rounded bg-line"></div>
-                <div class="h-3 w-32 max-w-full animate-pulse rounded bg-canvas"></div>
-              </div>
-              <div class="hidden h-3.5 w-40 animate-pulse rounded bg-canvas md:block"></div>
-              <div class="h-6 w-16 animate-pulse rounded-full bg-canvas"></div>
-            </li>
-          }
-        </ul>
-      </div>
+      <app-list-skeleton [label]="t().clients.loading" [rows]="6" [badge]="true" />
     }
   </section>
 }

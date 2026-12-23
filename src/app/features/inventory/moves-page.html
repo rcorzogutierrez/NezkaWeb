@@ -92,17 +92,15 @@
   </div>
 
   @if (moves.isLoading()) {
-    <p class="flex items-center gap-2.5 px-5 py-10 text-ink-muted" role="status">
-      <svg lucideLoaderCircle class="size-4 animate-spin" aria-hidden="true"></svg>
-      {{ t().home.loading }}
-    </p>
+    <app-list-skeleton [label]="t().inventory.movesLoading" />
   } @else if (moves.error()) {
     <app-form-alert class="m-5 block">{{ t().inventory.movesFailed }}</app-form-alert>
   } @else if (shown().length === 0) {
-    <div class="px-6 py-12 text-center" role="status">
-      <p class="text-[0.9375rem] font-semibold text-ink">{{ t().inventory.noMoves }}</p>
-      <p class="mt-1 text-sm text-ink-muted">{{ t().inventory.noMovesHint }}</p>
-    </div>
+    <app-empty-state
+      kind="no-match"
+      [heading]="t().inventory.noMoves"
+      [body]="t().inventory.noMovesHint"
+    />
   } @else {
     <div #list tabindex="-1" class="scroll-mt-4 overflow-x-auto outline-hidden">
       <table class="w-full text-left text-[0.9375rem]">
