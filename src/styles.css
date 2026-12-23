@@ -197,8 +197,28 @@
     @apply grid size-9 shrink-0 place-items-center rounded-full;
   }
 
+  /* Loading placeholders (app-list-skeleton): a darker bar for titles, a lighter one for the rest. */
+  .skeleton {
+    @apply rounded-md bg-line motion-safe:animate-pulse;
+  }
+
+  .skeleton-soft {
+    @apply rounded-md bg-canvas motion-safe:animate-pulse;
+  }
+
+  /* Fast loads never flash the placeholder: it fades in only after 0.3 s. */
+  .skeleton-delay {
+    animation: skeleton-in 0s 0.3s both;
+  }
+
   .skip-link {
     @apply fixed top-3 left-3 z-50 -translate-y-24 rounded-lg bg-brand-600 px-4 py-2.5 text-sm font-semibold text-white transition-transform focus:translate-y-0;
+  }
+}
+
+@keyframes skeleton-in {
+  from {
+    visibility: hidden;
   }
 }
 

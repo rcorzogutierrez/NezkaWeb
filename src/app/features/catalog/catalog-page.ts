@@ -20,8 +20,11 @@ import {
   LucideLoaderCircle,
   LucideMail,
   LucideMessageCircle,
+  LucidePackage,
+  LucidePlus,
   LucideSearch,
   LucideShare2,
+  LucideX,
 } from '@lucide/angular';
 import { todayIso } from '../../core/estimates/estimate';
 import { I18nService } from '../../core/i18n/i18n.service';
@@ -47,11 +50,18 @@ import { fold } from '../../core/clients/client';
 import { FormAlert } from '../../shared/ui/form-alert';
 import { CatalogProductDetail } from './product-detail';
 import { DEFAULT_PAGE_SIZE, Paginator, pageSlice } from '../../shared/ui/paginator';
+import { EmptyState } from '../../shared/ui/empty-state';
+import { ListSkeleton } from '../../shared/ui/list-skeleton';
 
 /** Pick the products and download or share the catalog PDF, with or without prices. */
 @Component({
   selector: 'app-catalog-page',
   imports: [
+    LucideX,
+    LucidePlus,
+    LucidePackage,
+    ListSkeleton,
+    EmptyState,
     NgOptimizedImage,
     RouterLink,
     LucideChevronRight,
@@ -158,6 +168,12 @@ export class CatalogPage {
       else next.add(p.id);
       return next;
     });
+  }
+
+  /** Clears the search and the category, so every product shows again. */
+  protected clearFilters(): void {
+    this.search.set('');
+    this.category.set('');
   }
 
   /** Checks or unchecks the products shown by the current search. */

@@ -44,25 +44,24 @@
 
     @if (invoices(); as all) {
       @if (all.length === 0) {
-        <div class="px-6 py-14 text-center">
-          <span
-            class="mx-auto grid size-12 place-items-center rounded-full bg-brand-50 text-brand-600"
-          >
-            <svg lucideReceipt class="size-6" aria-hidden="true"></svg>
-          </span>
-          <h2 class="mt-4 text-lg font-semibold text-ink">{{ t().invoices.emptyTitle }}</h2>
-          <p class="mx-auto mt-1.5 max-w-[46ch] text-[0.9375rem] leading-relaxed text-ink-muted">
-            {{ t().invoices.emptyBody }}
-          </p>
-          <a routerLink="new" class="btn-primary mt-6">
+        <app-empty-state [heading]="t().invoices.emptyTitle" [body]="t().invoices.emptyBody">
+          <svg icon lucideReceipt class="size-6" aria-hidden="true"></svg>
+          <a actions routerLink="new" class="btn-primary">
             <svg lucidePlus class="size-[1.125rem]" aria-hidden="true"></svg>
             {{ t().invoices.new }}
           </a>
-        </div>
+        </app-empty-state>
       } @else if (shown().length === 0) {
-        <p class="px-6 py-10 text-center text-[0.9375rem] text-ink-muted">
-          {{ t().invoices.noMatches }}
-        </p>
+        <app-empty-state
+          kind="no-match"
+          [heading]="t().invoices.noMatches"
+          [body]="t().lists.checkSpelling"
+        >
+          <button actions type="button" class="btn-ghost" (click)="setSearch('')">
+            <svg lucideX class="size-4" aria-hidden="true"></svg>
+            {{ t().lists.clearSearch }}
+          </button>
+        </app-empty-state>
       } @else {
         @if (markedShown().length; as n) {
           <div
@@ -179,10 +178,7 @@
         />
       }
     } @else {
-      <p class="flex items-center gap-2.5 px-6 py-10 text-ink-muted" role="status">
-        <svg lucideLoaderCircle class="size-4 animate-spin" aria-hidden="true"></svg>
-        {{ t().invoices.loading }}
-      </p>
+      <app-list-skeleton [label]="t().invoices.loading" [check]="true" [badge]="true" />
     }
   </section>
 }

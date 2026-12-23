@@ -6,6 +6,7 @@ import {
   provideClientsServiceMock,
   testClient,
 } from '../../../testing/clients-service.mock';
+import { axeViolations } from '../../../testing/axe';
 import { buttonByText } from '../../../testing/dom';
 import { useLanguage } from '../../../testing/setup';
 import { ClientsPage } from './clients-page';
@@ -46,6 +47,35 @@ describe('ClientsPage', () => {
     input.dispatchEvent(new Event('input'));
     harness.fixture.detectChanges();
   }
+
+  it('passes axe while loading, with clients, with no matches and when empty', async () => {
+    const mock = createClientsServiceMock([bodega, habana, tree]);
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([{ path: 'clients', component: ClientsPage }], withComponentInputBinding()),
+        provideClientsServiceMock(mock),
+      ],
+    });
+    useLanguage('en');
+    mock.clients.set(undefined);
+    harness = await RouterTestingHarness.create('/clients');
+    page = harness.routeNativeElement as HTMLElement;
+    expect(page.querySelector('app-list-skeleton')).not.toBeNull();
+    expect(await axeViolations(page)).toEqual([]);
+
+    mock.clients.set([bodega, habana, tree]);
+    harness.fixture.detectChanges();
+    expect(await axeViolations(page)).toEqual([]);
+
+    search('zzz');
+    expect(page.textContent).toContain('No client matches');
+    expect(await axeViolations(page)).toEqual([]);
+
+    mock.clients.set([]);
+    harness.fixture.detectChanges();
+    expect(page.textContent).toContain('No clients yet');
+    expect(await axeViolations(page)).toEqual([]);
+  });
 
   it('lists the clients with location, phone and status', async () => {
     await open('/clients');

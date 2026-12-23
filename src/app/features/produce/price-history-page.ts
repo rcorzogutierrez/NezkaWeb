@@ -20,11 +20,15 @@ import { ProduceService } from '../../core/produce/produce.service';
 import { priceText } from '../../core/products/product';
 import { FormAlert } from '../../shared/ui/form-alert';
 import { DEFAULT_PAGE_SIZE, Paginator, pageSlice } from '../../shared/ui/paginator';
+import { EmptyState } from '../../shared/ui/empty-state';
+import { ListSkeleton } from '../../shared/ui/list-skeleton';
 
 /** Every price change of the fresh produce, newest first (`/price-history`). */
 @Component({
   selector: 'app-price-history-page',
   imports: [
+    ListSkeleton,
+    EmptyState,
     NgTemplateOutlet,
     RouterLink,
     LucideDownload,

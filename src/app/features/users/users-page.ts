@@ -17,11 +17,13 @@ import { FormAlert } from '../../shared/ui/form-alert';
 import { DEFAULT_PAGE_SIZE, Paginator, pageSlice } from '../../shared/ui/paginator';
 import { type Notice, NoticeService } from '../../shared/ui/notice.service';
 import { StatusBadge } from '../../shared/ui/status-badge';
+import { ListSkeleton } from '../../shared/ui/list-skeleton';
 
 /** Admin-only list of the people who can sign in. */
 @Component({
   selector: 'app-users-page',
   imports: [
+    ListSkeleton,
     RouterLink,
     LucideLoaderCircle,
     LucideMail,

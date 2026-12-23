@@ -26,6 +26,9 @@ import {
   LucideMessageCircle,
   LucidePencil,
   LucideShare2,
+  LucideArrowRight,
+  LucideTag,
+  LucideX,
 } from '@lucide/angular';
 import { displayDate, todayIso } from '../../core/estimates/estimate';
 import { I18nService } from '../../core/i18n/i18n.service';
@@ -51,6 +54,8 @@ import { whatsappMessages } from '../../core/produce/whatsapp';
 import { formatMoney } from '../../core/products/product';
 import { FormAlert } from '../../shared/ui/form-alert';
 import { DEFAULT_PAGE_SIZE, Paginator, pageSlice } from '../../shared/ui/paginator';
+import { EmptyState } from '../../shared/ui/empty-state';
+import { ListSkeleton } from '../../shared/ui/list-skeleton';
 
 /** Where the items marked to send their photos wait, so a reload of the tab keeps them. */
 const MARKED_KEY = 'nezka.priceList.sendPhotos';
@@ -63,6 +68,11 @@ const MARKED_KEY = 'nezka.priceList.sendPhotos';
 @Component({
   selector: 'app-price-list-page',
   imports: [
+    LucideX,
+    LucideTag,
+    LucideArrowRight,
+    ListSkeleton,
+    EmptyState,
     RouterLink,
     LucideCalendar,
     LucideCamera,

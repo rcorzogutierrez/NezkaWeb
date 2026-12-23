@@ -51,6 +51,8 @@ import { StockDialog } from './stock-dialog';
 import { StockExport } from './stock-export';
 import { stockListScope } from '../../core/pdf/stock-list';
 import { daysAgo, importSpan } from './inventory-text';
+import { EmptyState } from '../../shared/ui/empty-state';
+import { ListSkeleton } from '../../shared/ui/list-skeleton';
 
 type Row =
   | { readonly kind: 'group'; readonly category: ProduceCategory }
@@ -60,6 +62,8 @@ type Row =
 @Component({
   selector: 'app-inventory-page',
   imports: [
+    ListSkeleton,
+    EmptyState,
     RouterLink,
     LucideArrowUpDown,
     LucideCamera,

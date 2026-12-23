@@ -22,11 +22,15 @@ import { FormAlert } from '../../shared/ui/form-alert';
 import { DEFAULT_PAGE_SIZE, Paginator, pageSlice } from '../../shared/ui/paginator';
 import { signedQty, whenText } from './inventory-text';
 import { MoveKindBadge } from './stock-badges';
+import { EmptyState } from '../../shared/ui/empty-state';
+import { ListSkeleton } from '../../shared/ui/list-skeleton';
 
 /** Everything that came in and went out, newest first (`/inventory/moves`). */
 @Component({
   selector: 'app-moves-page',
   imports: [
+    ListSkeleton,
+    EmptyState,
     RouterLink,
     LucideArrowLeft,
     LucideDownload,

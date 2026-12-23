@@ -111,20 +111,19 @@
   </div>
 
   @if (history.isLoading()) {
-    <p class="flex items-center gap-2.5 px-5 py-10 text-ink-muted" role="status">
-      <svg lucideLoaderCircle class="size-4 animate-spin" aria-hidden="true"></svg>
-      {{ t().produce.historyPage.loading }}
-    </p>
+    <app-list-skeleton [label]="t().produce.historyPage.loading" />
   } @else if (history.error()) {
     <app-form-alert class="m-5 block">{{ t().produce.historyPage.failed }}</app-form-alert>
   } @else if (shown().length === 0) {
-    <div class="px-6 py-12 text-center" role="status">
-      <p class="text-[0.9375rem] font-semibold text-ink">{{ t().produce.historyPage.empty }}</p>
-      <p class="mt-1 text-sm text-ink-muted">{{ t().produce.historyPage.emptyHint }}</p>
-      <a routerLink="/produce" class="link mt-3 inline-flex min-h-11 items-center font-semibold">
+    <app-empty-state
+      kind="no-match"
+      [heading]="t().produce.historyPage.empty"
+      [body]="t().produce.historyPage.emptyHint"
+    >
+      <a actions routerLink="/produce" class="btn-ghost">
         {{ t().produce.priceHistory.back }}
       </a>
-    </div>
+    </app-empty-state>
   } @else {
     <div #list tabindex="-1" class="scroll-mt-4 overflow-x-auto outline-hidden">
       <table class="w-full text-left text-[0.9375rem]">

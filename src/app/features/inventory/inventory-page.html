@@ -47,7 +47,9 @@
 @if (loadFailed()) {
   <app-form-alert class="mt-6 block">{{ t().inventory.loadFailed }}</app-form-alert>
 } @else if (loading()) {
-  <p class="mt-8 text-ink-muted" role="status">{{ t().home.loading }}</p>
+  <section class="mt-6 overflow-hidden rounded-2xl border border-line bg-white">
+    <app-list-skeleton [label]="t().inventory.loading" [badge]="true" />
+  </section>
 } @else if (all().length === 0) {
   <section class="mt-6 rounded-2xl border border-line bg-white px-6 py-14 text-center">
     <span
@@ -167,13 +169,16 @@
     </div>
 
     @if (rows().length === 0) {
-      <div class="px-6 py-12 text-center" role="status">
-        <p class="text-[0.9375rem] text-ink-muted">{{ t().produce.noMatches }}</p>
-        <button type="button" class="btn-ghost mt-3" (click)="clearFilters()">
+      <app-empty-state
+        kind="no-match"
+        [heading]="t().produce.noMatches"
+        [body]="t().lists.checkFilters"
+      >
+        <button actions type="button" class="btn-ghost" (click)="clearFilters()">
           <svg lucideX class="size-4" aria-hidden="true"></svg>
           {{ t().produce.clearFilters }}
         </button>
-      </div>
+      </app-empty-state>
     } @else {
       <div #list tabindex="-1" class="scroll-mt-4 overflow-x-auto outline-hidden">
         <table class="w-full text-left text-[0.9375rem]">

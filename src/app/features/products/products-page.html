@@ -490,32 +490,24 @@
 
     @if (products(); as all) {
       @if (all.length === 0) {
-        <div class="px-6 py-14 text-center">
-          <span
-            class="mx-auto grid size-12 place-items-center rounded-full bg-brand-50 text-brand-600"
-          >
-            <svg lucidePackage class="size-6" aria-hidden="true"></svg>
-          </span>
-          <h2 class="mt-4 text-lg font-semibold text-ink">{{ t().products.emptyTitle }}</h2>
-          <p class="mx-auto mt-1.5 max-w-[46ch] text-[0.9375rem] leading-relaxed text-ink-muted">
-            {{ t().products.emptyBody }}
-          </p>
-          <a routerLink="new" class="btn-primary mt-6">
+        <app-empty-state [heading]="t().products.emptyTitle" [body]="t().products.emptyBody">
+          <svg icon lucidePackage class="size-6" aria-hidden="true"></svg>
+          <a actions routerLink="new" class="btn-primary">
             <svg lucidePlus class="size-[1.125rem]" aria-hidden="true"></svg>
             {{ t().products.new }}
           </a>
-        </div>
+        </app-empty-state>
       } @else if (shown().length === 0) {
-        <div class="px-6 py-12 text-center" role="status">
-          <h2 class="text-lg font-semibold text-ink">{{ t().products.noMatchesTitle }}</h2>
-          <p class="mx-auto mt-1.5 max-w-[46ch] text-[0.9375rem] text-ink-muted">
-            {{ t().products.noMatchesBody(search().trim()) }}
-          </p>
-          <button type="button" class="btn-ghost mt-4" (click)="clear()">
+        <app-empty-state
+          kind="no-match"
+          [heading]="t().products.noMatchesTitle"
+          [body]="t().products.noMatchesBody(search().trim())"
+        >
+          <button actions type="button" class="btn-ghost" (click)="clear()">
             <svg lucideX class="size-4" aria-hidden="true"></svg>
             {{ t().products.clearFilters }}
           </button>
-        </div>
+        </app-empty-state>
       } @else {
         <div
           class="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-line px-4 py-2 sm:px-5"
@@ -689,21 +681,7 @@
         />
       }
     } @else {
-      <div aria-busy="true">
-        <p class="sr-only" role="status">{{ t().products.loading }}</p>
-        <ul class="divide-y divide-line" aria-hidden="true">
-          @for (row of skeletonRows; track row) {
-            <li class="flex items-center gap-4 px-4 py-3">
-              <div class="size-14 shrink-0 animate-pulse rounded-lg bg-canvas"></div>
-              <div class="flex-1 space-y-2">
-                <div class="h-3.5 w-56 max-w-full animate-pulse rounded bg-line"></div>
-                <div class="h-3 w-32 max-w-full animate-pulse rounded bg-canvas"></div>
-              </div>
-              <div class="h-3.5 w-16 animate-pulse rounded bg-canvas"></div>
-            </li>
-          }
-        </ul>
-      </div>
+      <app-list-skeleton [label]="t().products.loading" [rows]="6" [photo]="true" />
     }
   </section>
 }
