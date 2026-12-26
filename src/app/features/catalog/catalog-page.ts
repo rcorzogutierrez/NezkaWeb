@@ -10,7 +10,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { NgOptimizedImage } from '@angular/common';
+import { ProductThumb } from '../../shared/ui/product-thumb';
 import { RouterLink } from '@angular/router';
 import {
   LucideChevronRight,
@@ -62,7 +62,7 @@ import { ListSkeleton } from '../../shared/ui/list-skeleton';
     LucidePackage,
     ListSkeleton,
     EmptyState,
-    NgOptimizedImage,
+    ProductThumb,
     RouterLink,
     LucideChevronRight,
     LucideExternalLink,

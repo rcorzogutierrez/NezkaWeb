@@ -304,9 +304,11 @@
                       [class.opacity-50]="!isIncluded(p)"
                     >
                       @if (p.photoUrl) {
-                        <div class="relative size-10">
-                          <img [ngSrc]="p.photoUrl" alt="" fill class="object-contain" />
-                        </div>
+                        <app-product-thumb
+                          class="size-10"
+                          [thumb]="p.photoThumb"
+                          [url]="p.photoUrl"
+                        />
                       } @else {
                         <svg
                           lucideImageOff
