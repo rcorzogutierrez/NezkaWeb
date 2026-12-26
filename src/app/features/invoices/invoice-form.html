@@ -368,9 +368,11 @@
                       class="grid size-9 shrink-0 place-items-center overflow-hidden rounded-md border border-line bg-white"
                     >
                       @if (p.photoUrl) {
-                        <span class="relative size-8">
-                          <img [ngSrc]="p.photoUrl" alt="" fill class="object-contain" />
-                        </span>
+                        <app-product-thumb
+                          class="size-8"
+                          [thumb]="p.photoThumb"
+                          [url]="p.photoUrl"
+                        />
                       } @else {
                         <svg lucideImageOff class="size-4 text-ink-subtle" aria-hidden="true"></svg>
                       }
@@ -556,10 +558,12 @@
                       <div
                         class="grid size-12 place-items-center overflow-hidden rounded-lg border border-line bg-white"
                       >
-                        @if (photoOf(d.line); as src) {
-                          <div class="relative size-10">
-                            <img [ngSrc]="src" alt="" fill class="object-contain" />
-                          </div>
+                        @if (photoOf(d.line); as photo) {
+                          <app-product-thumb
+                            class="size-10"
+                            [thumb]="photo.photoThumb"
+                            [url]="photo.photoUrl"
+                          />
                         } @else {
                           <svg
                             lucideImageOff

@@ -10,7 +10,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { NgOptimizedImage } from '@angular/common';
+import { ProductThumb } from '../../shared/ui/product-thumb';
 import {
   FormField,
   FormRoot,
@@ -152,7 +152,7 @@ const MAX_OPTIONS = 40;
     WeightSummary,
     FormField,
     FormRoot,
-    NgOptimizedImage,
+    ProductThumb,
     RouterLink,
     LucideArrowLeft,
     LucideCheck,
@@ -239,8 +239,10 @@ export class InvoiceForm {
     return linkLines([line], this.liveProducts.products() ?? [])[0].productId;
   }
 
-  protected photoOf(line: EstimateLine): string {
-    return this.productsById().get(this.productIdOf(line))?.photoUrl ?? '';
+  /** The product's photo for a line, or null when it has none. */
+  protected photoOf(line: EstimateLine): Pick<Product, 'photoThumb' | 'photoUrl'> | null {
+    const p = this.productsById().get(this.productIdOf(line));
+    return p && (p.photoThumb || p.photoUrl) ? p : null;
   }
 
   /** Nezka lines first, then produce, with a heading row where each group starts. */

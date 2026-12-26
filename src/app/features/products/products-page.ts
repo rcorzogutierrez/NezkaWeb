@@ -8,7 +8,7 @@ import {
   resource,
   signal,
 } from '@angular/core';
-import { NgOptimizedImage } from '@angular/common';
+import { ProductThumb } from '../../shared/ui/product-thumb';
 import { Router, RouterLink } from '@angular/router';
 import {
   LucideBarcode,
@@ -83,7 +83,7 @@ const SKIPPED_CODES_KEY = 'nezka.qbCodes.skipped';
   imports: [
     ListSkeleton,
     EmptyState,
-    NgOptimizedImage,
+    ProductThumb,
     RouterLink,
     LucideBarcode,
     LucideChevronDown,
