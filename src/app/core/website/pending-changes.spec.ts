@@ -25,6 +25,18 @@ describe('pendingChanges', () => {
     });
   });
 
+  it('says the product page changed when its texts, allergens or extra photos do', () => {
+    const { changes } = pendingChanges(
+      published,
+      [{ ...mango, allergens: ['milk'] }, { ...guava, photoCaseUrl: 'https://x/c.webp' }, jam],
+      true,
+    );
+    expect(changes).toEqual([
+      { kind: 'changed', ref: '12', description: 'Mango Pulp', fields: [{ field: 'page' }] },
+      { kind: 'changed', ref: '13', description: 'Guava Paste', fields: [{ field: 'page' }] },
+    ]);
+  });
+
   it('lists each published field that changed, with before and after', () => {
     const { changes } = pendingChanges(
       published,

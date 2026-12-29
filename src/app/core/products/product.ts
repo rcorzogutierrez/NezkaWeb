@@ -15,6 +15,11 @@ export const PRODUCT_TEXT_FIELDS = [
   'qtyPerPallet',
   'notes',
   'category',
+  /** Short description for the product's page on the public website, in Spanish and English. */
+  'webDescriptionEs',
+  'webDescriptionEn',
+  /** Ingredients exactly as printed on the pack, for the website. */
+  'ingredients',
 ] as const;
 
 export type ProductTextField = (typeof PRODUCT_TEXT_FIELDS)[number];
@@ -36,7 +41,35 @@ export type ProductData = Record<ProductTextField, string> & {
   sizeValue: number;
   sizeUnit: SizeKind;
   active: boolean;
+  /** What the pack says it contains, for the website (codes from `ALLERGENS`, in that order). */
+  allergens: readonly Allergen[];
 };
+
+/**
+ * The major food allergens of US labels (FALCPA + sesame), in the order they are shown. The
+ * website and `firestore.rules` use the same codes.
+ */
+export const ALLERGENS = [
+  'milk',
+  'egg',
+  'wheat',
+  'soy',
+  'peanut',
+  'treeNut',
+  'sesame',
+  'fish',
+  'shellfish',
+] as const;
+export type Allergen = (typeof ALLERGENS)[number];
+
+export function isAllergen(value: unknown): value is Allergen {
+  return (ALLERGENS as readonly unknown[]).includes(value);
+}
+
+/** Known codes only, without repeats, in the order of `ALLERGENS`. */
+export function cleanAllergens(values: readonly unknown[]): Allergen[] {
+  return ALLERGENS.filter((a) => values.includes(a));
+}
 
 /** Units a weight can be typed in. */
 export const WEIGHT_UNITS = ['lb', 'oz', 'kg', 'g'] as const;
@@ -55,8 +88,35 @@ export interface ProductPhoto {
   readonly photoThumb: string;
 }
 
+/** The two extra photos that only the website shows: the back of the pack and the case. */
+export const EXTRA_PHOTOS = ['back', 'case'] as const;
+export type ExtraPhoto = (typeof EXTRA_PHOTOS)[number];
+
+/** Path in Storage and URL of each extra photo; empty strings when there is none. */
+export interface ProductExtraPhotos {
+  readonly photoBackPath: string;
+  readonly photoBackUrl: string;
+  readonly photoCasePath: string;
+  readonly photoCaseUrl: string;
+}
+
+export const NO_EXTRA_PHOTOS: ProductExtraPhotos = {
+  photoBackPath: '',
+  photoBackUrl: '',
+  photoCasePath: '',
+  photoCaseUrl: '',
+};
+
+export const EXTRA_PHOTO_FIELDS = {
+  back: { path: 'photoBackPath', url: 'photoBackUrl' },
+  case: { path: 'photoCasePath', url: 'photoCaseUrl' },
+} as const satisfies Record<
+  ExtraPhoto,
+  { path: keyof ProductExtraPhotos; url: keyof ProductExtraPhotos }
+>;
+
 /** Document `products/{id}`: an item of the catalog that can be quoted. */
-export interface Product extends Readonly<ProductData>, ProductPhoto {
+export interface Product extends Readonly<ProductData>, ProductPhoto, ProductExtraPhotos {
   readonly id: string;
   readonly createdAt?: Timestamp;
   readonly updatedAt?: Timestamp;
@@ -75,6 +135,9 @@ export const PRODUCT_MAX_LENGTH: Record<ProductTextField, number> = {
   qtyPerPallet: 40,
   notes: 2000,
   category: CATEGORY_MAX_LENGTH,
+  webDescriptionEs: 300,
+  webDescriptionEn: 300,
+  ingredients: 2000,
 };
 
 export const MAX_PRICE = 1_000_000;
@@ -93,6 +156,7 @@ export function emptyProduct(): ProductData {
     sizeValue: 0,
     sizeUnit: '',
     active: true,
+    allergens: [],
   };
 }
 
@@ -117,6 +181,11 @@ export function toProduct(id: string, data: Record<string, unknown>): Product {
     photoPath: typeof data['photoPath'] === 'string' ? data['photoPath'] : '',
     photoUrl: typeof data['photoUrl'] === 'string' ? data['photoUrl'] : '',
     photoThumb: typeof data['photoThumb'] === 'string' ? data['photoThumb'] : '',
+    allergens: Array.isArray(data['allergens']) ? cleanAllergens(data['allergens']) : [],
+    photoBackPath: typeof data['photoBackPath'] === 'string' ? data['photoBackPath'] : '',
+    photoBackUrl: typeof data['photoBackUrl'] === 'string' ? data['photoBackUrl'] : '',
+    photoCasePath: typeof data['photoCasePath'] === 'string' ? data['photoCasePath'] : '',
+    photoCaseUrl: typeof data['photoCaseUrl'] === 'string' ? data['photoCaseUrl'] : '',
     createdAt: data['createdAt'] as Timestamp | undefined,
     updatedAt: data['updatedAt'] as Timestamp | undefined,
   };
@@ -138,6 +207,7 @@ export function normalizeProduct(data: ProductData): ProductData {
     sizeValue: data.sizeValue > 0 ? Math.round(data.sizeValue * 10_000) / 10_000 : 0,
     sizeUnit: data.sizeUnit,
     active: data.active,
+    allergens: cleanAllergens(data.allergens),
   };
 }
 
@@ -175,6 +245,7 @@ export function replaceProduct(current: ProductData, incoming: ProductData): Pro
       ? { sizeValue: incoming.sizeValue, sizeUnit: incoming.sizeUnit }
       : { sizeValue: current.sizeValue, sizeUnit: current.sizeUnit }),
     active: incoming.active,
+    allergens: incoming.allergens.length ? incoming.allergens : current.allergens,
   };
 }
 

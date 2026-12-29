@@ -166,6 +166,7 @@ describe('ProductForm previous / next', () => {
       expect.objectContaining({ description: 'Mango Pulp 2' }),
       { kind: 'keep' },
       list[1],
+      { back: { kind: 'keep' }, case: { kind: 'keep' } },
     );
     expect(router.url).toBe('/products/c');
     expect(page().textContent).toContain('Mango Pulp 2');

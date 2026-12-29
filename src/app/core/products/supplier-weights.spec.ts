@@ -1,4 +1,4 @@
-import { emptyProduct, type Product } from './product';
+import { NO_EXTRA_PHOTOS, emptyProduct, type Product } from './product';
 import { pendingSupplierWeights, unmatchedSupplierRows } from './supplier-weights';
 
 const product = (ref: string, extra: Partial<Product> = {}): Product => ({
@@ -9,6 +9,7 @@ const product = (ref: string, extra: Partial<Product> = {}): Product => ({
   photoPath: '',
   photoUrl: '',
   photoThumb: '',
+  ...NO_EXTRA_PHOTOS,
   ...extra,
 });
 

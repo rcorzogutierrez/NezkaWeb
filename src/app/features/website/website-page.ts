@@ -102,6 +102,7 @@ export class WebsitePage {
         return value === null ? pending.noPrice : formatMoney(value);
       }
       case 'photo':
+      case 'page':
         return '';
       default:
         return change[side] || pending.empty;

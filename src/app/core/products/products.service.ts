@@ -7,8 +7,12 @@ import { photoThumb } from './photo';
 import type { SizeKind } from './size';
 import {
   PRODUCTS_COLLECTION,
+  EXTRA_PHOTOS,
+  EXTRA_PHOTO_FIELDS,
+  type ExtraPhoto,
   type Product,
   type ProductData,
+  type ProductExtraPhotos,
   type ProductPhoto,
   compareRefs,
   normalizeProduct,
@@ -18,6 +22,9 @@ import {
 
 /** What to do with the photo when saving: keep it, replace it with a new file, or remove it. */
 export type PhotoChange = { kind: 'keep' } | { kind: 'replace'; file: Blob } | { kind: 'remove' };
+
+/** Changes to the extra photos (back, case) that only the website shows; absent = keep. */
+export type ExtraPhotoChanges = Partial<Record<ExtraPhoto, PhotoChange>>;
 
 /** The product catalog in Firestore, with photos in Storage. */
 @Service()
@@ -111,7 +118,8 @@ export class ProductsService {
     id: string | undefined,
     data: ProductData,
     photo: PhotoChange,
-    current?: ProductPhoto,
+    current?: ProductPhoto & Partial<ProductExtraPhotos>,
+    extras: ExtraPhotoChanges = {},
   ) {
     const { db, collection, doc, setDoc, updateDoc, serverTimestamp } = await this.firestore.load();
     const ref = id ? doc(db, PRODUCTS_COLLECTION, id) : doc(collection(db, PRODUCTS_COLLECTION));
@@ -125,9 +133,26 @@ export class ProductsService {
     if (photo.kind === 'replace') next = await this.upload(ref.id, photo.file);
     if (photo.kind === 'remove') next = { photoPath: '', photoUrl: '', photoThumb: '' };
 
+    // The extra photos: only the ones that change are written; no thumbnail (only the web uses them).
+    const extraValues: Partial<Record<keyof ProductExtraPhotos, string>> = {};
+    const oldExtraPaths: string[] = [];
+    for (const which of EXTRA_PHOTOS) {
+      const change = extras[which];
+      if (!change || change.kind === 'keep') continue;
+      const fields = EXTRA_PHOTO_FIELDS[which];
+      const old = current?.[fields.path] ?? '';
+      let path = '';
+      let url = '';
+      if (change.kind === 'replace') ({ path, url } = await this.uploadFile(ref.id, change.file));
+      extraValues[fields.path] = path;
+      extraValues[fields.url] = url;
+      if (old && old !== path) oldExtraPaths.push(old);
+    }
+
     const values = {
       ...normalizeProduct(data),
       ...next,
+      ...extraValues,
       updatedAt: serverTimestamp(),
       updatedBy: uid,
     };
@@ -138,6 +163,7 @@ export class ProductsService {
     if (photo.kind !== 'keep' && current?.photoPath && current.photoPath !== next.photoPath) {
       await this.deleteFile(current.photoPath);
     }
+    for (const old of oldExtraPaths) await this.deleteFile(old);
     return ref.id;
   }
 
@@ -244,10 +270,18 @@ export class ProductsService {
   async remove(product: Product): Promise<void> {
     const { db, doc, deleteDoc } = await this.firestore.load();
     await deleteDoc(doc(db, PRODUCTS_COLLECTION, product.id));
-    if (product.photoPath) await this.deleteFile(product.photoPath);
+    for (const path of [product.photoPath, product.photoBackPath, product.photoCasePath]) {
+      if (path) await this.deleteFile(path);
+    }
   }
 
   private async upload(productId: string, file: Blob): Promise<ProductPhoto> {
+    const { path, url } = await this.uploadFile(productId, file);
+    const thumb = await photoThumb(file).catch(() => '');
+    return { photoPath: path, photoUrl: url, photoThumb: thumb };
+  }
+
+  private async uploadFile(productId: string, file: Blob): Promise<{ path: string; url: string }> {
     const { storage, ref, uploadBytes, getDownloadURL } = await this.storage.load();
     const ext = file.type === 'image/webp' ? 'webp' : file.type === 'image/png' ? 'png' : 'jpg';
     const path = `${PRODUCTS_COLLECTION}/${productId}/${crypto.randomUUID()}.${ext}`;
@@ -256,8 +290,7 @@ export class ProductsService {
       contentType: file.type || 'image/jpeg',
       cacheControl: 'public, max-age=31536000, immutable',
     });
-    const thumb = await photoThumb(file).catch(() => '');
-    return { photoPath: path, photoUrl: await getDownloadURL(target), photoThumb: thumb };
+    return { path, url: await getDownloadURL(target) };
   }
 
   /** A file that is already gone is not an error. */

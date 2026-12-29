@@ -346,6 +346,48 @@ describe('products', () => {
     );
   });
 
+  it('accepts the website texts, allergens from the list and two extra photos', async () => {
+    await assertSucceeds(
+      setDoc(
+        doc(as('beto'), 'products/web1'),
+        product('beto', {
+          webDescriptionEs: 'Galleta wafer rellena de crema de fresa.',
+          webDescriptionEn: 'Wafer cookie filled with strawberry cream.',
+          ingredients: 'Harina de trigo, azúcar, aceite vegetal.',
+          allergens: ['wheat', 'soy', 'milk'],
+          photoBackPath: 'products/web1/b.webp',
+          photoBackUrl: STORAGE_URL,
+          photoCasePath: '',
+          photoCaseUrl: '',
+        }),
+      ),
+    );
+    await assertFails(
+      setDoc(doc(as('beto'), 'products/x'), product('beto', { allergens: ['gluten'] })),
+    );
+    await assertFails(
+      setDoc(doc(as('beto'), 'products/x'), product('beto', { allergens: 'milk' })),
+    );
+    await assertFails(
+      setDoc(doc(as('beto'), 'products/x'), product('beto', { webDescriptionEs: 'x'.repeat(301) })),
+    );
+    await assertFails(
+      setDoc(
+        doc(as('beto'), 'products/x'),
+        product('beto', {
+          photoCasePath: 'products/x/c.webp',
+          photoCaseUrl: 'https://example.com/c.webp',
+        }),
+      ),
+    );
+    await assertFails(
+      setDoc(
+        doc(as('beto'), 'products/x'),
+        product('beto', { photoBackPath: 'users/ana/b.webp', photoBackUrl: '' }),
+      ),
+    );
+  });
+
   it('accepts a weight per case in lb, oz, kg or g, and nothing else', async () => {
     await assertSucceeds(
       setDoc(

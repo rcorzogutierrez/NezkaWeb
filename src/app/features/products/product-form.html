@@ -164,6 +164,93 @@
               <app-form-alert>{{ t().products.form.photoErrors[code] }}</app-form-alert>
             }
           </div>
+          <!-- The two extra photos: only the product's page on the website shows them. -->
+          <div class="mt-3" role="group" aria-labelledby="extra-photos-label">
+            <p id="extra-photos-label" class="sr-only">{{ t().products.form.extraPhotos }}</p>
+            <div class="grid grid-cols-2 gap-2">
+              @for (which of extraPhotos; track which) {
+                <div class="flex min-w-0 flex-col gap-1">
+                  <input
+                    [id]="'product-photo-' + which"
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    class="peer sr-only"
+                    aria-describedby="extra-photos-hint"
+                    [disabled]="!!extraBusy()"
+                    (change)="pickExtra(which, $event)"
+                  />
+                  <label
+                    [for]="'product-photo-' + which"
+                    class="relative grid h-[4.5rem] cursor-pointer place-items-center content-center gap-0.5 overflow-hidden rounded-lg border text-center text-xs text-ink-muted transition-colors peer-focus-visible:ring-3 peer-focus-visible:ring-brand-600/40 hover:border-brand-600 max-lg:h-24 max-lg:text-sm"
+                    [class]="
+                      extraPreview()[which]
+                        ? 'border-solid border-line bg-white'
+                        : 'border-dashed border-line-strong bg-canvas/60'
+                    "
+                  >
+                    @if (extraPreview()[which]; as src) {
+                      <!-- A blob: preview or a Storage URL of any size; NgOptimizedImage does not fit. -->
+                      <!-- eslint-disable @angular-eslint/template/prefer-ngsrc -->
+                      <img
+                        [src]="src"
+                        [alt]="t().products.form.extraPhotoOf(t().products.form.extraNames[which])"
+                        class="absolute inset-0 size-full object-contain p-1"
+                      />
+                      <!-- eslint-enable @angular-eslint/template/prefer-ngsrc -->
+                      <span class="sr-only">{{ t().products.form.changePhoto }}</span>
+                    } @else {
+                      <svg
+                        lucideImagePlus
+                        class="mx-auto size-[1.125rem] text-ink-subtle"
+                        aria-hidden="true"
+                      ></svg>
+                      <span class="font-semibold text-ink">{{
+                        t().products.form.extraNames[which]
+                      }}</span>
+                      <span>{{ t().products.form.addExtra }}</span>
+                    }
+                    @if (extraBusy() === which) {
+                      <span
+                        class="absolute inset-0 grid place-items-center bg-white/80"
+                        role="status"
+                      >
+                        <svg
+                          lucideLoaderCircle
+                          class="size-5 animate-spin text-brand-700"
+                          aria-hidden="true"
+                        ></svg>
+                        <span class="sr-only">{{ t().products.form.preparingPhoto }}</span>
+                      </span>
+                    }
+                  </label>
+                  @if (extraPreview()[which]) {
+                    <button
+                      type="button"
+                      class="btn-danger-ghost h-8 justify-center px-1 text-xs pointer-coarse:h-11 pointer-coarse:text-sm"
+                      [attr.aria-label]="
+                        t().products.form.removeExtra(t().products.form.extraNames[which])
+                      "
+                      (click)="removeExtra(which)"
+                    >
+                      <svg lucideX class="size-3.5" aria-hidden="true"></svg>
+                      {{ t().products.form.extraNames[which] }}
+                    </button>
+                  }
+                </div>
+              }
+            </div>
+            <p
+              id="extra-photos-hint"
+              class="mt-1.5 text-xs leading-snug text-ink-muted max-lg:text-sm lg:text-center"
+            >
+              {{ t().products.form.extraHint }}
+            </p>
+            <div aria-live="polite" class="mt-2 empty:hidden">
+              @if (extraError(); as code) {
+                <app-form-alert>{{ t().products.form.photoErrors[code] }}</app-form-alert>
+              }
+            </div>
+          </div>
         </section>
 
         <section aria-labelledby="sec-id" class="min-w-0">
@@ -447,6 +534,152 @@
           </p>
         </section>
       </div>
+
+      <section
+        aria-labelledby="sec-web"
+        class="px-5 sm:px-8"
+        [class.py-3]="!webOpen()"
+        [class.py-6]="webOpen()"
+      >
+        <h2 id="sec-web" class="m-0">
+          <button
+            type="button"
+            class="flex min-h-11 w-full cursor-pointer flex-wrap items-center gap-x-3 gap-y-1 rounded-lg text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600"
+            aria-controls="web-fields"
+            [attr.aria-expanded]="webOpen()"
+            (click)="webOpen.set(!webOpen())"
+          >
+            <span class="form-heading m-0">
+              <svg lucideGlobe class="size-4" aria-hidden="true"></svg>
+              {{ t().products.form.sectionWeb }}
+            </span>
+            @if (!webOpen()) {
+              <span
+                class="order-3 flex basis-full flex-wrap items-center gap-x-1.5 text-[0.8125rem] font-normal text-ink-muted sm:order-none sm:basis-auto"
+              >
+                @for (item of webSummary(); track item.key; let last = $last) {
+                  @if (item.done) {
+                    <span class="inline-flex items-center gap-1 font-semibold text-success-700">
+                      <svg lucideCheck class="size-3.5" aria-hidden="true"></svg>
+                      {{ t().products.form.webSummary[item.key] }}
+                    </span>
+                  } @else {
+                    <span>{{
+                      t().products.form.webMissing(t().products.form.webSummary[item.key])
+                    }}</span>
+                  }
+                  @if (!last) {
+                    <span aria-hidden="true">·</span>
+                  }
+                }
+              </span>
+            }
+            <span
+              class="ml-auto inline-flex items-center gap-1.5 text-[0.8125rem] font-semibold text-brand-700"
+            >
+              {{ webOpen() ? t().products.form.webClose : t().products.form.webOpen }}
+              <svg
+                lucideChevronDown
+                class="size-4 transition-transform"
+                [class.rotate-180]="webOpen()"
+                aria-hidden="true"
+              ></svg>
+            </span>
+          </button>
+        </h2>
+        <div id="web-fields" [hidden]="!webOpen()">
+          @if (webOpen()) {
+            <p class="mt-2 mb-4 text-sm text-ink-muted">{{ t().products.form.webNote }}</p>
+            <div class="grid gap-4 sm:grid-cols-2">
+              @for (lang of webLangs; track lang.field) {
+                <div>
+                  <label
+                    [for]="'product-' + lang.field"
+                    class="mb-1.5 block text-sm font-semibold text-ink"
+                  >
+                    {{ t().products.form.webDescription }}
+                    <span
+                      class="ml-1 rounded bg-brand-50 px-1.5 py-px text-[0.6875rem] font-bold text-brand-700"
+                      >{{ lang.badge }}</span
+                    >
+                  </label>
+                  <textarea
+                    [id]="'product-' + lang.field"
+                    rows="4"
+                    [formField]="productForm[lang.field]"
+                    [attr.aria-describedby]="'product-' + lang.field + '-hint'"
+                    class="block w-full resize-y rounded-lg border border-line-strong bg-white px-3.5 py-2 text-[0.9375rem] leading-relaxed text-ink outline-hidden transition-[border-color,box-shadow] duration-150 placeholder:text-ink-subtle focus:border-brand-600 focus:ring-3 focus:ring-brand-600/20 max-sm:text-base"
+                  ></textarea>
+                  <p
+                    [id]="'product-' + lang.field + '-hint'"
+                    class="mt-1.5 flex justify-between gap-3 text-sm text-ink-muted"
+                  >
+                    <span>{{
+                      lang.field === 'webDescriptionEs'
+                        ? t().products.form.webDescriptionEsHint
+                        : t().products.form.webDescriptionEnHint
+                    }}</span>
+                    <span class="shrink-0 tabular-nums">{{
+                      t().products.form.charCount(productForm[lang.field]().value().length, webMax)
+                    }}</span>
+                  </p>
+                </div>
+              }
+            </div>
+            <div class="mt-4">
+              <label for="product-ingredients" class="mb-1.5 block text-sm font-semibold text-ink">
+                {{ t().products.form.ingredients }}
+              </label>
+              <textarea
+                id="product-ingredients"
+                rows="3"
+                [formField]="productForm.ingredients"
+                [placeholder]="t().products.form.ingredientsPlaceholder"
+                aria-describedby="product-ingredients-hint"
+                class="block w-full resize-y rounded-lg border border-line-strong bg-white px-3.5 py-2 text-[0.9375rem] leading-relaxed text-ink outline-hidden transition-[border-color,box-shadow] duration-150 placeholder:text-ink-subtle focus:border-brand-600 focus:ring-3 focus:ring-brand-600/20 max-sm:text-base"
+              ></textarea>
+              <p id="product-ingredients-hint" class="mt-1.5 text-sm text-ink-muted">
+                {{ t().products.form.ingredientsHint }}
+              </p>
+            </div>
+            <div
+              class="mt-4"
+              role="group"
+              aria-labelledby="product-allergens-label"
+              aria-describedby="product-allergens-hint"
+            >
+              <p id="product-allergens-label" class="mb-1.5 text-sm font-semibold text-ink">
+                {{ t().products.form.allergens }}
+              </p>
+              <div class="flex flex-wrap gap-2">
+                @for (code of allergenCodes; track code) {
+                  <button
+                    type="button"
+                    class="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full border px-3 text-sm font-medium transition-colors pointer-coarse:h-11 pointer-coarse:px-3.5 pointer-coarse:text-[0.9375rem]"
+                    [class.border-line-strong]="!hasAllergen(code)"
+                    [class.bg-white]="!hasAllergen(code)"
+                    [class.text-ink]="!hasAllergen(code)"
+                    [class.border-brand-600]="hasAllergen(code)"
+                    [class.bg-brand-50]="hasAllergen(code)"
+                    [class.text-brand-800]="hasAllergen(code)"
+                    [class.font-semibold]="hasAllergen(code)"
+                    [attr.aria-pressed]="hasAllergen(code)"
+                    (click)="toggleAllergen(code)"
+                  >
+                    @if (hasAllergen(code)) {
+                      <svg lucideCheck class="size-3.5" aria-hidden="true"></svg>
+                    }
+                    {{ t().products.form.allergenNames[code] }}
+                  </button>
+                }
+              </div>
+              <p id="product-allergens-hint" class="mt-1.5 text-sm text-ink-muted">
+                {{ t().products.form.allergensHint }}
+              </p>
+            </div>
+          }
+        </div>
+      </section>
 
       <section aria-labelledby="sec-notes" class="px-5 py-6 sm:px-8">
         <h2 id="sec-notes" class="form-heading">
