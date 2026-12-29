@@ -109,6 +109,32 @@ describe('ProductsPage', () => {
     expect(page.textContent).toContain('3 products');
   });
 
+  it('opens a photo on the whole screen straight from the list, without opening the product', async () => {
+    const proto = HTMLDialogElement.prototype as unknown as Record<string, unknown>;
+    // jsdom has no modal dialogs.
+    proto['showModal'] = function (this: HTMLDialogElement) {
+      this.open = true;
+    };
+    try {
+      await open('/products');
+      const router = TestBed.inject(Router);
+      expect(page.querySelector('app-photo-zoom')).toBeNull();
+      // Only products with a photo get the button.
+      expect(rows()[1].querySelector('button[aria-label^="Enlarge"]')).toBeNull();
+      const zoom = rows()[0].querySelector<HTMLButtonElement>('button[aria-label^="Enlarge"]')!;
+      expect(zoom.getAttribute('aria-label')).toBe('Enlarge the photo of Mango Pulp');
+      zoom.click();
+      await harness.fixture.whenStable();
+      const dialog = page.querySelector<HTMLDialogElement>('app-photo-zoom dialog')!;
+      expect(dialog.open).toBe(true);
+      expect(dialog.querySelector('img')?.getAttribute('src')).toBe(mango.photoUrl);
+      expect(dialog.getAttribute('aria-label')).toBe('Photo of Mango Pulp');
+      expect(router.url).toBe('/products');
+    } finally {
+      delete proto['showModal'];
+    }
+  });
+
   it('shows the private cost under the price only when it was loaded (administrators)', async () => {
     const hidden = createProductCostsServiceMock();
     hidden.costs.set(undefined);

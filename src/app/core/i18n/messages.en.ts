@@ -1260,6 +1260,7 @@ export const en: Messages = {
     edit: 'Edit',
     editNamed: (name) => `Edit ${name}`,
     photoOf: (name) => `Photo of ${name}`,
+    zoomPhotoOf: (name) => `Enlarge the photo of ${name}`,
     loading: 'Loading products…',
     loadFailed: 'The catalog could not be loaded. Check your connection and reload the page.',
     showing: (shown, total) =>

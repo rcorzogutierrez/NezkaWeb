@@ -565,12 +565,26 @@
                     [class.opacity-50]="!p.active"
                   >
                     @if (p.photoUrl) {
-                      <app-product-thumb
-                        class="size-12"
-                        [thumb]="p.photoThumb"
-                        [url]="p.photoUrl"
-                        [alt]="t().products.photoOf(p.description)"
-                      />
+                      <button
+                        type="button"
+                        class="group relative z-10 grid size-full cursor-zoom-in place-items-center rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600"
+                        [attr.aria-label]="t().products.zoomPhotoOf(p.description)"
+                        [title]="t().products.zoomPhotoOf(p.description)"
+                        (click)="zoomPhoto(p)"
+                      >
+                        <app-product-thumb
+                          class="size-12"
+                          [thumb]="p.photoThumb"
+                          [url]="p.photoUrl"
+                          alt=""
+                        />
+                        <span
+                          class="absolute right-0.5 bottom-0.5 grid size-5 place-items-center rounded-full border border-line bg-white/95 text-ink-muted shadow-sm group-hover:text-brand-700"
+                          aria-hidden="true"
+                        >
+                          <svg lucideZoomIn class="size-3"></svg>
+                        </span>
+                      </button>
                     } @else {
                       <svg
                         lucideImageOff
@@ -682,4 +696,8 @@
       <app-list-skeleton [label]="t().products.loading" [rows]="6" [photo]="true" />
     }
   </section>
+}
+
+@if (zoomed(); as z) {
+  <app-photo-zoom [src]="z.photoUrl" [alt]="t().products.photoOf(z.description)" />
 }
