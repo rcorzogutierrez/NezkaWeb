@@ -1276,6 +1276,7 @@ export const es = {
     edit: 'Editar',
     editNamed: (name: string) => `Editar ${name}`,
     photoOf: (name: string) => `Foto de ${name}`,
+    zoomPhotoOf: (name: string) => `Ampliar la foto de ${name}`,
     loading: 'Cargando productos…',
     loadFailed: 'No se pudo cargar el catálogo. Revisa tu conexión y recarga la página.',
     showing: (shown: number, total: number) =>

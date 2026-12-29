@@ -1,14 +1,18 @@
 import {
   Component,
   DOCUMENT,
+  afterNextRender,
   computed,
+  Injector,
   inject,
   input,
   linkedSignal,
   resource,
   signal,
+  viewChild,
 } from '@angular/core';
 import { ProductThumb } from '../../shared/ui/product-thumb';
+import { PhotoZoom } from '../../shared/ui/photo-zoom';
 import { Router, RouterLink } from '@angular/router';
 import {
   LucideBarcode,
@@ -25,6 +29,7 @@ import {
   LucideTriangleAlert,
   LucideWeight,
   LucideX,
+  LucideZoomIn,
 } from '@lucide/angular';
 import { displayDate, todayIso } from '../../core/estimates/estimate';
 import { I18nService } from '../../core/i18n/i18n.service';
@@ -84,7 +89,9 @@ const SKIPPED_CODES_KEY = 'nezka.qbCodes.skipped';
     ListSkeleton,
     EmptyState,
     ProductThumb,
+    PhotoZoom,
     RouterLink,
+    LucideZoomIn,
     LucideBarcode,
     LucideChevronDown,
     LucideFileSpreadsheet,
@@ -108,7 +115,11 @@ const SKIPPED_CODES_KEY = 'nezka.qbCodes.skipped';
   templateUrl: './products-page.html',
 })
 export class ProductsPage {
+  /** The product whose photo is open on the whole screen. */
+  protected readonly zoomed = signal<Product | null>(null);
+  private readonly zoom = viewChild(PhotoZoom);
   private readonly router = inject(Router);
+  private readonly injector = inject(Injector);
   private readonly files = inject(PdfService);
   private readonly i18n = inject(I18nService);
   protected readonly t = this.i18n.t;
@@ -504,5 +515,11 @@ export class ProductsPage {
 
   private syncUrl(): void {
     void this.router.navigate([], { queryParams: this.linkParams(), replaceUrl: true });
+  }
+
+  /** Opens a product's photo on the whole screen, straight from the list. */
+  protected zoomPhoto(product: Product): void {
+    this.zoomed.set(product);
+    afterNextRender(() => this.zoom()?.open(), { injector: this.injector });
   }
 }

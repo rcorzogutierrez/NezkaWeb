@@ -52,7 +52,7 @@ interface Point {
     >
       <div
         #stage
-        class="grid size-full touch-none place-items-center overflow-hidden select-none"
+        class="relative size-full touch-none overflow-hidden select-none"
         [class.cursor-zoom-in]="scale() === 1"
         [class.cursor-grab]="scale() > 1"
         (pointerdown)="onPointerDown($event)"
@@ -66,7 +66,7 @@ interface Point {
           [src]="src()"
           [alt]="alt()"
           draggable="false"
-          class="size-full object-contain will-change-transform"
+          class="absolute inset-0 size-full object-contain will-change-transform"
           [style.transform]="transform()"
         />
         <!-- eslint-enable @angular-eslint/template/prefer-ngsrc -->
