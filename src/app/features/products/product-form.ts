@@ -27,9 +27,12 @@ import {
 import { Router, RouterLink } from '@angular/router';
 import {
   LucideArrowLeft,
+  LucideCheck,
+  LucideChevronDown,
   LucideChevronLeft,
   LucideChevronRight,
   LucideDollarSign,
+  LucideGlobe,
   LucideImagePlus,
   LucideLoaderCircle,
   LucideLock,
@@ -52,6 +55,11 @@ import { UnsavedChanges } from '../../core/session/unsaved-changes.service';
 import { rememberOpenRecord } from '../../core/usage/usage.service';
 import { PhotoError, preparePhoto } from '../../core/products/photo';
 import {
+  ALLERGENS,
+  type Allergen,
+  EXTRA_PHOTOS,
+  EXTRA_PHOTO_FIELDS,
+  type ExtraPhoto,
   PRODUCT_MAX_LENGTH,
   PRODUCT_TEXT_FIELDS,
   type Product,
@@ -72,7 +80,11 @@ import {
   withoutUpcPending,
 } from '../../core/products/product';
 import { ProductCostsService } from '../../core/products/product-costs.service';
-import { type PhotoChange, ProductsService } from '../../core/products/products.service';
+import {
+  type ExtraPhotoChanges,
+  type PhotoChange,
+  ProductsService,
+} from '../../core/products/products.service';
 import { canonicalCategory, categoryNames } from '../../core/products/category';
 import { filterProducts, listQueryParams, readListFilter } from '../../core/products/list-filter';
 import { convertWeight, formatWeight } from '../../core/estimates/weight';
@@ -103,6 +115,8 @@ type ProductModel = Record<ProductTextField, string> & {
   /** Unit of the size; with a real unit `size` holds just the number. */
   sizeUnit: SizeKind;
   active: boolean;
+  /** Allergens the pack lists, for the website. */
+  allergens: Allergen[];
   /** Private cost per box, as typed; only administrators see it. Saved apart from the product. */
   cost: string;
 };
@@ -135,6 +149,7 @@ function toModel(p?: Product | null, cost = 0): ProductModel {
     weightUnit: p?.boxWeightUnit ?? 'lb',
     ...sizeModel(p),
     active: p?.active ?? true,
+    allergens: [...(p?.allergens ?? [])],
     cost: priceText(cost),
   };
 }
@@ -173,6 +188,10 @@ interface DuplicateWarning {
   readonly upc: Product | null;
 }
 
+function keepExtras(): Record<ExtraPhoto, PhotoChange> {
+  return { back: { kind: 'keep' }, case: { kind: 'keep' } };
+}
+
 /** Value of the category list that switches to typing a new one. */
 const NEW_CATEGORY = '\u0000new';
 
@@ -187,9 +206,12 @@ const duplicateKey = (m: Pick<ProductModel, 'ref' | 'upc'>) =>
     FormRoot,
     RouterLink,
     LucideArrowLeft,
+    LucideCheck,
+    LucideChevronDown,
     LucideChevronLeft,
     LucideChevronRight,
     LucideDollarSign,
+    LucideGlobe,
     LucideImagePlus,
     LucideLoaderCircle,
     LucideLock,
@@ -318,7 +340,10 @@ export class ProductForm {
       const p = this.existing.value();
       return p && { title: p.description, detail: p.ref };
     });
-    inject(DestroyRef).onDestroy(() => this.setNewPhotoUrl(null));
+    inject(DestroyRef).onDestroy(() => {
+      this.setNewPhotoUrl(null);
+      for (const which of EXTRA_PHOTOS) this.setExtraUrl(which, null);
+    });
     // An automatic price per unit shows the calculation and follows price and pack.
     effect(() => {
       const auto = this.unitAuto();
@@ -373,6 +398,96 @@ export class ProductForm {
     const old = this.newPhotoUrl();
     if (old) URL.revokeObjectURL(old);
     this.newPhotoUrl.set(url);
+  }
+
+  // The two extra photos (back of the pack, case): only the website shows them.
+  protected readonly extraPhotos = EXTRA_PHOTOS;
+  protected readonly extras = signal<Record<ExtraPhoto, PhotoChange>>(keepExtras());
+  protected readonly extraBusy = signal<ExtraPhoto | null>(null);
+  protected readonly extraError = signal<PhotoError['code'] | null>(null);
+  private readonly extraUrls = signal<Partial<Record<ExtraPhoto, string>>>({});
+  protected readonly extraPreview = computed(() => {
+    const changes = this.extras();
+    const urls = this.extraUrls();
+    const p = this.existing.value();
+    const result: Partial<Record<ExtraPhoto, string>> = {};
+    for (const which of EXTRA_PHOTOS) {
+      const change = changes[which];
+      const src =
+        change.kind === 'replace'
+          ? urls[which]
+          : change.kind === 'remove'
+            ? ''
+            : p?.[EXTRA_PHOTO_FIELDS[which].url];
+      if (src) result[which] = src;
+    }
+    return result;
+  });
+
+  protected async pickExtra(which: ExtraPhoto, event: Event): Promise<void> {
+    const el = event.target as HTMLInputElement;
+    const file = el.files?.[0];
+    el.value = '';
+    if (!file) return;
+    this.extraError.set(null);
+    this.extraBusy.set(which);
+    try {
+      const blob = await preparePhoto(file);
+      this.setExtraUrl(which, URL.createObjectURL(blob));
+      this.extras.update((e) => ({ ...e, [which]: { kind: 'replace', file: blob } }));
+    } catch (e) {
+      this.extraError.set(e instanceof PhotoError ? e.code : 'notImage');
+    } finally {
+      this.extraBusy.set(null);
+    }
+  }
+
+  protected removeExtra(which: ExtraPhoto): void {
+    this.extraError.set(null);
+    this.setExtraUrl(which, null);
+    const saved = this.existing.value()?.[EXTRA_PHOTO_FIELDS[which].path];
+    this.extras.update((e) => ({ ...e, [which]: saved ? { kind: 'remove' } : { kind: 'keep' } }));
+  }
+
+  private setExtraUrl(which: ExtraPhoto, url: string | null): void {
+    const old = this.extraUrls()[which];
+    if (old) URL.revokeObjectURL(old);
+    this.extraUrls.update((u) => ({ ...u, [which]: url ?? undefined }));
+  }
+
+  private extraChanges(): ExtraPhotoChanges {
+    return this.extras();
+  }
+
+  // "Página web": closed by default so the form stays short; one line says what is missing.
+  protected readonly webOpen = signal(false);
+  protected readonly allergenCodes = ALLERGENS;
+  protected readonly webMax = PRODUCT_MAX_LENGTH.webDescriptionEs;
+  protected readonly webLangs = [
+    { field: 'webDescriptionEs', badge: 'ES' },
+    { field: 'webDescriptionEn', badge: 'EN' },
+  ] as const;
+  protected readonly webSummary = computed(() => {
+    const m = this.model();
+    return [
+      { key: 'description', done: !!m.webDescriptionEs.trim() && !!m.webDescriptionEn.trim() },
+      { key: 'ingredients', done: !!m.ingredients.trim() },
+      { key: 'allergens', done: m.allergens.length > 0 },
+    ] as const;
+  });
+
+  protected hasAllergen(code: Allergen): boolean {
+    return this.model().allergens.includes(code);
+  }
+
+  protected toggleAllergen(code: Allergen): void {
+    this.productForm.allergens().markAsDirty();
+    this.model.update((m) => ({
+      ...m,
+      allergens: m.allergens.includes(code)
+        ? m.allergens.filter((a) => a !== code)
+        : ALLERGENS.filter((a) => a === code || m.allergens.includes(a)),
+    }));
   }
 
   /** Price per box ÷ units per box, offered while the price per unit is something else. */
@@ -509,6 +624,7 @@ export class ProductForm {
               data,
               this.photo(),
               this.existing.value() ?? undefined,
+              this.extraChanges(),
             );
             await this.saveCost(saved, cost);
           } catch (e) {
@@ -565,7 +681,10 @@ export class ProductForm {
   /** Set by "Save and continue": the product to open after saving. */
   private readonly saveThen = signal<Product | null>(null);
   protected readonly dirty = computed(
-    () => this.productForm().dirty() || this.photo().kind !== 'keep',
+    () =>
+      this.productForm().dirty() ||
+      this.photo().kind !== 'keep' ||
+      EXTRA_PHOTOS.some((w) => this.extras()[w].kind !== 'keep'),
   );
 
   protected step(direction: -1 | 1): void {
@@ -618,7 +737,7 @@ export class ProductForm {
     ) {
       event.preventDefault();
       if (document.querySelector('dialog[open]') || this.productForm().submitting()) return;
-      if (this.photoBusy()) return;
+      if (this.photoBusy() || this.extraBusy()) return;
       void submit(this.productForm);
       return;
     }
@@ -701,6 +820,7 @@ export class ProductForm {
         replaceProduct(c.existing, c.incoming),
         this.photo(),
         c.existing,
+        this.extraChanges(),
       );
       // An empty cost in the new entry keeps the saved one, like the other fields.
       if (parsePrice(this.model().cost)) await this.saveCost(c.existing.id, this.model().cost);
@@ -730,6 +850,8 @@ export class ProductForm {
     this.productForm().reset();
     this.setNewPhotoUrl(null);
     this.photo.set({ kind: 'keep' });
+    for (const which of EXTRA_PHOTOS) this.setExtraUrl(which, null);
+    this.extras.set(keepExtras());
   }
 
   // The photo, shown large in a dialog. Esc, the X or a click outside the photo closes it.

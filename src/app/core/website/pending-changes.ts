@@ -1,5 +1,5 @@
 import type { Product } from '../products/product';
-import { type Showcase, type ShowcaseItem, planShowcase } from './showcase';
+import { type Showcase, type ShowcaseItem, planShowcase, samePageFields } from './showcase';
 
 /** One published field that is different now. Only fields the website shows are compared. */
 export type FieldChange =
@@ -10,7 +10,9 @@ export type FieldChange =
     }
   | { readonly field: 'price'; before: number | null; after: number | null }
   /** `before` / `after` say whether there is a photo; both true means it was replaced. */
-  | { readonly field: 'photo'; before: boolean; after: boolean };
+  | { readonly field: 'photo'; before: boolean; after: boolean }
+  /** Something only the product's page shows (texts, ingredients, allergens, extra photos). */
+  | { readonly field: 'page' };
 
 /** Why a published product would leave the website. */
 export type RemovedReason = 'inactive' | 'incomplete' | 'gone';
@@ -57,6 +59,7 @@ function fieldChanges(
   if (before.photoUrl !== after.photoUrl) {
     fields.push({ field: 'photo', before: !!before.photoUrl, after: !!after.photoUrl });
   }
+  if (!samePageFields(before, after)) fields.push({ field: 'page' });
   return fields;
 }
 

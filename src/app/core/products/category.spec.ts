@@ -1,4 +1,4 @@
-import { emptyProduct, type Product } from './product';
+import { NO_EXTRA_PHOTOS, emptyProduct, type Product } from './product';
 import {
   canonicalCategory,
   categoryCounts,
@@ -18,6 +18,7 @@ const product = (ref: string, category = ''): Product => ({
   photoPath: '',
   photoUrl: '',
   photoThumb: '',
+  ...NO_EXTRA_PHOTOS,
 });
 
 describe('categories', () => {

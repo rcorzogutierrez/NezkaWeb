@@ -125,9 +125,68 @@ describe('ProductForm', () => {
       }),
       { kind: 'keep' },
       undefined,
+      { back: { kind: 'keep' }, case: { kind: 'keep' } },
     );
     expect(TestBed.inject(Router).url).toBe('/products');
     expect(TestBed.inject(NoticeService).take()?.text()).toBe('Guava Paste was saved.');
+  });
+
+  it('keeps the website section closed until opened, and saves its texts and allergens', async () => {
+    await open('/products/mango');
+    const toggle = page.querySelector('[aria-controls="web-fields"]') as HTMLButtonElement;
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(toggle.textContent).toContain('Description: missing');
+    expect(page.querySelector('#product-webDescriptionEs')).toBeNull();
+
+    toggle.click();
+    await harness.fixture.whenStable();
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    const es = page.querySelector('#product-webDescriptionEs') as HTMLTextAreaElement;
+    es.value = 'Pulpa de mango.';
+    es.dispatchEvent(new Event('input', { bubbles: true }));
+    const ingredients = page.querySelector('#product-ingredients') as HTMLTextAreaElement;
+    ingredients.value = 'Mango, azúcar.';
+    ingredients.dispatchEvent(new Event('input', { bubbles: true }));
+    buttonByText(page, 'Soy').click();
+    buttonByText(page, 'Milk').click();
+    await harness.fixture.whenStable();
+    expect(buttonByText(page, 'Milk').getAttribute('aria-pressed')).toBe('true');
+    buttonByText(page, 'Soy').click();
+    await send();
+    expect(products.save).toHaveBeenCalledWith(
+      'mango',
+      expect.objectContaining({
+        webDescriptionEs: 'Pulpa de mango.',
+        ingredients: 'Mango, azúcar.',
+        allergens: ['milk'],
+      }),
+      { kind: 'keep' },
+      mango,
+      { back: { kind: 'keep' }, case: { kind: 'keep' } },
+    );
+  });
+
+  it('adds an extra photo (case) that is saved with the product', async () => {
+    fakeImageSupport();
+    await open('/products/mango');
+    const input = page.querySelector('#product-photo-case') as HTMLInputElement;
+    Object.defineProperty(input, 'files', {
+      value: [new File(['x'], 'case.jpg', { type: 'image/jpeg' })],
+      configurable: true,
+    });
+    input.dispatchEvent(new Event('change'));
+    await harness.fixture.whenStable();
+    await new Promise((r) => setTimeout(r));
+    harness.fixture.detectChanges();
+    expect(page.querySelector('img[alt="Extra photo: Case"]')).not.toBeNull();
+    await send();
+    expect(products.save).toHaveBeenCalledWith(
+      'mango',
+      expect.anything(),
+      { kind: 'keep' },
+      mango,
+      { back: { kind: 'keep' }, case: { kind: 'replace', file: expect.any(Blob) } },
+    );
   });
 
   it('marks the required fields and saves with Ctrl S', async () => {
@@ -145,6 +204,7 @@ describe('ProductForm', () => {
       expect.objectContaining({ ref: 'NZ-302', description: 'Guava Jam' }),
       { kind: 'keep' },
       undefined,
+      { back: { kind: 'keep' }, case: { kind: 'keep' } },
     );
   });
 
@@ -167,6 +227,7 @@ describe('ProductForm', () => {
       expect.objectContaining({ category: 'congelados' }),
       { kind: 'keep' },
       undefined,
+      { back: { kind: 'keep' }, case: { kind: 'keep' } },
     );
   });
 
@@ -181,6 +242,7 @@ describe('ProductForm', () => {
       expect.objectContaining({ category: 'Lácteos' }),
       { kind: 'keep' },
       expect.anything(),
+      { back: { kind: 'keep' }, case: { kind: 'keep' } },
     );
   });
 
@@ -264,6 +326,7 @@ describe('ProductForm', () => {
         }),
         { kind: 'keep' },
         mango,
+        { back: { kind: 'keep' }, case: { kind: 'keep' } },
       );
       expect(TestBed.inject(Router).url).toBe('/products');
       expect(TestBed.inject(NoticeService).take()?.text()).toBe(
@@ -296,6 +359,7 @@ describe('ProductForm', () => {
         expect.objectContaining({ ref: '41' }),
         { kind: 'keep' },
         undefined,
+        { back: { kind: 'keep' }, case: { kind: 'keep' } },
       );
     });
   });
@@ -340,6 +404,7 @@ describe('ProductForm', () => {
       expect.objectContaining({ pricePerBox: 21, pricePerUnit: 0 }),
       { kind: 'keep' },
       undefined,
+      { back: { kind: 'keep' }, case: { kind: 'keep' } },
     );
   });
 
@@ -367,6 +432,7 @@ describe('ProductForm', () => {
       expect.objectContaining({ boxWeight: 12, boxWeightUnit: 'kg' }),
       { kind: 'keep' },
       undefined,
+      { back: { kind: 'keep' }, case: { kind: 'keep' } },
     );
   });
 
@@ -396,6 +462,7 @@ describe('ProductForm', () => {
       expect.objectContaining({ size: '100 g', sizeValue: 100, sizeUnit: 'g' }),
       { kind: 'keep' },
       undefined,
+      { back: { kind: 'keep' }, case: { kind: 'keep' } },
     );
   });
 
@@ -414,6 +481,7 @@ describe('ProductForm', () => {
       expect.objectContaining({ size: '11.5X6.5X21', sizeValue: 0, sizeUnit: 'text' }),
       { kind: 'keep' },
       undefined,
+      { back: { kind: 'keep' }, case: { kind: 'keep' } },
     );
   });
 
@@ -428,6 +496,7 @@ describe('ProductForm', () => {
       expect.objectContaining({ pricePerUnit: 0.95 }),
       { kind: 'keep' },
       undefined,
+      { back: { kind: 'keep' }, case: { kind: 'keep' } },
     );
   });
 
@@ -443,6 +512,7 @@ describe('ProductForm', () => {
       expect.objectContaining({ pack: '12', pricePerBox: 24 }),
       { kind: 'keep' },
       mango,
+      { back: { kind: 'keep' }, case: { kind: 'keep' } },
     );
   });
 
@@ -455,6 +525,7 @@ describe('ProductForm', () => {
       expect.objectContaining({ upc: '8935374801682', notes: 'COCONUT FLAVOR' }),
       { kind: 'keep' },
       coconut,
+      { back: { kind: 'keep' }, case: { kind: 'keep' } },
     );
   });
 
@@ -469,6 +540,7 @@ describe('ProductForm', () => {
       expect.objectContaining({ upc: '', notes: coconut.notes }),
       { kind: 'keep' },
       coconut,
+      { back: { kind: 'keep' }, case: { kind: 'keep' } },
     );
   });
 

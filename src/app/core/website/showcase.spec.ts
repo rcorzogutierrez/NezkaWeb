@@ -54,6 +54,48 @@ describe('planShowcase', () => {
     expect(Object.fromEntries(plan.skipped)).toEqual({ inactive: 1, noRef: 1, duplicateRef: 1 });
   });
 
+  it('adds what the product page shows only when it has something', () => {
+    const plan = planShowcase(
+      [
+        testProduct({
+          ref: '62',
+          description: 'Nezka Wafer Strawberry',
+          webDescriptionEs: ' Wafer de fresa. ',
+          webDescriptionEn: 'Strawberry wafer.',
+          ingredients: 'Harina de trigo, azúcar.',
+          allergens: ['soy', 'milk', 'wheat'],
+          photoBackPath: 'products/x/b.webp',
+          photoBackUrl: 'https://x/b.webp',
+          notes: 'interno',
+        }),
+        testProduct({ id: 'n', ref: '63', description: 'Plain' }),
+      ],
+      false,
+    );
+    expect(plan.items[0]).toEqual({
+      ref: '62',
+      description: 'Nezka Wafer Strawberry',
+      size: '',
+      pack: '',
+      pallet: '',
+      photoUrl: '',
+      descriptionEs: 'Wafer de fresa.',
+      descriptionEn: 'Strawberry wafer.',
+      ingredients: 'Harina de trigo, azúcar.',
+      allergens: ['milk', 'wheat', 'soy'],
+      photoBackUrl: 'https://x/b.webp',
+    });
+    expect(JSON.stringify(plan.items)).not.toMatch(/interno|products\/x/);
+    expect(Object.keys(plan.items[1])).toEqual([
+      'ref',
+      'description',
+      'size',
+      'pack',
+      'pallet',
+      'photoUrl',
+    ]);
+  });
+
   it('leaves every price out when prices are hidden', () => {
     const plan = planShowcase(products, false);
     expect(plan.items.some((i) => 'price' in i)).toBe(false);
@@ -77,5 +119,30 @@ describe('toShowcase', () => {
       { ref: '1', description: 'A', size: '', pack: '', pallet: '60', photoUrl: '', price: 5 },
       { ref: '2', description: '', size: '', pack: '', pallet: '', photoUrl: '' },
     ]);
+  });
+
+  it('reads the product page fields and drops unknown allergens', () => {
+    const s = toShowcase({
+      items: [
+        {
+          ref: '62',
+          descriptionEs: 'Wafer',
+          ingredients: 3,
+          allergens: ['wheat', 'gluten', 'milk'],
+          photoCaseUrl: 'https://x/c.webp',
+        },
+      ],
+    });
+    expect(s.items[0]).toEqual({
+      ref: '62',
+      description: '',
+      size: '',
+      pack: '',
+      pallet: '',
+      photoUrl: '',
+      descriptionEs: 'Wafer',
+      allergens: ['milk', 'wheat'],
+      photoCaseUrl: 'https://x/c.webp',
+    });
   });
 });

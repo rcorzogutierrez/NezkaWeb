@@ -112,6 +112,8 @@
                             </span>
                             @if (f.field === 'photo') {
                               {{ photoText(f) }}
+                            } @else if (f.field === 'page') {
+                              {{ t().website.pending.pageChanged }}
                             } @else {
                               <span class="line-through">{{ fieldText(f, 'before') }}</span>
                               <svg

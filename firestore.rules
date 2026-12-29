@@ -138,11 +138,21 @@ service cloud.firestore {
     }
 
     // Products: every active user reads, creates and edits them; only administrators delete.
+    // An optional extra photo of a product: its path in Storage and its download URL, or both empty.
+    function validExtraPhoto(data, pathKey, urlKey) {
+      return (!(pathKey in data) || (shortText(data, pathKey, 300)
+          && (data[pathKey] == '' || data[pathKey].matches('^products/[^/]+/[^/]+$'))))
+        && (!(urlKey in data) || (shortText(data, urlKey, 1000)
+          && (data[urlKey] == '' || isPhotoDownloadUrl(data[urlKey]))));
+    }
+
     function validProduct(data) {
       return data.keys().hasOnly(['ref', 'code', 'description', 'upc', 'size', 'pack', 'qtyPerPallet',
           'pricePerBox', 'pricePerUnit', 'boxWeight', 'boxWeightUnit', 'sizeValue', 'sizeUnit',
           'notes', 'category', 'active', 'photoPath', 'photoUrl', 'photoThumb', 'createdAt',
-          'createdBy', 'updatedAt', 'updatedBy'])
+          'createdBy', 'updatedAt', 'updatedBy', 'webDescriptionEs', 'webDescriptionEn',
+          'ingredients', 'allergens', 'photoBackPath', 'photoBackUrl', 'photoCasePath',
+          'photoCaseUrl'])
         && data.description is string && data.description.size() > 0
         && data.description.size() <= 200
         && shortText(data, 'ref', 20)
@@ -171,6 +181,16 @@ service cloud.firestore {
         && (!('photoThumb' in data) || (shortText(data, 'photoThumb', 40000)
           && (data.photoThumb == ''
             || data.photoThumb.matches('^data:image/jpeg;base64,[A-Za-z0-9+/=]+$'))))
+        // For the product's page on the website: own texts, ingredients as on the pack, the
+        // allergens it contains and two extra photos (back of the pack, case).
+        && (!('webDescriptionEs' in data) || shortText(data, 'webDescriptionEs', 300))
+        && (!('webDescriptionEn' in data) || shortText(data, 'webDescriptionEn', 300))
+        && (!('ingredients' in data) || shortText(data, 'ingredients', 2000))
+        && (!('allergens' in data) || (data.allergens is list && data.allergens.size() <= 9
+          && data.allergens.hasOnly(['milk', 'egg', 'wheat', 'soy', 'peanut', 'treeNut',
+            'sesame', 'fish', 'shellfish'])))
+        && validExtraPhoto(data, 'photoBackPath', 'photoBackUrl')
+        && validExtraPhoto(data, 'photoCasePath', 'photoCaseUrl')
         && data.updatedAt == request.time
         && data.updatedBy == request.auth.uid;
     }
