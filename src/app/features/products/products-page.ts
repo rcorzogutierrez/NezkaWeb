@@ -26,6 +26,7 @@ import {
   LucideSearch,
   LucideRuler,
   LucideTag,
+  LucideGlobe,
   LucideTriangleAlert,
   LucideWeight,
   LucideX,
@@ -67,6 +68,7 @@ import {
   readStatus,
 } from '../../core/products/list-filter';
 import { pendingUpcConfirmations } from '../../core/products/upc-confirm';
+import { pendingWebDescriptions } from '../../core/products/web-descriptions';
 import { pendingProductCodes } from '../../core/products/quickbooks-codes';
 import { ProduceService } from '../../core/produce/produce.service';
 import { pendingProduceCodes } from '../../core/produce/quickbooks-match';
@@ -74,7 +76,13 @@ import { type CodesWork, QuickbooksCodes } from './quickbooks-codes';
 import { fold } from '../../core/clients/client';
 import { FormAlert } from '../../shared/ui/form-alert';
 import { type Notice, NoticeService } from '../../shared/ui/notice.service';
-import { Paginator, pageOf, pageSizeOf, pageSlice } from '../../shared/ui/paginator';
+import {
+  DEFAULT_PAGE_SIZE,
+  Paginator,
+  pageOf,
+  pageSizeOf,
+  pageSlice,
+} from '../../shared/ui/paginator';
 import { StatusBadge } from '../../shared/ui/status-badge';
 import { EmptyState } from '../../shared/ui/empty-state';
 import { ListSkeleton } from '../../shared/ui/list-skeleton';
@@ -103,6 +111,7 @@ const SKIPPED_CODES_KEY = 'nezka.qbCodes.skipped';
     LucideSearch,
     LucideRuler,
     LucideTag,
+    LucideGlobe,
     LucideTriangleAlert,
     LucideWeight,
     LucideX,
@@ -271,6 +280,46 @@ export class ProductsPage {
     }
   }
 
+  // Web page descriptions written for the Nezka products, for the ones that have none yet.
+  // The texts are only fetched while some product still has both descriptions empty.
+  private readonly webDescriptionTexts = resource({
+    params: () =>
+      (this.products() ?? []).some(
+        (p) => p.ref.trim() && !p.webDescriptionEs.trim() && !p.webDescriptionEn.trim(),
+      )
+        ? true
+        : undefined,
+    loader: async () =>
+      (await import('../../core/products/web-descriptions.data')).WEB_DESCRIPTIONS,
+  });
+  protected readonly pendingWebTexts = computed(() => {
+    const texts = this.webDescriptionTexts.value();
+    return texts ? pendingWebDescriptions(this.products() ?? [], texts) : [];
+  });
+  protected readonly loadingWebTexts = signal(false);
+  protected readonly webTextsPage = signal(1);
+  protected readonly webTextsPageSize = signal<number>(DEFAULT_PAGE_SIZE);
+  protected readonly webTextsRows = computed(() =>
+    pageSlice(this.pendingWebTexts(), this.webTextsPage(), this.webTextsPageSize()),
+  );
+
+  protected async loadWebTexts(): Promise<void> {
+    const pending = this.pendingWebTexts();
+    if (this.loadingWebTexts() || !pending.length) return;
+    this.loadingWebTexts.set(true);
+    try {
+      await this.productsService.setWebDescriptions(
+        pending.map(({ product, es, en }) => ({ id: product.id, es, en })),
+      );
+      const n = pending.length;
+      this.notice.set({ tone: 'success', text: () => this.t().products.webTexts.loaded(n) });
+    } catch {
+      this.notice.set({ tone: 'error', text: () => this.t().products.webTexts.failed });
+    } finally {
+      this.loadingWebTexts.set(false);
+    }
+  }
+
   // QuickBooks codes from the item list: products by Ref., produce items by name. Items the
   // person left "without a code for now" are remembered on this device and not asked again.
   private readonly storage = inject(DOCUMENT).defaultView?.localStorage ?? null;
@@ -347,6 +396,7 @@ export class ProductsPage {
       s.changes.length || s.review.length ? p.sizes.title : '',
       this.pendingUpcs().length ? p.upcConfirm.title : '',
       this.suggestedCategories().length ? p.categories.title : '',
+      this.pendingWebTexts().length ? p.webTexts.title : '',
       this.supplierWeights().length ? p.supplierWeights.title : '',
       this.hasCodesWork() ? p.qbCodes.title : '',
     ].filter(Boolean);

@@ -1099,6 +1099,20 @@ export const es = {
         n === 1 ? 'Cargamos 1 código de QuickBooks.' : `Cargamos ${n} códigos de QuickBooks.`,
       failed: 'No pudimos cargar los códigos. Inténtalo de nuevo.',
     },
+    webTexts: {
+      title: 'Descripciones para la página web',
+      intro: (n: number) =>
+        n === 1
+          ? '1 producto sin descripción web tiene una escrita (español e inglés). Revísala antes de cargarla; los que ya tienen descripción no se tocan. Ingredientes y alérgenos no se cargan.'
+          : `${n} productos sin descripción web tienen una escrita (español e inglés). Revísalas antes de cargarlas; los que ya tienen descripción no se tocan. Ingredientes y alérgenos no se cargan.`,
+      load: (n: number) => (n === 1 ? 'Cargar 1 descripción' : `Cargar ${n} descripciones`),
+      show: 'Ver la descripción de cada producto',
+      loaded: (n: number) =>
+        n === 1
+          ? 'Cargamos la descripción de 1 producto. Publícala en Página web.'
+          : `Cargamos la descripción de ${n} productos. Publícalas en Página web.`,
+      failed: 'No pudimos cargar las descripciones. Inténtalo de nuevo.',
+    },
     categories: {
       title: 'Categorías sugeridas',
       intro: (n: number) =>
