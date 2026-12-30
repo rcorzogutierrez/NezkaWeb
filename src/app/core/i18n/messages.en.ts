@@ -1086,6 +1086,20 @@ export const en: Messages = {
       loaded: (n) => (n === 1 ? 'Loaded 1 QuickBooks code.' : `Loaded ${n} QuickBooks codes.`),
       failed: 'We could not load the codes. Try again.',
     },
+    webTexts: {
+      title: 'Descriptions for the website',
+      intro: (n) =>
+        n === 1
+          ? '1 product without a web description has one written (Spanish and English). Check it before loading it; products that already have a description are left alone. Ingredients and allergens are not loaded.'
+          : `${n} products without a web description have one written (Spanish and English). Check them before loading them; products that already have a description are left alone. Ingredients and allergens are not loaded.`,
+      load: (n) => (n === 1 ? 'Load 1 description' : `Load ${n} descriptions`),
+      show: 'See the description of each product',
+      loaded: (n) =>
+        n === 1
+          ? 'Loaded the description of 1 product. Publish it from Website.'
+          : `Loaded the descriptions of ${n} products. Publish them from Website.`,
+      failed: "We couldn't load the descriptions. Try again.",
+    },
     categories: {
       title: 'Suggested categories',
       intro: (n) =>

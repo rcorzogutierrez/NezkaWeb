@@ -43,7 +43,7 @@
 </div>
 
 <!--
-  Data clean-up jobs (sizes, UPCs, categories, supplier weights) wait in one quiet bar, closed,
+  Data clean-up jobs (sizes, UPCs, categories, web descriptions, supplier weights) wait in one quiet bar, closed,
   so the product list comes first. Each job keeps its own panel inside.
 -->
 @if (dataTasks(); as tasks) {
@@ -275,6 +275,62 @@
                     </li>
                   }
                 </ul>
+              </details>
+            </section>
+          }
+        }
+
+        @if (pendingWebTexts(); as pending) {
+          @if (pending.length) {
+            <section
+              class="mt-6 rounded-2xl border border-brand-200 bg-brand-50 px-5 py-4"
+              aria-labelledby="web-texts-title"
+            >
+              <div class="flex flex-wrap items-start justify-between gap-3">
+                <div class="max-w-2xl">
+                  <h2 id="web-texts-title" class="flex items-center gap-2 font-bold text-ink">
+                    <svg lucideGlobe class="size-[1.125rem]" aria-hidden="true"></svg>
+                    {{ t().products.webTexts.title }}
+                  </h2>
+                  <p class="mt-1 text-sm text-ink-muted">
+                    {{ t().products.webTexts.intro(pending.length) }}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  class="btn-primary"
+                  [attr.aria-busy]="loadingWebTexts()"
+                  [disabled]="loadingWebTexts()"
+                  (click)="loadWebTexts()"
+                >
+                  {{ t().products.webTexts.load(pending.length) }}
+                </button>
+              </div>
+              <details class="mt-2">
+                <summary
+                  class="cursor-pointer text-sm font-semibold text-brand-700 pointer-coarse:py-3"
+                >
+                  {{ t().products.webTexts.show }}
+                </summary>
+                <ul
+                  #webTextsList
+                  tabindex="-1"
+                  class="mt-2 divide-y divide-brand-100 text-sm text-ink focus:outline-none"
+                >
+                  @for (w of webTextsRows(); track w.product.id) {
+                    <li class="py-2">
+                      <p class="font-semibold">{{ w.product.ref }} · {{ w.product.description }}</p>
+                      <p class="mt-0.5"><span class="text-ink-muted">ES:</span> {{ w.es }}</p>
+                      <p class="mt-0.5"><span class="text-ink-muted">EN:</span> {{ w.en }}</p>
+                    </li>
+                  }
+                </ul>
+                <app-paginator
+                  [total]="pending.length"
+                  [(page)]="webTextsPage"
+                  [(size)]="webTextsPageSize"
+                  [focusTarget]="webTextsList"
+                />
               </details>
             </section>
           }

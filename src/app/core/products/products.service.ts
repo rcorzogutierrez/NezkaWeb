@@ -220,6 +220,27 @@ export class ProductsService {
     }
   }
 
+  /** Fills the web page descriptions (ES/EN) of several products in one write. */
+  async setWebDescriptions(
+    items: readonly { readonly id: string; readonly es: string; readonly en: string }[],
+  ) {
+    if (!items.length) return;
+    const { db, doc, writeBatch, serverTimestamp } = await this.firestore.load();
+    const uid = this.auth.currentUser?.uid ?? null;
+    for (let i = 0; i < items.length; i += 400) {
+      const batch = writeBatch(db);
+      for (const { id, es, en } of items.slice(i, i + 400)) {
+        batch.update(doc(db, PRODUCTS_COLLECTION, id), {
+          webDescriptionEs: es,
+          webDescriptionEn: en,
+          updatedAt: serverTimestamp(),
+          updatedBy: uid,
+        });
+      }
+      await batch.commit();
+    }
+  }
+
   /** Replaces the notes of several products in one write (the "UPC por confirmar" reminder). */
   async setNotes(items: readonly { readonly id: string; readonly notes: string }[]) {
     if (!items.length) return;
