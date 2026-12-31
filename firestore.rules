@@ -230,13 +230,15 @@ service cloud.firestore {
     }
 
     function validProduce(data) {
-      return data.keys().hasOnly(['code', 'name', 'unit', 'category', 'price', 'active',
-          'priceUpdatedAt', 'previousPrice', 'usdaKey', 'photos', 'createdAt', 'createdBy',
+      return data.keys().hasOnly(['code', 'name', 'unit', 'note', 'brands', 'category', 'price',
+          'active', 'priceUpdatedAt', 'previousPrice', 'usdaKey', 'photos', 'createdAt', 'createdBy',
           'updatedAt', 'updatedBy'])
         && data.keys().hasAll(['name', 'unit', 'category', 'price', 'active'])
         && (!('code' in data) || shortText(data, 'code', 20))
         && data.name is string && data.name.size() > 0 && data.name.size() <= 120
         && shortText(data, 'unit', 40)
+        && (!('note' in data) || shortText(data, 'note', 40))
+        && (!('brands' in data) || (data.brands is list && data.brands.size() <= 10))
         && data.category in ['fruits', 'vegetables', 'greens', 'herbs', 'roots', 'other']
         && (data.price == null
           || (data.price is number && data.price > 0 && data.price < 1000000))
@@ -375,7 +377,8 @@ service cloud.firestore {
     }
 
     function validCount(data) {
-      return data.keys().hasOnly(['day', 'status', 'countedBy', 'counts', 'startedAt',
+      return data.keys().hasOnly(['day', 'status', 'countedBy', 'counts', 'brandCounts',
+          'startedAt',
           'startedBy', 'updatedAt', 'updatedBy', 'updatedByName', 'finishedAt', 'lines',
           'closedAt', 'closedBy', 'closedByName'])
         && data.keys().hasAll(['day', 'status', 'countedBy', 'counts', 'startedAt', 'startedBy',
@@ -383,6 +386,8 @@ service cloud.firestore {
         && data.status in ['open', 'done', 'adjusted', 'saved']
         && data.countedBy is string && data.countedBy.size() > 0 && data.countedBy.size() <= 100
         && data.counts is map && data.counts.size() <= 400
+        && (!('brandCounts' in data)
+          || (data.brandCounts is map && data.brandCounts.size() <= 400))
         && (!('lines' in data) || (data.lines is list && data.lines.size() <= 400))
         && countStamp(data);
     }
@@ -402,7 +407,7 @@ service cloud.firestore {
         && resource.data.status in ['open', 'done']
         && validCount(request.resource.data)
         && request.resource.data.diff(resource.data).affectedKeys()
-          .hasOnly(['status', 'countedBy', 'counts', 'updatedAt', 'updatedBy', 'updatedByName',
+          .hasOnly(['status', 'countedBy', 'counts', 'brandCounts', 'updatedAt', 'updatedBy', 'updatedByName',
             'finishedAt', 'lines', 'closedAt', 'closedBy', 'closedByName'])
         && (request.resource.data.status in ['open', 'done']
           ? !('lines' in request.resource.data) && !('closedAt' in request.resource.data)

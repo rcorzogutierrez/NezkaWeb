@@ -67,7 +67,7 @@ import {
 } from '../../core/invoices/invoice';
 import { InvoicesService } from '../../core/invoices/invoices.service';
 import { type PdfLayout, PdfService } from '../../core/pdf/pdf.service';
-import { type Produce, matchesProduceSearch } from '../../core/produce/produce';
+import { type Produce, matchesProduceSearch, produceName } from '../../core/produce/produce';
 import { ProduceService } from '../../core/produce/produce.service';
 import {
   type Product,
@@ -403,7 +403,7 @@ export class InvoiceForm {
   }
 
   protected produceLabel(p: Produce): string {
-    return [p.code, p.name].filter(Boolean).join(' · ');
+    return [p.code, produceName(p)].filter(Boolean).join(' · ');
   }
 
   protected optionLabel(p: Product): string {
@@ -535,7 +535,7 @@ export class InvoiceForm {
     } else {
       this.lines.update((list) => [...list, toDraft(lineFromProduce(item, quantity))]);
     }
-    this.lineNotice.set(this.t().invoices.form.added(item.name));
+    this.lineNotice.set(this.t().invoices.form.added(produceName(item)));
     this.pickedProduce.set(null);
     this.pickQuery.set('');
     this.addBoxes.set('1');

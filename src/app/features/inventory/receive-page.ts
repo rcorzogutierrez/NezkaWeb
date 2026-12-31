@@ -16,13 +16,14 @@ import { todayIso } from '../../core/estimates/estimate';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { parseQty, qtyText, roundQty } from '../../core/inventory/inventory';
 import { InventoryService } from '../../core/inventory/inventory.service';
-import { type Produce, matchesProduceSearch } from '../../core/produce/produce';
+import { type Produce, matchesProduceSearch, produceName } from '../../core/produce/produce';
 import { ProduceService } from '../../core/produce/produce.service';
 import { formatMoney, parsePrice, priceText } from '../../core/products/product';
 import { UnsavedChanges } from '../../core/session/unsaved-changes.service';
 import { FormAlert } from '../../shared/ui/form-alert';
 import { NoticeService } from '../../shared/ui/notice.service';
 import { QtyStepper } from './qty-stepper';
+import { ProduceNamePipe } from '../../shared/produce/produce-name.pipe';
 
 interface Line {
   readonly item: Produce;
@@ -34,6 +35,7 @@ interface Line {
 @Component({
   selector: 'app-receive-page',
   imports: [
+    ProduceNamePipe,
     RouterLink,
     LucideArrowLeft,
     LucideLoaderCircle,
@@ -134,7 +136,7 @@ export class ReceivePage {
   }
 
   protected label(p: Produce): string {
-    return p.name + (p.unit ? ' ' + p.unit : '');
+    return produceName(p) + (p.unit ? ' ' + p.unit : '');
   }
 
   protected isBad(l: Line): boolean {

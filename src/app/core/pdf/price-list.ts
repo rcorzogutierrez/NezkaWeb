@@ -23,6 +23,8 @@ export interface PriceListInput {
   readonly items: readonly Produce[];
   /** ISO date printed on the list. */
   readonly date: string;
+  /** Print the brands after the pack (off unless the person turns it on). */
+  readonly brands?: boolean;
 }
 
 const GAP = 24;
@@ -91,7 +93,7 @@ export function drawPriceList(doc: jsPDF, input: PriceListInput, brand: BrandIma
     }
     current = item.category;
     if (rowIndex % 2 === 1) p.fill(colX(col), y, COL_W, ROW_H, ROW_ALT);
-    drawEntry(p, { kind: 'item', item }, col, y);
+    drawEntry(p, { kind: 'item', item }, col, y, !!input.brands);
     y += ROW_H;
     rowIndex++;
   }
@@ -102,7 +104,7 @@ function colX(col: number): number {
   return MARGIN + col * (COL_W + GAP);
 }
 
-function drawEntry(p: Painter, entry: Entry, col: number, y: number): void {
+function drawEntry(p: Painter, entry: Entry, col: number, y: number, brands = false): void {
   const x = colX(col);
   if (entry.kind === 'group') {
     p.fill(x, y, COL_W, GROUP_H, BLUE);
@@ -117,9 +119,17 @@ function drawEntry(p: Painter, entry: Entry, col: number, y: number): void {
   p.font(TEXT, true);
   const name = p.fit(item.name, textW);
   p.text(name, x + 8, y, textW, ROW_H, TEXT, { bold: true });
-  const nameW = p.doc.getTextWidth(name);
-  if (item.unit && nameW + 20 < textW) {
-    p.text(item.unit, x + 8 + nameW + 5, y, textW - nameW - 5, ROW_H, UNIT, { color: MUTED });
+  let used = p.doc.getTextWidth(name);
+  // The note tells apart items with the same name, always in brackets: "(California)".
+  if (item.note && used + 20 < textW) {
+    p.font(TEXT, false);
+    const note = p.fit(`(${item.note})`, textW - used - 5);
+    p.text(note, x + 8 + used + 5, y, textW - used - 5, ROW_H, TEXT);
+    used += 5 + p.doc.getTextWidth(note);
+  }
+  const extra = [item.unit, brands ? item.brands.join(', ') : ''].filter(Boolean).join(' · ');
+  if (extra && used + 20 < textW) {
+    p.text(extra, x + 8 + used + 5, y, textW - used - 5, ROW_H, UNIT, { color: MUTED });
   }
   const price = item.price === null ? 'Call' : money(item.price);
   p.text(price, x, y, COL_W - 8, ROW_H, TEXT, {

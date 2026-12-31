@@ -2,7 +2,10 @@ import { signal } from '@angular/core';
 import { vi } from 'vitest';
 import type { CountLine } from '../app/core/inventory/inventory.service';
 import type { CountedLine, PhysicalCount } from '../app/core/inventory/physical-count';
-import { PhysicalCountService } from '../app/core/inventory/physical-count.service';
+import {
+  type CountChange,
+  PhysicalCountService,
+} from '../app/core/inventory/physical-count.service';
 
 export function testCount(overrides: Partial<PhysicalCount> = {}): PhysicalCount {
   return {
@@ -10,6 +13,7 @@ export function testCount(overrides: Partial<PhysicalCount> = {}): PhysicalCount
     status: 'open',
     countedBy: 'Luis',
     counts: new Map(),
+    brandCounts: new Map(),
     startedAt: null,
     updatedAt: null,
     updatedByName: 'Luis',
@@ -31,11 +35,7 @@ export function createPhysicalCountServiceMock(list: readonly PhysicalCount[] = 
       counts.update((l) => [testCount({ day, countedBy }), ...(l ?? [])]);
     }),
     saveCounts: vi.fn<
-      (
-        day: string,
-        changes: ReadonlyMap<string, number | null>,
-        countedBy?: string,
-      ) => Promise<void>
+      (day: string, changes: ReadonlyMap<string, CountChange>, countedBy?: string) => Promise<void>
     >(async () => undefined),
     finish: vi.fn<(day: string) => Promise<void>>(async () => undefined),
     close: vi.fn<

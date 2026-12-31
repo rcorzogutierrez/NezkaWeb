@@ -109,7 +109,7 @@
                   scope="row"
                   class="py-2.5 pr-3 font-normal max-md:flex-1 max-md:basis-[70%] max-md:py-0"
                 >
-                  <span class="font-semibold text-ink">{{ l.item.name }}</span>
+                  <span class="font-semibold text-ink">{{ l.item | produceName }}</span>
                   @if (l.item.unit) {
                     <span class="text-ink-muted"> {{ l.item.unit }}</span>
                   }
@@ -203,7 +203,7 @@
                   (click)="addItem(p)"
                 >
                   <svg lucidePlus class="size-4 shrink-0 text-brand-600" aria-hidden="true"></svg>
-                  <span class="font-semibold">{{ p.name }}</span>
+                  <span class="font-semibold">{{ p | produceName }}</span>
                   @if (p.unit) {
                     <span class="text-ink-muted">{{ p.unit }}</span>
                   }

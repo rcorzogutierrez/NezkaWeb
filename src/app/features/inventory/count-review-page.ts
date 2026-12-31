@@ -30,6 +30,7 @@ import {
 import type { CountLine } from '../../core/inventory/inventory.service';
 import { InventoryService } from '../../core/inventory/inventory.service';
 import {
+  type BrandCount,
   type CountedLine,
   countDayLabel,
   countSummary,
@@ -39,7 +40,12 @@ import {
 import { PhysicalCountService } from '../../core/inventory/physical-count.service';
 import { PdfService } from '../../core/pdf/pdf.service';
 import { countResultFileName } from '../../core/pdf/count-sheet';
-import { PRODUCE_CATEGORIES, type Produce, type ProduceCategory } from '../../core/produce/produce';
+import {
+  PRODUCE_CATEGORIES,
+  type Produce,
+  type ProduceCategory,
+  produceName,
+} from '../../core/produce/produce';
 import { ProduceService } from '../../core/produce/produce.service';
 import { FormAlert } from '../../shared/ui/form-alert';
 import { NoticeService } from '../../shared/ui/notice.service';
@@ -59,6 +65,8 @@ export interface ReviewItem {
   readonly diff: number | null;
   readonly initial: boolean;
   readonly reason: CountReason;
+  /** Boxes of each brand, when it was counted by brand. */
+  readonly brands: readonly BrandCount[];
   /** The item itself, to adjust it; null on a closed count. */
   readonly item: Produce | null;
 }
@@ -147,7 +155,7 @@ export class CountReviewPage {
       .sort(stockSorter('group'));
     return reviewLines(rows, count.counts).map((l) => ({
       id: l.row.item.id,
-      name: l.row.item.name,
+      name: produceName(l.row.item),
       unit: l.row.item.unit,
       category: l.row.item.category,
       counted: l.counted,
@@ -155,6 +163,10 @@ export class CountReviewPage {
       diff: l.diff,
       initial: l.initial,
       reason: this.reasons()[l.row.item.id] ?? 'count',
+      brands: [...(count.brandCounts.get(l.row.item.id) ?? [])].map(([brand, counted]) => ({
+        brand,
+        counted,
+      })),
       item: l.row.item,
     }));
   });
@@ -246,6 +258,11 @@ export class CountReviewPage {
     return qtyText(Math.abs(n));
   }
 
+  /** "Chiquita 10 · Del Monte 5". */
+  protected brandSplit(l: ReviewItem): string {
+    return l.brands.map((b) => `${b.brand} ${qtyText(b.counted)}`).join(' · ');
+  }
+
   protected label(l: ReviewItem): string {
     return l.name + (l.unit ? ' ' + l.unit : '');
   }
@@ -269,6 +286,7 @@ export class CountReviewPage {
       app: l.app,
       reason: (l.diff ?? 0) < 0 && !l.initial ? l.reason : 'count',
       initial: l.initial,
+      brands: l.brands,
     }));
     // A first count is saved even when it matches, so the next count compares with it.
     const toAdjust: CountLine[] = counted

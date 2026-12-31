@@ -140,6 +140,9 @@
                       @if (l.unit) {
                         <span class="text-ink-muted"> {{ l.unit }}</span>
                       }
+                      @if (l.brands.length) {
+                        <span class="block text-sm text-ink-muted">{{ brandSplit(l) }}</span>
+                      }
                       <span class="block text-sm text-ink-muted md:hidden">
                         @if (l.counted !== null) {
                           {{ t().inventory.iCountedN(qty(l.counted)) }} ·

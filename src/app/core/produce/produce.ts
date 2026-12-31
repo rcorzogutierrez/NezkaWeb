@@ -32,6 +32,16 @@ export interface ProduceData {
   name: string;
   /** Pack or size: "60 ct", "50 lbs", "by bunch". Empty when the name says it all. */
   unit: string;
+  /**
+   * A short note printed after the name on the price list ("California"), to tell apart two
+   * items with the same name. Empty when there is none.
+   */
+  note: string;
+  /**
+   * The brands this item comes in ("Chiquita", "Del Monte"), for the warehouse only: the
+   * physical count counts each one apart. Never printed for customers.
+   */
+  brands: readonly string[];
   category: ProduceCategory;
   /** Price in USD; null while it has no price (it stays off the list). */
   price: number | null;
@@ -58,7 +68,82 @@ export interface Produce extends Readonly<ProduceData> {
 export const PRODUCE_COLLECTION = 'produce';
 
 /** Longest values; `firestore.rules` checks the same limits. */
-export const PRODUCE_MAX = { code: 20, name: 120, unit: 40 } as const;
+export const PRODUCE_MAX = {
+  code: 20,
+  name: 120,
+  unit: 40,
+  note: 40,
+  brand: 40,
+  brands: 10,
+} as const;
+
+/** One spacing and no doubles (ignoring case), as many as fit: the brands that get stored. */
+export function cleanBrands(brands: readonly string[]): string[] {
+  const out: string[] = [];
+  const seen = new Set<string>();
+  for (const raw of brands) {
+    const brand = raw.replace(/\s+/g, ' ').trim().slice(0, PRODUCE_MAX.brand);
+    const key = fold(brand);
+    if (!brand || seen.has(key)) continue;
+    seen.add(key);
+    out.push(brand);
+    if (out.length === PRODUCE_MAX.brands) break;
+  }
+  return out;
+}
+
+/** Same brand, ignoring case and accents. */
+export function sameBrand(a: string, b: string): boolean {
+  return fold(a.trim()) === fold(b.trim());
+}
+
+/** A brand used on some items, and on how many. */
+export interface BrandUse {
+  readonly name: string;
+  readonly count: number;
+}
+
+/** Every brand in use, A to Z, written as on its first item. */
+export function brandsInUse(items: readonly Pick<Produce, 'brands'>[]): readonly BrandUse[] {
+  const byKey = new Map<string, { name: string; count: number }>();
+  for (const item of items) {
+    for (const brand of item.brands) {
+      const key = fold(brand);
+      const use = byKey.get(key);
+      if (use) use.count++;
+      else byKey.set(key, { name: brand, count: 1 });
+    }
+  }
+  return [...byKey.values()].sort((a, b) =>
+    a.name.localeCompare(b.name, 'en', { sensitivity: 'base' }),
+  );
+}
+
+/** The brand filter: every item, one brand, or the items without any. */
+export const NO_BRAND = '-';
+
+export function meetsBrandFilter(p: Pick<Produce, 'brands'>, brand: string | null): boolean {
+  if (!brand) return true;
+  if (brand === NO_BRAND) return p.brands.length === 0;
+  return p.brands.some((b) => sameBrand(b, brand));
+}
+
+/** "Lettuce Iceberg (California)": the name with its note, wherever one line must say it all. */
+export function produceName(p: { readonly name: string; readonly note?: string }): string {
+  return p.note ? `${p.name} (${p.note})` : p.name;
+}
+
+/**
+ * A note written inside the name, as the list used to be typed: "Lettuce Iceberg (California)"
+ * gives the name and "California". Null when the name has no such ending.
+ */
+export function splitNameNote(name: string): { name: string; note: string } | null {
+  const m = /^(.*\S)\s*\(([^()]+)\)\s*$/.exec(name.trim());
+  if (!m) return null;
+  const note = m[2].trim();
+  if (!note || note.length > PRODUCE_MAX.note) return null;
+  return { name: m[1].trim(), note };
+}
 
 export function isProduceCategory(value: unknown): value is ProduceCategory {
   return typeof value === 'string' && (PRODUCE_CATEGORIES as readonly string[]).includes(value);
@@ -75,6 +160,10 @@ export function toProduce(id: string, data: Record<string, unknown>): Produce {
     code: typeof data['code'] === 'string' ? data['code'] : '',
     name: typeof data['name'] === 'string' ? data['name'] : '',
     unit: typeof data['unit'] === 'string' ? data['unit'] : '',
+    note: typeof data['note'] === 'string' ? data['note'] : '',
+    brands: Array.isArray(data['brands'])
+      ? data['brands'].filter((b): b is string => typeof b === 'string' && !!b.trim())
+      : [],
     category: isProduceCategory(data['category']) ? data['category'] : 'other',
     price: typeof price === 'number' && Number.isFinite(price) && price > 0 ? price : null,
     active: data['active'] !== false,
@@ -92,6 +181,8 @@ export function normalizeProduce(data: ProduceData): ProduceData {
     code: data.code.trim().toUpperCase(),
     name: data.name.trim(),
     unit: data.unit.trim(),
+    note: data.note.replace(/\s+/g, ' ').trim(),
+    brands: cleanBrands(data.brands),
     category: data.category,
     price: price && price > 0 ? price : null,
     active: data.active,
@@ -103,18 +194,22 @@ export function compareProduce(a: Produce, b: Produce): number {
   return (
     PRODUCE_CATEGORIES.indexOf(a.category) - PRODUCE_CATEGORIES.indexOf(b.category) ||
     a.name.localeCompare(b.name, 'en', { sensitivity: 'base' }) ||
+    a.note.localeCompare(b.note, 'en', { sensitivity: 'base' }) ||
     a.unit.localeCompare(b.unit, 'en', { numeric: true })
   );
 }
 
-/** Code, name and unit, ignoring case and accents: "jalapeno" finds "Jalapeño Pepper". */
+/**
+ * Code, name, note, unit and brands, ignoring case and accents: "jalapeno" finds "Jalapeño
+ * Pepper", "chiquita" finds the bananas of that brand.
+ */
 export function matchesProduceSearch(
-  p: Pick<Produce, 'code' | 'name' | 'unit'>,
+  p: Pick<Produce, 'code' | 'name' | 'unit'> & Partial<Pick<Produce, 'note' | 'brands'>>,
   search: string,
 ): boolean {
   const words = fold(search).split(/\s+/).filter(Boolean);
   if (!words.length) return true;
-  const text = fold(`${p.code} ${p.name} ${p.unit}`);
+  const text = fold(`${p.code} ${p.name} ${p.note ?? ''} ${p.unit} ${(p.brands ?? []).join(' ')}`);
   return words.every((w) => text.includes(w));
 }
 

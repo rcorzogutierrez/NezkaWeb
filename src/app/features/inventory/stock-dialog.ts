@@ -14,6 +14,7 @@ import {
 import { RouterLink } from '@angular/router';
 import { LucideArrowLeft, LucideLoaderCircle, LucidePackagePlus, LucideX } from '@lucide/angular';
 import { type ErrorKey, errorKey } from '../../core/auth/auth-errors';
+import { produceName } from '../../core/produce/produce';
 import { I18nService } from '../../core/i18n/i18n.service';
 import {
   ADJUST_KINDS,
@@ -29,6 +30,7 @@ import { FormAlert } from '../../shared/ui/form-alert';
 import { signedQty, whenText } from './inventory-text';
 import { QtyStepper } from './qty-stepper';
 import { MoveKindBadge, StockLevelBadge } from './stock-badges';
+import { ProduceNamePipe } from '../../shared/produce/produce-name.pipe';
 
 /**
  * One item's stock: its alert level, a quick adjustment (spoiled, gift, other) and its last
@@ -37,6 +39,7 @@ import { MoveKindBadge, StockLevelBadge } from './stock-badges';
 @Component({
   selector: 'app-stock-dialog',
   imports: [
+    ProduceNamePipe,
     RouterLink,
     LucideArrowLeft,
     LucideLoaderCircle,
@@ -135,7 +138,7 @@ export class StockDialog {
     try {
       const min = this.minValue();
       await this.inventory.setMin(this.row().item, min);
-      const name = this.row().item.name;
+      const name = produceName(this.row().item);
       this.saved.emit(() => this.t().inventory.minSaved(name));
     } catch (e) {
       this.error.set(errorKey(e));
@@ -154,7 +157,7 @@ export class StockDialog {
     this.error.set(null);
     try {
       await this.inventory.adjust(this.row().item, this.kind(), this.delta(), this.note());
-      const name = this.row().item.name;
+      const name = produceName(this.row().item);
       const left = qtyText(this.after());
       this.amount.set('');
       this.note.set('');

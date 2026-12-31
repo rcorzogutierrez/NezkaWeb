@@ -30,6 +30,7 @@ import {
   suggestionsFor,
 } from '../../core/usda/usda';
 import { FormAlert } from '../../shared/ui/form-alert';
+import { ProduceNamePipe } from '../../shared/produce/produce-name.pipe';
 
 /** Size of the chart's drawing, in its own units (it scales to the panel). */
 const CHART = { width: 440, height: 172, left: 40, right: 8, top: 24, bottom: 22 } as const;
@@ -43,7 +44,15 @@ const SEARCH_RESULTS = 6;
  */
 @Component({
   selector: 'app-market-line-dialog',
-  imports: [LucideArrowLeft, LucideCheck, LucideLoaderCircle, LucideSearch, LucideX, FormAlert],
+  imports: [
+    ProduceNamePipe,
+    LucideArrowLeft,
+    LucideCheck,
+    LucideLoaderCircle,
+    LucideSearch,
+    LucideX,
+    FormAlert,
+  ],
   templateUrl: './market-line-dialog.html',
 })
 export class MarketLineDialog {

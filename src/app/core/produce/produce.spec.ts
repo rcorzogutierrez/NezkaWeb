@@ -1,10 +1,16 @@
 import { testProduce } from '../../../testing/produce-service.mock';
 import {
+  NO_BRAND,
+  brandsInUse,
+  cleanBrands,
   compareProduce,
   matchesProduceSearch,
   normalizeProduce,
   priceListFileName,
+  meetsBrandFilter,
   priceListItems,
+  produceName,
+  splitNameNote,
   toProduce,
 } from './produce';
 import { PRODUCE_SEED } from './produce-seed';
@@ -28,6 +34,8 @@ describe('produce', () => {
       code: ' l24 ',
       name: ' Leek ',
       unit: ' case ',
+      note: '',
+      brands: [],
       category: 'vegetables',
       active: true,
     } as const;
@@ -76,10 +84,62 @@ describe('produce', () => {
     expect(PRODUCE_SEED).toContainEqual({
       code: '',
       name: 'Leek',
+      note: '',
+      brands: [],
       unit: 'by bunch',
       category: 'vegetables',
       price: 3,
       active: true,
     });
+  });
+
+  it('keeps brands tidy: one spacing, no doubles, at most 10', () => {
+    expect(cleanBrands(['  Del   Monte ', 'chiquita', 'Chiquita', '', 'Del Monte'])).toEqual([
+      'Del Monte',
+      'chiquita',
+    ]);
+    expect(cleanBrands(Array.from({ length: 12 }, (_, i) => `B${i}`))).toHaveLength(10);
+  });
+
+  it('seeds a note typed in the name as a note', () => {
+    expect(PRODUCE_SEED.some((p) => /\(.+\)$/.test(p.name))).toBe(false);
+  });
+
+  it('lists the brands in use with how many items, and filters by them', () => {
+    const items = [
+      testProduce({ id: 'a', brands: ['Chiquita', 'Del Monte'] }),
+      testProduce({ id: 'b', brands: ['chiquita'] }),
+      testProduce({ id: 'c' }),
+    ];
+    expect(brandsInUse(items)).toEqual([
+      { name: 'Chiquita', count: 2 },
+      { name: 'Del Monte', count: 1 },
+    ]);
+    expect(items.filter((p) => meetsBrandFilter(p, 'CHIQUITA')).map((p) => p.id)).toEqual([
+      'a',
+      'b',
+    ]);
+    expect(items.filter((p) => meetsBrandFilter(p, NO_BRAND)).map((p) => p.id)).toEqual(['c']);
+    expect(items.filter((p) => meetsBrandFilter(p, null))).toHaveLength(3);
+  });
+
+  it('finds items by brand or note', () => {
+    const p = testProduce({ name: 'Banana', note: 'Ecuador', brands: ['Chiquita'] });
+    expect(matchesProduceSearch(p, 'chiquita')).toBe(true);
+    expect(matchesProduceSearch(p, 'ecuador')).toBe(true);
+    expect(matchesProduceSearch(p, 'dole')).toBe(false);
+  });
+
+  it('says the note after the name, and takes it out of a typed name', () => {
+    expect(produceName({ name: 'Lettuce Iceberg', note: 'California' })).toBe(
+      'Lettuce Iceberg (California)',
+    );
+    expect(produceName({ name: 'Leek', note: '' })).toBe('Leek');
+    expect(splitNameNote('Lettuce Iceberg (California)')).toEqual({
+      name: 'Lettuce Iceberg',
+      note: 'California',
+    });
+    expect(splitNameNote('Leek')).toBeNull();
+    expect(splitNameNote('(California)')).toBeNull();
   });
 });

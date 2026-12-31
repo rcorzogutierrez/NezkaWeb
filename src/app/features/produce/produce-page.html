@@ -37,6 +37,25 @@
   }
 </div>
 
+@if (isAdmin() && notesInName().length) {
+  <div
+    class="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-brand-100 bg-brand-50 px-4 py-3"
+  >
+    <p class="min-w-0 flex-1 basis-80 text-[0.9375rem] text-ink">
+      <span class="font-semibold">{{ t().produce.notesInName(notesInName().length) }}</span>
+      <span class="block text-sm text-ink-muted">{{ t().produce.notesInNameHint }}</span>
+    </p>
+    <button type="button" class="btn-secondary" [disabled]="movingNotes()" (click)="moveNotes()">
+      @if (movingNotes()) {
+        <svg lucideLoaderCircle class="size-4 animate-spin" aria-hidden="true"></svg>
+        {{ t().produce.movingNotes }}
+      } @else {
+        {{ t().produce.moveNotes(notesInName().length) }}
+      }
+    </button>
+  </div>
+}
+
 @if (loadFailed()) {
   <app-form-alert class="mt-6">{{ t().produce.loadFailed }}</app-form-alert>
 } @else if (items(); as all) {
@@ -94,6 +113,12 @@
             />
           </div>
           <div class="flex min-w-0 gap-2 max-md:basis-full">
+            <app-brand-filter
+              class="w-60 max-md:hidden"
+              [items]="all"
+              [value]="brandFilter()"
+              (valueChange)="setBrandFilter($event)"
+            />
             <div class="relative min-w-0 flex-1">
               <label for="produce-sort" class="sr-only">{{ t().produce.sortLabel }}</label>
               <svg
@@ -177,6 +202,7 @@
             <thead class="border-b border-line text-xs font-semibold text-ink-muted max-md:sr-only">
               <tr>
                 <th scope="col" class="px-4 py-3 sm:px-5">{{ t().produce.colName }}</th>
+                <th scope="col" class="px-3 py-3 max-md:hidden">{{ t().produce.colBrand }}</th>
                 <th scope="col" class="px-3 py-3 max-md:hidden">{{ t().produce.colUnit }}</th>
                 <th scope="col" class="w-36 px-3 py-3">{{ t().produce.colPrice }}</th>
                 <th scope="col" class="px-3 py-3 max-md:hidden">{{ t().produce.colChanged }}</th>
@@ -193,7 +219,7 @@
                 @if (row.kind === 'group') {
                   <tr>
                     <th
-                      colspan="5"
+                      colspan="6"
                       scope="colgroup"
                       class="bg-brand-50 px-4 py-2 text-xs font-bold tracking-wide text-brand-900 uppercase sm:px-5"
                     >
@@ -210,7 +236,11 @@
                     [class.bg-brand-50/40]="isChanged(p)"
                     [class.bg-canvas]="!activeValue(p) && !isChanged(p)"
                   >
-                    <th scope="row" class="px-4 py-2 font-semibold sm:px-5">
+                    <!-- On phones the name takes the room left by the price, so a long brand list is cut, not widening the table. -->
+                    <th
+                      scope="row"
+                      class="px-4 py-2 font-semibold max-md:w-full max-md:max-w-0 sm:px-5"
+                    >
                       @if (p.code) {
                         <span class="mr-1.5 font-medium text-ink-muted tabular-nums">{{
                           p.code
@@ -220,13 +250,20 @@
                         [routerLink]="p.id"
                         class="group/edit inline-flex items-center gap-1.5 text-ink underline-offset-[0.2em] hover:text-brand-700 hover:underline pointer-coarse:-my-3 pointer-coarse:py-3"
                         [attr.aria-label]="t().produce.editOf(label(p))"
-                        >{{ p.name }}
+                        >{{ name(p) }}
                         <svg
                           lucidePencil
                           class="size-3.5 shrink-0 text-ink-subtle group-hover/edit:text-brand-700"
                           aria-hidden="true"
                         ></svg
                       ></a>
+                      <span class="mt-0.5 block md:hidden">
+                        <app-brands-button
+                          [brands]="p.brands"
+                          [item]="label(p)"
+                          (pick)="openBrands(p, $event)"
+                        />
+                      </span>
                       <span class="block text-sm font-normal text-ink-muted md:hidden">
                         @if (p.unit) {
                           {{ p.unit }}
@@ -251,6 +288,14 @@
                         </span>
                       }
                     </th>
+                    <td class="w-60 max-w-60 px-3 py-2 max-md:hidden">
+                      <app-brands-button
+                        [brands]="p.brands"
+                        [item]="label(p)"
+                        [icon]="false"
+                        (pick)="openBrands(p, $event)"
+                      />
+                    </td>
                     <td class="px-3 py-2 text-ink-muted max-md:hidden">
                       @if (p.unit) {
                         {{ p.unit }}
@@ -363,6 +408,16 @@
 
 <!-- Price filter and quick filters: in a row on wide screens, in a panel on phones. -->
 <ng-template #filterControls>
+  @if (items(); as all) {
+    <div class="md:hidden">
+      <p class="mb-2 text-sm font-semibold text-ink-muted">{{ t().brands.filter }}</p>
+      <app-brand-filter
+        [items]="all"
+        [value]="brandFilter()"
+        (valueChange)="setBrandFilter($event)"
+      />
+    </div>
+  }
   <div
     class="flex flex-wrap items-center gap-2"
     role="group"
@@ -487,6 +542,8 @@
     </button>
   </div>
 </dialog>
+
+<app-brand-picker />
 
 @if (historyItem(); as item) {
   <app-price-history-dialog [item]="item" (closed)="historyItem.set(null)" />

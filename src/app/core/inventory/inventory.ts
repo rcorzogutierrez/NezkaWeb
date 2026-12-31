@@ -5,6 +5,7 @@ import {
   type Produce,
   type ProduceCategory,
   isProduceCategory,
+  produceName,
 } from '../produce/produce';
 
 /**
@@ -356,7 +357,7 @@ export function orderText(
 ): string {
   const lines = rows.map((r) =>
     labels.line(
-      r.item.name + (r.item.unit ? ` ${r.item.unit}` : ''),
+      produceName(r.item) + (r.item.unit ? ` ${r.item.unit}` : ''),
       qtyText(r.stock?.qty ?? 0),
       r.stock?.min === null || r.stock?.min === undefined ? '—' : qtyText(r.stock.min),
     ),

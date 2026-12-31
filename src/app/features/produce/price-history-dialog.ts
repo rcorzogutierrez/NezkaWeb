@@ -22,6 +22,7 @@ import type { Produce } from '../../core/produce/produce';
 import { ProduceService } from '../../core/produce/produce.service';
 import { priceText } from '../../core/products/product';
 import { FormAlert } from '../../shared/ui/form-alert';
+import { ProduceNamePipe } from '../../shared/produce/produce-name.pipe';
 
 /** Size of the chart's drawing, in its own units (it scales to the panel). */
 const CHART = { width: 400, height: 96, pad: 8 } as const;
@@ -32,7 +33,7 @@ const CHART = { width: 400, height: 96, pad: 8 } as const;
  */
 @Component({
   selector: 'app-price-history-dialog',
-  imports: [RouterLink, LucideArrowLeft, LucideLoaderCircle, LucideX, FormAlert],
+  imports: [ProduceNamePipe, RouterLink, LucideArrowLeft, LucideLoaderCircle, LucideX, FormAlert],
   templateUrl: './price-history-dialog.html',
 })
 export class PriceHistoryDialog {

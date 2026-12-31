@@ -100,6 +100,15 @@
         />
         {{ t().produce.list.includeUnpriced }}
       </label>
+      <label class="mt-3 flex cursor-pointer items-start gap-3 text-[0.9375rem] text-ink">
+        <input
+          type="checkbox"
+          class="mt-0.5 size-[1.125rem] shrink-0 accent-brand-600"
+          [checked]="includeBrands()"
+          (change)="includeBrands.set($any($event.target).checked)"
+        />
+        {{ t().produce.list.includeBrands }}
+      </label>
       <p class="mt-5 text-lg font-bold text-brand-700 tabular-nums" aria-live="polite">
         @if (items()) {
           {{ t().produce.list.summary(chosen().length) }}
@@ -249,9 +258,15 @@
                     @let photos = p.photos ?? [];
                     <li class="flex items-center gap-2 py-1 pr-1 pl-3 text-[0.9375rem]">
                       <span class="font-semibold text-ink">{{ p.name }}</span>
-                      <span class="min-w-0 flex-1 truncate text-sm text-ink-muted">{{
-                        p.unit
-                      }}</span>
+                      @if (p.note) {
+                        <span class="text-ink">({{ p.note }})</span>
+                      }
+                      <span class="min-w-0 flex-1 truncate text-sm text-ink-muted"
+                        >{{ p.unit }}
+                        @if (includeBrands() && p.brands.length) {
+                          {{ p.unit ? ' · ' : '' }}{{ p.brands.join(', ') }}
+                        }
+                      </span>
                       <span
                         class="font-semibold text-ink tabular-nums"
                         [class.text-ink-muted]="p.price === null"
@@ -280,7 +295,9 @@
                           <input
                             type="checkbox"
                             class="size-4 accent-brand-600"
-                            [attr.aria-label]="t().produce.list.sendPhotosOf(p.name, photos.length)"
+                            [attr.aria-label]="
+                              t().produce.list.sendPhotosOf(name(p), photos.length)
+                            "
                             [checked]="marked().has(p.id)"
                             (change)="toggleSend(p, $any($event.target).checked)"
                           />
@@ -299,7 +316,7 @@
                             type="file"
                             accept="image/*"
                             class="sr-only"
-                            [attr.aria-label]="t().produce.photos.addOf(p.name)"
+                            [attr.aria-label]="t().produce.photos.addOf(name(p))"
                             [disabled]="!!photosBusy()"
                             (change)="addPhotos(p, $event)"
                           />

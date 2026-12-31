@@ -20,7 +20,7 @@
     </button>
     <div class="min-w-0 flex-1 max-md:py-1.5">
       <h2 id="stock-dialog-title" class="text-2xl leading-tight font-bold tracking-tight">
-        {{ p.name }}
+        {{ p | produceName }}
       </h2>
       <p class="text-[0.9375rem] text-ink-muted">
         @if (p.unit) {

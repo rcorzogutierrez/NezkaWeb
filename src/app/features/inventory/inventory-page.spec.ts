@@ -74,7 +74,7 @@ describe('InventoryPage', () => {
   }
 
   const names = () =>
-    [...page.querySelectorAll('tbody th[scope="row"] button')].map((b) =>
+    [...page.querySelectorAll('tbody th[scope="row"] div > button')].map((b) =>
       b.textContent?.trim().split(/\s+/).slice(0, 2).join(' '),
     );
 

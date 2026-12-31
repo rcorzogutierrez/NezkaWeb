@@ -24,6 +24,7 @@ import {
 } from '@lucide/angular';
 import { AuthService } from '../../core/auth/auth.service';
 import { countMissing, dayPart, firstName } from '../../core/dashboard/summary';
+import { produceName } from '../../core/produce/produce';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { qtyText, stockRows, toOrder } from '../../core/inventory/inventory';
 import { InventoryService } from '../../core/inventory/inventory.service';
@@ -187,7 +188,9 @@ export class HomePage {
 
   protected readonly firstToOrder = computed(() => {
     const r = this.toOrder()[0];
-    return r ? this.t().home.attentionToOrderFirst(r.item.name, qtyText(r.stock?.qty ?? 0)) : '';
+    return r
+      ? this.t().home.attentionToOrderFirst(produceName(r.item), qtyText(r.stock?.qty ?? 0))
+      : '';
   });
 
   protected readonly missingCount = this.missing;

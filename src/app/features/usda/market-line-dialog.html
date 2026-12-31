@@ -151,7 +151,7 @@
               />
               <span class="min-w-0">
                 <span class="block font-semibold text-ink">
-                  {{ p.name }}
+                  {{ p | produceName }}
                   @if (p.unit) {
                     <span class="font-normal text-ink-muted"> · {{ p.unit }}</span>
                   }
@@ -202,7 +202,7 @@
                   (click)="addFromSearch(p)"
                 >
                   <svg lucideCheck class="size-4 shrink-0 text-brand-600" aria-hidden="true"></svg>
-                  <span class="font-semibold">{{ p.name }}</span>
+                  <span class="font-semibold">{{ p | produceName }}</span>
                   @if (p.unit) {
                     <span class="text-ink-muted">· {{ p.unit }}</span>
                   }

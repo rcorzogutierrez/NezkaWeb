@@ -46,6 +46,15 @@
             autocomplete="off"
           />
           <app-text-field
+            class="sm:w-48"
+            [field]="produceForm.note"
+            [label]="t().produce.form.note"
+            [hint]="t().produce.form.noteHint"
+            [placeholder]="t().produce.form.notePlaceholder"
+            [compact]="true"
+            autocomplete="off"
+          />
+          <app-text-field
             class="sm:w-40"
             [field]="produceForm.code"
             [label]="t().produce.form.code"
@@ -68,6 +77,14 @@
               }
             </select>
           </div>
+          <app-brands-input
+            class="col-span-2 sm:w-full sm:max-w-md"
+            [formField]="produceForm.brands"
+            [label]="t().produce.form.brands"
+            [hint]="t().brands.formHint"
+            [placeholder]="t().produce.form.brandsPlaceholder"
+            [known]="knownBrands()"
+          />
         </div>
       </section>
       <section class="form-block" aria-labelledby="sec-sale">

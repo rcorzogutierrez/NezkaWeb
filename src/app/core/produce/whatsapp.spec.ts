@@ -23,6 +23,25 @@ describe('WhatsApp price list text', () => {
     );
   });
 
+  it('puts the note in brackets, and the brands only when asked for', () => {
+    const item = testProduce({
+      name: 'Lettuce Iceberg',
+      note: 'California',
+      unit: '24 ct',
+      category: 'greens',
+      price: 32,
+      brands: ['Queen Victoria', 'American Classic'],
+    });
+    expect(whatsappLine(item)).toContain('Lettuce Iceberg (California) 24 ct *$32.00*');
+    expect(whatsappLine(item, true)).toContain(
+      'Lettuce Iceberg (California) 24 ct · Queen Victoria, American Classic *$32.00*',
+    );
+    expect(whatsappMessages([item], '2026-12-31').join('\n')).not.toContain('Queen');
+    expect(whatsappMessages([item], '2026-12-31', { brands: true }).join('\n')).toContain(
+      'Queen Victoria',
+    );
+  });
+
   it('sends a heading, then one message per group, splitting long groups', () => {
     const fruits = Array.from({ length: LINES_PER_MESSAGE + 5 }, (_, i) =>
       testProduce({ id: `f${i}`, name: `Apple ${i}`, category: 'fruits', price: 10 }),

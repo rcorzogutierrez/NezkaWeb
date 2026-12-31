@@ -46,6 +46,7 @@ import {
   type ProduceCategory,
   priceListFileName,
   priceListItems,
+  produceName,
 } from '../../core/produce/produce';
 import { ProduceService } from '../../core/produce/produce.service';
 import { LABELED_PHOTO, SHARE_PHOTOS_MAX, sharePhotoName } from '../../core/produce/share-photo';
@@ -96,6 +97,7 @@ export class PriceListPage {
   private readonly document = inject(DOCUMENT);
   private readonly injector = inject(Injector);
   protected readonly t = inject(I18nService).t;
+  protected readonly name = produceName;
 
   private readonly live = inject(ProduceService).watchAll();
   protected readonly items = this.live.items;
@@ -105,6 +107,8 @@ export class PriceListPage {
   private readonly language = inject(I18nService).language;
 
   protected readonly includeUnpriced = signal(false);
+  /** Brands are internal: they go on the PDF and the text only when this is on. */
+  protected readonly includeBrands = signal(false);
 
   /** `?arrived=today` (from Inventory) opens the list with only what came in today. */
   readonly arrived = input<string>();
@@ -203,8 +207,8 @@ export class PriceListPage {
       for (const { item, photo, n } of params) {
         const blob = await this.produce.photoBlob(photo.id);
         if (!blob) continue;
-        const label = item.unit ? `${item.name} ${item.unit}` : item.name;
-        files.push(await this.labeledPhoto(blob, label, sharePhotoName(item.name, n)));
+        const label = item.unit ? `${produceName(item)} ${item.unit}` : produceName(item);
+        files.push(await this.labeledPhoto(blob, label, sharePhotoName(produceName(item), n)));
       }
       return files;
     },
@@ -333,6 +337,7 @@ export class PriceListPage {
     whatsappMessages(this.chosen(), todayIso(), {
       arrived: this.arrivedOnly(),
       withPhotos: this.withPhotos(),
+      brands: this.includeBrands(),
     }).join('\n\n'),
   );
   /** True right after the text was copied, to say so on the button. */
@@ -353,7 +358,7 @@ export class PriceListPage {
     this.busy.set(true);
     this.failed.set(false);
     try {
-      const blob = await this.pdf.priceList(items, date);
+      const blob = await this.pdf.priceList(items, date, this.includeBrands());
       return new File([blob], priceListFileName(date), { type: 'application/pdf' });
     } catch {
       this.failed.set(true);

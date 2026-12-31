@@ -22,7 +22,7 @@
         {{ t().produce.priceHistory.eyebrow }}
       </p>
       <h2 id="price-history-title" class="mt-0.5 text-2xl leading-tight font-bold tracking-tight">
-        {{ p.name }}
+        {{ p | produceName }}
       </h2>
       <p class="text-[0.9375rem] text-ink-muted">
         @if (p.unit) {
