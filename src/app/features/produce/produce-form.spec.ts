@@ -21,8 +21,8 @@ describe('ProduceForm', () => {
   let harness: RouterTestingHarness;
   let page: HTMLElement;
 
-  async function open(url: string, role: 'admin' | 'user' = 'user') {
-    produce = createProduceServiceMock([testProduce()]);
+  async function open(url: string, role: 'admin' | 'user' = 'user', item = testProduce()) {
+    produce = createProduceServiceMock([item]);
     TestBed.configureTestingModule({
       providers: [
         provideRouter(
@@ -61,6 +61,8 @@ describe('ProduceForm', () => {
         name: 'Avocado Hass #1',
         note: '',
         brands: [],
+        palletBase: null,
+        brandBases: {},
         internalNote: '',
         unit: '60 ct',
         category: 'fruits',
@@ -97,6 +99,49 @@ describe('ProduceForm', () => {
       expect.objectContaining({ id: 'leek' }),
     );
     expect(TestBed.inject(Router).url).toBe('/inventory');
+  });
+
+  it('keeps a pallet base for the item, or one per brand', async () => {
+    await open('/produce/leek');
+    type(page, 'Pallet base', '10');
+    await send();
+    expect(produce.save).toHaveBeenCalledWith(
+      'leek',
+      expect.objectContaining({ palletBase: 10, brandBases: {} }),
+      expect.objectContaining({ id: 'leek' }),
+    );
+  });
+
+  it('asks a base per brand when the item has brands, starting from the item base', async () => {
+    await open(
+      '/produce/leek',
+      'user',
+      testProduce({ brands: ['Queen Victoria', 'Nova Fresh'], palletBase: 8 }),
+    );
+    const row = [...page.querySelectorAll('li')].find((l) =>
+      l.textContent?.includes('Queen Victoria'),
+    );
+    const input = row!.querySelector('input')!;
+    expect(input.getAttribute('aria-invalid')).toBeNull();
+    input.value = '12';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    await send();
+    expect(produce.save).toHaveBeenCalledWith(
+      'leek',
+      expect.objectContaining({
+        palletBase: null,
+        brandBases: { 'Queen Victoria': 12, 'Nova Fresh': 8 },
+      }),
+      expect.objectContaining({ id: 'leek' }),
+    );
+  });
+
+  it('refuses a pallet base that is not a whole number', async () => {
+    await open('/produce/leek');
+    type(page, 'Pallet base', '2.5');
+    await send();
+    expect(produce.save).not.toHaveBeenCalled();
+    expect(page.textContent).toContain('Type a whole number from 1 to 999');
   });
 
   it('refuses a price that is not a number', async () => {

@@ -6,6 +6,7 @@ import {
   PRODUCE_CATEGORIES,
   PRODUCE_CATEGORY_PDF,
   type ProduceCategory,
+  palletBaseOf,
   produceName,
 } from '../produce/produce';
 import { type BrandImages, COMPANY_NAME, CONTENT_W, MARGIN, Painter } from './pdf-kit';
@@ -25,6 +26,18 @@ export interface SheetItem {
   readonly category: ProduceCategory;
   /** Brands it comes in: the sheet gives each one its own box. */
   readonly brands?: readonly string[];
+  /** Cases per layer of a pallet, printed as a reference to count by layers. */
+  readonly palletBase?: number | null;
+  /** The same, per brand. */
+  readonly brandBases?: Readonly<Record<string, number>>;
+}
+
+/** The base printed on a line: the brand's, or the item's. */
+function sheetBase(item: SheetItem, brand: string | null): number | null {
+  return palletBaseOf(
+    { palletBase: item.palletBase ?? null, brandBases: item.brandBases ?? {} },
+    brand,
+  );
 }
 
 /** One counted item of the result. */
@@ -172,8 +185,11 @@ function footer(p: Painter, label: string, page: number): void {
 // Blank sheet ------------------------------------------------------------------------------------
 
 const SHEET_ROW_H = 15;
-const SHEET_PACK_DX = 150;
+const SHEET_PACK_DX = 140;
 const SHEET_BOX_W = 46;
+/** Right edge of the Base column, a little before the box. */
+const SHEET_BASE_W = 18;
+const SHEET_BASE_DX = COL_W - SHEET_BOX_W - 6 - SHEET_BASE_W;
 
 /**
  * Every item with an empty box to write the cases in, and lines for who counted, the date and
@@ -186,12 +202,15 @@ export function drawCountSheet(
 ): number {
   const p = new Painter(doc);
   const count = items.length;
+  const anyBase = items.some(
+    (i) => !!i.palletBase || (i.brands ?? []).some((b) => sheetBase(i, b) !== null),
+  );
   heading(
     p,
     brand,
     COUNT_SHEET_TITLE,
     `Fresh produce · ${count} item${count === 1 ? '' : 's'}`,
-    'Count in cases · Write what you see',
+    'Count in cases · Write what you see' + (anyBase ? ' · Base = cases per layer' : ''),
   );
   // Who, date and time, to fill in by hand.
   const fields = [
@@ -214,12 +233,27 @@ export function drawCountSheet(
       heads: (pp, cx, y) => {
         pp.text('Item', cx + 2, y, SHEET_PACK_DX - 8, HEAD_H, 6.5, { color: GREY });
         pp.text('Pack', cx + SHEET_PACK_DX, y, 50, HEAD_H, 6.5, { color: GREY });
+        if (anyBase) {
+          pp.text('Base', cx + SHEET_BASE_DX, y, SHEET_BASE_W, HEAD_H, 6.5, {
+            color: GREY,
+            align: 'right',
+          });
+        }
         pp.text('Cases', cx, y, COL_W, HEAD_H, 6.5, { color: GREY, align: 'right' });
       },
       row: (pp, { item, brand }, cx, y) => {
+        // The base of the line, unless it is an item whose brands carry their own.
+        const base = brand === null && item.brands?.length ? null : sheetBase(item, brand);
+        if (base !== null) {
+          pp.text(String(base), cx + SHEET_BASE_DX, y, SHEET_BASE_W, SHEET_ROW_H, 8, {
+            bold: true,
+            color: BLACK_INK,
+            align: 'right',
+          });
+        }
         if (brand !== null) {
           // One box per brand: the app adds them up.
-          pp.text(brand, cx + 14, y, COL_W - SHEET_BOX_W - 20, SHEET_ROW_H, 7.5, { color: GREY });
+          pp.text(brand, cx + 14, y, SHEET_BASE_DX - 20, SHEET_ROW_H, 7.5, { color: GREY });
           pp.box(cx + COL_W - SHEET_BOX_W, y + 2, SHEET_BOX_W, SHEET_ROW_H - 4, BLACK_INK, 0.6);
           pp.hline(cx + 12, cx + COL_W, y + SHEET_ROW_H, RULE, 0.4);
           return;
@@ -231,7 +265,7 @@ export function drawCountSheet(
           item.unit || '—',
           cx + SHEET_PACK_DX,
           y,
-          COL_W - SHEET_PACK_DX - SHEET_BOX_W - 6,
+          SHEET_BASE_DX - SHEET_PACK_DX - 4,
           SHEET_ROW_H,
           7.5,
           {

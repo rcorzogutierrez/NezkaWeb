@@ -85,6 +85,13 @@
             [placeholder]="t().produce.form.brandsPlaceholder"
             [known]="knownBrands()"
           />
+          <app-pallet-bases-input
+            class="col-span-2"
+            [class.sm:w-full]="produceForm.brands().value().length"
+            [class.sm:max-w-md]="produceForm.brands().value().length"
+            [formField]="produceForm.bases"
+            [brands]="produceForm.brands().value()"
+          />
           <div class="col-span-2 sm:w-full sm:max-w-xl">
             <label
               for="produce-internal-note"

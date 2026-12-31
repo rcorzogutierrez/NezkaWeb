@@ -230,7 +230,8 @@ service cloud.firestore {
     }
 
     function validProduce(data) {
-      return data.keys().hasOnly(['code', 'name', 'unit', 'note', 'brands', 'internalNote', 'category', 'price',
+      return data.keys().hasOnly(['code', 'name', 'unit', 'note', 'brands', 'palletBase', 'brandBases',
+          'internalNote', 'category', 'price',
           'active', 'priceUpdatedAt', 'previousPrice', 'usdaKey', 'photos', 'createdAt', 'createdBy',
           'updatedAt', 'updatedBy'])
         && data.keys().hasAll(['name', 'unit', 'category', 'price', 'active'])
@@ -239,6 +240,9 @@ service cloud.firestore {
         && shortText(data, 'unit', 40)
         && (!('note' in data) || shortText(data, 'note', 40))
         && (!('brands' in data) || (data.brands is list && data.brands.size() <= 10))
+        && (!('palletBase' in data) || data.palletBase == null
+          || (data.palletBase is int && data.palletBase >= 1 && data.palletBase <= 999))
+        && (!('brandBases' in data) || (data.brandBases is map && data.brandBases.size() <= 10))
         && (!('internalNote' in data) || shortText(data, 'internalNote', 300))
         && data.category in ['fruits', 'vegetables', 'greens', 'herbs', 'roots', 'other']
         && (data.price == null
