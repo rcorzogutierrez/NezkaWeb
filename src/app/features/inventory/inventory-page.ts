@@ -1,4 +1,13 @@
-import { Component, computed, inject, input, linkedSignal, resource, signal } from '@angular/core';
+import {
+  Component,
+  computed,
+  inject,
+  input,
+  linkedSignal,
+  resource,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import {
   LucideArrowUpDown,
@@ -35,7 +44,12 @@ import {
   type Produce,
   type ProduceCategory,
   matchesProduceSearch,
+  meetsBrandFilter,
+  produceName,
 } from '../../core/produce/produce';
+import { BrandFilter } from '../../shared/produce/brand-filter';
+import { BrandPicker } from '../../shared/produce/brand-picker';
+import { BrandsButton } from '../../shared/produce/brands-button';
 import { ProduceService } from '../../core/produce/produce.service';
 import { FormAlert } from '../../shared/ui/form-alert';
 import { type Notice, NoticeService } from '../../shared/ui/notice.service';
@@ -84,6 +98,9 @@ type Row =
     StockDialog,
     StockExport,
     CountAlert,
+    BrandFilter,
+    BrandPicker,
+    BrandsButton,
   ],
   templateUrl: './inventory-page.html',
 })
@@ -98,6 +115,8 @@ export class InventoryPage {
   readonly size = input<string>();
   readonly sort = input<string>();
   readonly check = input<string>();
+  /** `?brand=`: one brand, `-` for the items without one. */
+  readonly brand = input<string>();
 
   private readonly produce = inject(ProduceService).watchAll();
   private readonly live = this.inventory.watchStock();
@@ -138,6 +157,9 @@ export class InventoryPage {
     const c = this.check();
     return isStockCheck(c) ? c : null;
   });
+  protected readonly brandFilter = linkedSignal<string | null>(() => this.brand() || null);
+  protected readonly items = computed(() => this.all().map((r) => r.item));
+  private readonly brandPicker = viewChild(BrandPicker);
   protected readonly sortBy = linkedSignal<StockSort>(() => {
     const s = this.sort();
     return isStockSort(s) ? s : 'need';
@@ -151,6 +173,7 @@ export class InventoryPage {
         (r) =>
           (cat === 'all' || r.item.category === cat) &&
           (!check || meetsStockCheck(r, check)) &&
+          meetsBrandFilter(r.item, this.brandFilter()) &&
           matchesProduceSearch(r.item, this.search()),
       )
       .sort(stockSorter(this.sortBy()));
@@ -198,7 +221,18 @@ export class InventoryPage {
   }
 
   protected label(p: Produce): string {
-    return p.name + (p.unit ? ' ' + p.unit : '');
+    return produceName(p) + (p.unit ? ' ' + p.unit : '');
+  }
+
+  protected readonly name = produceName;
+
+  protected openBrands(p: Produce, opener: HTMLElement): void {
+    this.brandPicker()?.open(p, opener);
+  }
+
+  protected setBrandFilter(value: string | null): void {
+    this.brandFilter.set(value);
+    this.setPage(1);
   }
 
   protected readonly importText = computed(() => {
@@ -235,6 +269,7 @@ export class InventoryPage {
     this.search.set('');
     this.category.set('all');
     this.checkOn.set(null);
+    this.brandFilter.set(null);
     this.setPage(1);
   }
 
@@ -259,6 +294,7 @@ export class InventoryPage {
         size: this.pageSize() === DEFAULT_PAGE_SIZE ? null : this.pageSize(),
         sort: this.sortBy() === 'need' ? null : this.sortBy(),
         check: this.checkOn(),
+        brand: this.brandFilter(),
       },
       replaceUrl: true,
     });

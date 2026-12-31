@@ -58,6 +58,8 @@ describe('ProduceForm', () => {
       {
         code: '',
         name: 'Avocado Hass #1',
+        note: '',
+        brands: [],
         unit: '60 ct',
         category: 'fruits',
         price: null,

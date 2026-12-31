@@ -31,7 +31,7 @@ import {
   reportSpan,
   suggestItems,
 } from '../../core/inventory/qb-sales';
-import { PRODUCE_CATEGORIES, type Produce } from '../../core/produce/produce';
+import { PRODUCE_CATEGORIES, type Produce, produceName } from '../../core/produce/produce';
 import { ProduceService } from '../../core/produce/produce.service';
 import { UnsavedChanges } from '../../core/session/unsaved-changes.service';
 import { FormAlert } from '../../shared/ui/form-alert';
@@ -337,7 +337,7 @@ export class ImportSalesPage {
   }
 
   protected itemLabel(p: Produce): string {
-    return p.name + (p.unit ? ' · ' + p.unit : '');
+    return produceName(p) + (p.unit ? ' · ' + p.unit : '');
   }
 
   protected async apply(): Promise<void> {

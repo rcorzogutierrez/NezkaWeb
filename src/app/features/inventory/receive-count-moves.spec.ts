@@ -63,7 +63,17 @@ describe('inventory pages', () => {
     input.dispatchEvent(new Event('input'));
   }
 
-  async function open(url: string, counted = true, list = [testCount({ day: todayIso() })]) {
+  const defaultItems = [
+    testProduce(),
+    testProduce({ id: 'banana', name: 'Banana', unit: '40 lbs', category: 'fruits' }),
+  ];
+
+  async function open(
+    url: string,
+    counted = true,
+    list = [testCount({ day: todayIso() })],
+    items = defaultItems,
+  ) {
     counts = createPhysicalCountServiceMock(list);
     localStorage.clear();
     const countedAt = counted ? ({ toDate: () => new Date(2026, 11, 1) } as Timestamp) : null;
@@ -97,12 +107,7 @@ describe('inventory pages', () => {
           ],
           withComponentInputBinding(),
         ),
-        provideProduceServiceMock(
-          createProduceServiceMock([
-            testProduce(),
-            testProduce({ id: 'banana', name: 'Banana', unit: '40 lbs', category: 'fruits' }),
-          ]),
-        ),
+        provideProduceServiceMock(createProduceServiceMock(items)),
         provideInventoryServiceMock(inventory),
         providePhysicalCountServiceMock(counts),
         provideAuthServiceMock(createAuthServiceMock(testUser({ name: 'Luis' }))),
@@ -157,13 +162,99 @@ describe('inventory pages', () => {
     await vi.waitFor(() => expect(counts.saveCounts).toHaveBeenCalled(), { timeout: 2000 });
     const [day, changes] = counts.saveCounts.mock.calls[0];
     expect(day).toBe(todayIso());
-    expect([...changes]).toEqual([['banana', 4]]);
+    expect([...changes]).toEqual([['banana', { total: 4 }]]);
     expect(page.textContent).toContain('1 of 2 counted');
     buttonByText(page, 'Finish and see differences').click();
     await vi.waitFor(() => expect(counts.finish).toHaveBeenCalledWith(todayIso()));
     await vi.waitFor(() =>
       expect(harness.routeNativeElement?.textContent).toContain('Review count'),
     );
+  });
+
+  it('counts each brand apart and saves their sum', async () => {
+    await open(
+      '/inventory/count',
+      true,
+      [testCount({ day: todayIso() })],
+      [
+        testProduce(),
+        testProduce({
+          id: 'banana',
+          name: 'Banana',
+          unit: '40 lbs',
+          category: 'fruits',
+          brands: ['Chiquita', 'Del Monte'],
+        }),
+      ],
+    );
+    buttonWith('All').click();
+    await settle();
+    typeIn(
+      page.querySelector(
+        'input[aria-label="Cases counted of Banana 40 lbs · Chiquita"]',
+      ) as HTMLInputElement,
+      '10',
+    );
+    typeIn(
+      page.querySelector(
+        'input[aria-label="Cases counted of Banana 40 lbs · Del Monte"]',
+      ) as HTMLInputElement,
+      '5',
+    );
+    await settle();
+    expect(page.textContent?.replace(/\s+/g, ' ')).toContain('Total 15');
+    await vi.waitFor(() => expect(counts.saveCounts).toHaveBeenCalled(), { timeout: 2000 });
+    const [, changes] = counts.saveCounts.mock.calls[0];
+    expect([...changes]).toEqual([
+      ['banana', { total: 15, brands: { Chiquita: 10, 'Del Monte': 5 } }],
+    ]);
+    expect(page.textContent).toContain('1 of 2 counted');
+  });
+
+  it('keeps a count made before the item had brands', async () => {
+    await open(
+      '/inventory/count',
+      true,
+      [testCount({ day: todayIso(), counts: new Map([['banana', 4]]) })],
+      [
+        testProduce(),
+        testProduce({ id: 'banana', name: 'Banana', unit: '40 lbs', brands: ['Chiquita'] }),
+      ],
+    );
+    buttonWith('All').click();
+    await settle();
+    expect(page.textContent?.replace(/\s+/g, ' ')).toContain('Total 4');
+    expect(page.textContent).toContain('1 of 2 counted');
+  });
+
+  it('shows how many of each brand on the review', async () => {
+    const day = todayIso();
+    await open(`/inventory/counts/${day}`, true, [
+      testCount({
+        day,
+        status: 'done',
+        counts: new Map([['banana', 15]]),
+        brandCounts: new Map([
+          [
+            'banana',
+            new Map([
+              ['Chiquita', 10],
+              ['Del Monte', 5],
+            ]),
+          ],
+        ]),
+      }),
+    ]);
+    buttonWith('All').click();
+    await settle();
+    expect(page.textContent).toContain('Chiquita 10 · Del Monte 5');
+    buttonWith('Adjust inventory').click();
+    await vi.waitFor(() => expect(counts.close).toHaveBeenCalled());
+    const [, lines] = counts.close.mock.calls[0];
+    expect(lines[0].brands).toEqual([
+      { brand: 'Chiquita', counted: 10 },
+      { brand: 'Del Monte', counted: 5 },
+    ]);
   });
 
   it('asks who counts before starting', async () => {
@@ -259,6 +350,7 @@ describe('inventory pages', () => {
             app: 6,
             reason: 'loss',
             initial: false,
+            brands: [],
           },
         ],
       }),

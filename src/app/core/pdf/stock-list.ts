@@ -1,7 +1,12 @@
 import type { jsPDF } from 'jspdf';
 import { longDate } from '../estimates/estimate';
 import { type StockCheck, type StockLevel, type StockRow, qtyText } from '../inventory/inventory';
-import { PRODUCE_CATEGORIES, PRODUCE_CATEGORY_PDF, type ProduceCategory } from '../produce/produce';
+import {
+  PRODUCE_CATEGORIES,
+  PRODUCE_CATEGORY_PDF,
+  type ProduceCategory,
+  produceName,
+} from '../produce/produce';
 import { type BrandImages, COMPANY_NAME, CONTENT_W, MARGIN, Painter } from './pdf-kit';
 
 export const STOCK_LIST_TITLE = 'Stock on Hand';
@@ -145,7 +150,7 @@ function groupTitle(
 
 function drawRow(p: Painter, row: StockRow, x: number, y: number): void {
   const { item, stock, level } = row;
-  p.text(item.name, x + 2, y, PACK_DX - 8, ROW_H, 8, { color: BLACK_INK });
+  p.text(produceName(item), x + 2, y, PACK_DX - 8, ROW_H, 8, { color: BLACK_INK });
   p.text(item.unit || '—', x + PACK_DX, y, CASES_DX - PACK_DX - 44, ROW_H, 7.5, { color: GREY });
   p.text(stock ? qtyText(stock.qty) : '—', x + CASES_DX - 40, y, 40, ROW_H, 8.5, {
     bold: true,

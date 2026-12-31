@@ -314,6 +314,32 @@ export const en: Messages = {
       close: 'Close the photo',
     },
   },
+  brands: {
+    label: 'Brand',
+    labelMany: 'Brands',
+    add: 'Brand',
+    addOf: (item) => `Add a brand to ${item}`,
+    editOf: (item, brands) => `Brands of ${item}: ${brands}. Change`,
+    pickerTitle: 'Brands',
+    search: 'Search or type a new one',
+    inUse: 'Brands you already use',
+    none: 'No brands yet. Type one to create it.',
+    create: (brand) => `Create brand “${brand}”`,
+    help: 'One tap adds or removes. It saves by itself.',
+    products: (n) => (n === 1 ? '1 product' : `${n} products`),
+    saveFailed: 'The brand could not be saved. Check the connection and tap again.',
+    done: 'Done',
+    close: 'Close',
+    full: (max) => `Up to ${max} brands per product.`,
+    filter: 'Brand',
+    filterAll: 'All brands',
+    filterNone: 'No brand',
+    formHint: 'Only for the warehouse and the count. Not on the price list.',
+    remove: (brand) => `Remove ${brand}`,
+    other: 'Another brand',
+    otherOf: (item) => `Another brand of ${item}`,
+    noBrand: 'No brand',
+  },
   produce: {
     photos: {
       title: 'Photos',
@@ -339,7 +365,7 @@ export const en: Messages = {
     new: 'New item',
     makeList: 'Price list',
     search: 'Search',
-    searchPlaceholder: 'Code, name or pack…',
+    searchPlaceholder: 'Code, name, brand or pack…',
     groupLabel: 'Group',
     all: 'All',
     categories: {
@@ -352,6 +378,17 @@ export const en: Messages = {
     },
     caption: 'Fresh produce and its prices',
     colName: 'Item',
+    notesMoved: (n) =>
+      n === 1 ? '1 note moved to its field.' : `${n} notes moved to their field.`,
+    notesInName: (n) =>
+      n === 1
+        ? '1 product has its note inside the name, in brackets (like “Lettuce Iceberg (California)”).'
+        : `${n} products have their note inside the name, in brackets (like “Lettuce Iceberg (California)”).`,
+    notesInNameHint:
+      'Move it to the “Note on the list” field: it reads the same and the list shows it apart.',
+    moveNotes: (n) => (n === 1 ? 'Move 1 note' : `Move ${n} notes`),
+    movingNotes: 'Moving…',
+    colBrand: 'Brand',
     colUnit: 'Pack',
     colPrice: 'Price (USD)',
     colChanged: 'Price changed',
@@ -465,6 +502,11 @@ export const en: Messages = {
       name: 'Name',
       nameHint: 'As printed on the list.',
       namePlaceholder: 'e.g. Avocado Hass #1',
+      note: 'Note on the list',
+      noteHint: 'Shown next to the name.',
+      notePlaceholder: 'e.g. California',
+      brands: 'Brands',
+      brandsPlaceholder: 'e.g. Chiquita',
       unit: 'Pack',
       unitHint: 'Case, size or count.',
       unitPlaceholder: 'e.g. 60 ct, 50 lbs',
@@ -619,6 +661,7 @@ export const en: Messages = {
     },
   },
   inventory: {
+    countTotal: 'Total',
     sectionArrival: 'Arrival',
     sectionGoods: 'Goods',
     title: 'Inventory',
@@ -639,7 +682,7 @@ export const en: Messages = {
     noImportYet: 'No sales imported yet',
     firstSteps:
       'To start: count what is in the warehouse with "Count everything" (or enter goods received). From then on, every QuickBooks sales import subtracts on its own.',
-    searchPlaceholder: 'Search item…',
+    searchPlaceholder: 'Search item or brand…',
     sorts: {
       need: 'What is missing first',
       group: 'By group and name',

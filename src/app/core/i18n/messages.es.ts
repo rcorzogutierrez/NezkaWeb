@@ -317,6 +317,32 @@ export const es = {
       close: 'Cerrar la foto',
     },
   },
+  brands: {
+    label: 'Marca',
+    labelMany: 'Marcas',
+    add: 'Marca',
+    addOf: (item: string) => `Agregar marca a ${item}`,
+    editOf: (item: string, brands: string) => `Marcas de ${item}: ${brands}. Cambiar`,
+    pickerTitle: 'Marcas',
+    search: 'Buscar o escribir una nueva',
+    inUse: 'Marcas que ya usas',
+    none: 'Aún no hay marcas. Escribe una para crearla.',
+    create: (brand: string) => `Crear marca «${brand}»`,
+    help: 'Un toque agrega o quita. Se guarda solo.',
+    products: (n: number) => (n === 1 ? '1 producto' : `${n} productos`),
+    saveFailed: 'No se pudo guardar la marca. Revisa la conexión y vuelve a tocar.',
+    done: 'Listo',
+    close: 'Cerrar',
+    full: (max: number) => `Hasta ${max} marcas por producto.`,
+    filter: 'Marca',
+    filterAll: 'Todas las marcas',
+    filterNone: 'Sin marca',
+    formHint: 'Solo para la bodega y el conteo. No sale en la lista.',
+    remove: (brand: string) => `Quitar ${brand}`,
+    other: 'Otra marca',
+    otherOf: (item: string) => `Otra marca de ${item}`,
+    noBrand: 'Sin marca',
+  },
   produce: {
     photos: {
       title: 'Fotos',
@@ -342,7 +368,7 @@ export const es = {
     new: 'Nuevo producto',
     makeList: 'Lista de precios',
     search: 'Buscar',
-    searchPlaceholder: 'Código, nombre o presentación…',
+    searchPlaceholder: 'Código, nombre, marca o presentación…',
     groupLabel: 'Grupo',
     all: 'Todos',
     categories: {
@@ -355,6 +381,17 @@ export const es = {
     },
     caption: 'Productos frescos y sus precios',
     colName: 'Producto',
+    notesMoved: (n: number) =>
+      n === 1 ? 'Se pasó 1 nota a su campo.' : `Se pasaron ${n} notas a su campo.`,
+    notesInName: (n: number) =>
+      n === 1
+        ? '1 producto tiene la nota dentro del nombre, entre paréntesis (como «Lettuce Iceberg (California)»).'
+        : `${n} productos tienen la nota dentro del nombre, entre paréntesis (como «Lettuce Iceberg (California)»).`,
+    notesInNameHint:
+      'Pásala al campo «Nota en la lista»: se ve igual y la lista la muestra aparte.',
+    moveNotes: (n: number) => (n === 1 ? 'Pasar 1 nota' : `Pasar ${n} notas`),
+    movingNotes: 'Pasando…',
+    colBrand: 'Marca',
     colUnit: 'Presentación',
     colPrice: 'Precio (USD)',
     colChanged: 'Precio cambió',
@@ -469,6 +506,11 @@ export const es = {
       name: 'Nombre',
       nameHint: 'Como sale en la lista.',
       namePlaceholder: 'Ej. Avocado Hass #1',
+      note: 'Nota en la lista',
+      noteHint: 'Sale junto al nombre.',
+      notePlaceholder: 'Ej. California',
+      brands: 'Marcas',
+      brandsPlaceholder: 'Ej. Chiquita',
       unit: 'Presentación',
       unitHint: 'Caja, tamaño o conteo.',
       unitPlaceholder: 'Ej. 60 ct, 50 lbs',
@@ -624,6 +666,7 @@ export const es = {
     },
   },
   inventory: {
+    countTotal: 'Total',
     sectionArrival: 'Llegada',
     sectionGoods: 'Mercancía',
     title: 'Inventario',
@@ -644,7 +687,7 @@ export const es = {
     noImportYet: 'Todavía no se han importado ventas',
     firstSteps:
       'Para empezar: cuenta lo que hay en la bodega con "Contar todo" (o anota una entrada de mercancía). Desde ahí, cada importación de ventas de QuickBooks resta sola.',
-    searchPlaceholder: 'Buscar producto…',
+    searchPlaceholder: 'Buscar producto o marca…',
     sorts: {
       need: 'Lo que falta primero',
       group: 'Por grupo y nombre',

@@ -2,7 +2,12 @@ import type { jsPDF } from 'jspdf';
 import { longDate } from '../estimates/estimate';
 import { type CountReason, qtyText, roundQty } from '../inventory/inventory';
 import type { CountStatus } from '../inventory/physical-count';
-import { PRODUCE_CATEGORIES, PRODUCE_CATEGORY_PDF, type ProduceCategory } from '../produce/produce';
+import {
+  PRODUCE_CATEGORIES,
+  PRODUCE_CATEGORY_PDF,
+  type ProduceCategory,
+  produceName,
+} from '../produce/produce';
 import { type BrandImages, COMPANY_NAME, CONTENT_W, MARGIN, Painter } from './pdf-kit';
 
 // The physical count on paper, in the black-and-white, two-column look of the stock list: a blank
@@ -14,16 +19,40 @@ export const COUNT_RESULT_TITLE = 'Physical Count';
 /** One item of the blank sheet. */
 export interface SheetItem {
   readonly name: string;
+  /** Shown after the name, as on the price list ("California"). */
+  readonly note?: string;
   readonly unit: string;
   readonly category: ProduceCategory;
+  /** Brands it comes in: the sheet gives each one its own box. */
+  readonly brands?: readonly string[];
 }
 
 /** One counted item of the result. */
-export interface ResultLine extends SheetItem {
+export interface ResultLine extends Omit<SheetItem, 'brands'> {
   readonly counted: number | null;
   readonly app: number;
   readonly initial: boolean;
   readonly reason: CountReason;
+  /** Cases of each brand, when it was counted by brand. */
+  readonly brands?: readonly { readonly brand: string; readonly counted: number }[];
+}
+
+/** A line of a page: the item itself, or one of its brands just under it. */
+interface Row<T> {
+  readonly item: T;
+  readonly brand: string | null;
+  readonly category: ProduceCategory;
+}
+
+/** The item, then one line per brand (indented), so a brand never strays from its item. */
+function withBrands<T extends { category: ProduceCategory }>(
+  items: readonly T[],
+  brandsOf: (item: T) => readonly string[],
+): Row<T>[] {
+  return items.flatMap((item) => [
+    { item, brand: null, category: item.category },
+    ...brandsOf(item).map((brand) => ({ item, brand, category: item.category })),
+  ]);
 }
 
 export interface CountResultInput {
@@ -179,7 +208,7 @@ export function drawCountSheet(
   }
   return columns(
     p,
-    items,
+    withBrands(items, (i) => i.brands ?? []),
     {
       rowH: SHEET_ROW_H,
       heads: (pp, cx, y) => {
@@ -187,8 +216,17 @@ export function drawCountSheet(
         pp.text('Pack', cx + SHEET_PACK_DX, y, 50, HEAD_H, 6.5, { color: GREY });
         pp.text('Cases', cx, y, COL_W, HEAD_H, 6.5, { color: GREY, align: 'right' });
       },
-      row: (pp, item, cx, y) => {
-        pp.text(item.name, cx + 2, y, SHEET_PACK_DX - 8, SHEET_ROW_H, 8, { color: BLACK_INK });
+      row: (pp, { item, brand }, cx, y) => {
+        if (brand !== null) {
+          // One box per brand: the app adds them up.
+          pp.text(brand, cx + 14, y, COL_W - SHEET_BOX_W - 20, SHEET_ROW_H, 7.5, { color: GREY });
+          pp.box(cx + COL_W - SHEET_BOX_W, y + 2, SHEET_BOX_W, SHEET_ROW_H - 4, BLACK_INK, 0.6);
+          pp.hline(cx + 12, cx + COL_W, y + SHEET_ROW_H, RULE, 0.4);
+          return;
+        }
+        pp.text(produceName(item), cx + 2, y, SHEET_PACK_DX - 8, SHEET_ROW_H, 8, {
+          color: BLACK_INK,
+        });
         pp.text(
           item.unit || '—',
           cx + SHEET_PACK_DX,
@@ -200,7 +238,10 @@ export function drawCountSheet(
             color: GREY,
           },
         );
-        pp.box(cx + COL_W - SHEET_BOX_W, y + 2, SHEET_BOX_W, SHEET_ROW_H - 4, BLACK_INK, 0.6);
+        // With brands, the cases go in the brand boxes below.
+        if (!item.brands?.length) {
+          pp.box(cx + COL_W - SHEET_BOX_W, y + 2, SHEET_BOX_W, SHEET_ROW_H - 4, BLACK_INK, 0.6);
+        }
         pp.hline(cx, cx + COL_W, y + SHEET_ROW_H, RULE, 0.4);
       },
     },
@@ -253,7 +294,7 @@ export function drawCountResult(doc: jsPDF, input: CountResultInput, brand: Bran
   );
   return columns(
     p,
-    input.lines,
+    withBrands(input.lines, (l) => (l.brands ?? []).map((b) => b.brand)),
     {
       rowH: ROW_H,
       heads: (pp, cx, y) => {
@@ -263,8 +304,18 @@ export function drawCountResult(doc: jsPDF, input: CountResultInput, brand: Bran
         pp.text('App', cx + APP_DX - 30, y, 30, HEAD_H, 6.5, { ...head, align: 'right' });
         pp.text('Diff.', cx + DIFF_DX - 30, y, 30, HEAD_H, 6.5, { ...head, align: 'right' });
       },
-      row: (pp, l, cx, y) => {
-        const name = l.unit ? `${l.name} ${l.unit}` : l.name;
+      row: (pp, { item: l, brand }, cx, y) => {
+        if (brand !== null) {
+          const n = l.brands?.find((b) => b.brand === brand)?.counted ?? 0;
+          pp.text(brand, cx + 14, y, COUNT_DX - 52, ROW_H, 7, { color: GREY });
+          pp.text(qtyText(n), cx + COUNT_DX - 30, y, 30, ROW_H, 7.5, {
+            color: GREY,
+            align: 'right',
+          });
+          pp.hline(cx + 12, cx + COL_W, y + ROW_H, RULE, 0.3);
+          return;
+        }
+        const name = l.unit ? `${produceName(l)} ${l.unit}` : produceName(l);
         pp.text(name, cx + 2, y, COUNT_DX - 40, ROW_H, 8, { color: BLACK_INK });
         pp.text(
           l.counted === null ? '—' : qtyText(l.counted),

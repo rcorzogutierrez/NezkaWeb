@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { vi } from 'vitest';
+import { createAuthServiceMock, provideAuthServiceMock } from '../../../testing/auth-service.mock';
 import { buttonByText } from '../../../testing/dom';
 import {
   type ProduceServiceMock,
@@ -40,6 +41,7 @@ describe('ProducePage', () => {
           { path: 'produce/:id', component: ProducePage },
         ]),
         provideProduceServiceMock(produce),
+        provideAuthServiceMock(createAuthServiceMock()),
       ],
     });
     useLanguage('en');
@@ -195,5 +197,32 @@ describe('ProducePage', () => {
     await settle();
     await vi.waitFor(() => expect(produce.seed).toHaveBeenCalled());
     expect(produce.seed.mock.calls[0][0]).toHaveLength(95);
+  });
+
+  it('adds a brand right from the list, and filters by brand', async () => {
+    await open([
+      testProduce({ id: 'banana', name: 'Banana', brands: ['Chiquita'] }),
+      testProduce({ id: 'leek', name: 'Leek' }),
+    ]);
+    const add = page.querySelector<HTMLButtonElement>('[aria-label="Add a brand to Leek case"]')!;
+    add.click();
+    await settle();
+    const picker = document.querySelector('dialog[aria-labelledby="brand-picker-title"]')!;
+    const chiquita = [...picker.querySelectorAll<HTMLButtonElement>('button[aria-pressed]')].find(
+      (b) => b.textContent?.includes('Chiquita'),
+    )!;
+    expect(chiquita.getAttribute('aria-pressed')).toBe('false');
+    chiquita.click();
+    await vi.waitFor(() => expect(produce.setBrands).toHaveBeenCalledWith('leek', ['Chiquita']));
+
+    const filter = page.querySelector<HTMLSelectElement>('app-brand-filter select')!;
+    filter.value = '-';
+    filter.dispatchEvent(new Event('change'));
+    await settle();
+    expect(page.querySelectorAll('tbody input[inputmode=decimal]')).toHaveLength(0);
+    filter.value = 'Chiquita';
+    filter.dispatchEvent(new Event('change'));
+    await settle();
+    expect(page.querySelectorAll('tbody input[inputmode=decimal]')).toHaveLength(2);
   });
 });

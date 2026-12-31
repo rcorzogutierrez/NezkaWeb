@@ -19,6 +19,15 @@ import {
  */
 const COUNTS_LIMIT = 120;
 
+/**
+ * What changed of one item in the count: its boxes (null: cleared) and, for an item counted by
+ * brand, each brand's boxes (undefined: not counted by brand, left as it is).
+ */
+export interface CountChange {
+  readonly total: number | null;
+  readonly brands?: Readonly<Record<string, number>> | null;
+}
+
 /** The daily physical counts: typed in the warehouse, reviewed, then adjusted or kept. */
 @Service()
 export class PhysicalCountService {
@@ -72,16 +81,23 @@ export class PhysicalCountService {
 
   /**
    * Saves the boxes typed since the last save (null: the count was cleared), and who counts.
-   * Only those items change, so two phones counting at once do not undo each other.
+   * Only those items change, so two phones counting at once do not undo each other. An item
+   * counted by brand saves its brands and their sum.
    */
   async saveCounts(
     day: string,
-    changes: ReadonlyMap<string, number | null>,
+    changes: ReadonlyMap<string, CountChange>,
     countedBy?: string,
   ): Promise<void> {
     const { db, doc, updateDoc, deleteField, serverTimestamp } = await this.firestore.load();
     const data: Record<string, unknown> = { updatedAt: serverTimestamp(), ...this.who() };
-    for (const [id, value] of changes) data[`counts.${id}`] = value ?? deleteField();
+    for (const [id, change] of changes) {
+      data[`counts.${id}`] = change.total ?? deleteField();
+      if (change.brands !== undefined) {
+        const brands = Object.entries(change.brands ?? {});
+        data[`brandCounts.${id}`] = brands.length ? Object.fromEntries(brands) : deleteField();
+      }
+    }
     if (countedBy !== undefined) {
       data['countedBy'] = countedBy.trim().slice(0, COUNT_MAX.countedBy);
     }
@@ -125,6 +141,9 @@ export class PhysicalCountService {
         app: l.app,
         reason: l.reason,
         initial: l.initial,
+        ...(l.brands.length
+          ? { brands: l.brands.map((b) => ({ brand: b.brand.slice(0, 40), counted: b.counted })) }
+          : {}),
       })),
       closedAt: serverTimestamp(),
       closedBy: who.updatedBy,

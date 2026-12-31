@@ -46,6 +46,7 @@ import {
   type ProduceCategory,
   priceListFileName,
   priceListItems,
+  produceName,
 } from '../../core/produce/produce';
 import { ProduceService } from '../../core/produce/produce.service';
 import { LABELED_PHOTO, SHARE_PHOTOS_MAX, sharePhotoName } from '../../core/produce/share-photo';
@@ -96,6 +97,7 @@ export class PriceListPage {
   private readonly document = inject(DOCUMENT);
   private readonly injector = inject(Injector);
   protected readonly t = inject(I18nService).t;
+  protected readonly name = produceName;
 
   private readonly live = inject(ProduceService).watchAll();
   protected readonly items = this.live.items;
@@ -203,8 +205,8 @@ export class PriceListPage {
       for (const { item, photo, n } of params) {
         const blob = await this.produce.photoBlob(photo.id);
         if (!blob) continue;
-        const label = item.unit ? `${item.name} ${item.unit}` : item.name;
-        files.push(await this.labeledPhoto(blob, label, sharePhotoName(item.name, n)));
+        const label = item.unit ? `${produceName(item)} ${item.unit}` : produceName(item);
+        files.push(await this.labeledPhoto(blob, label, sharePhotoName(produceName(item), n)));
       }
       return files;
     },

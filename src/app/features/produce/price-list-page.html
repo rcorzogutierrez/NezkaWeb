@@ -249,6 +249,9 @@
                     @let photos = p.photos ?? [];
                     <li class="flex items-center gap-2 py-1 pr-1 pl-3 text-[0.9375rem]">
                       <span class="font-semibold text-ink">{{ p.name }}</span>
+                      @if (p.note) {
+                        <span class="text-ink italic">{{ p.note }}</span>
+                      }
                       <span class="min-w-0 flex-1 truncate text-sm text-ink-muted">{{
                         p.unit
                       }}</span>
@@ -280,7 +283,9 @@
                           <input
                             type="checkbox"
                             class="size-4 accent-brand-600"
-                            [attr.aria-label]="t().produce.list.sendPhotosOf(p.name, photos.length)"
+                            [attr.aria-label]="
+                              t().produce.list.sendPhotosOf(name(p), photos.length)
+                            "
                             [checked]="marked().has(p.id)"
                             (change)="toggleSend(p, $any($event.target).checked)"
                           />
@@ -299,7 +304,7 @@
                             type="file"
                             accept="image/*"
                             class="sr-only"
-                            [attr.aria-label]="t().produce.photos.addOf(p.name)"
+                            [attr.aria-label]="t().produce.photos.addOf(name(p))"
                             [disabled]="!!photosBusy()"
                             (change)="addPhotos(p, $event)"
                           />

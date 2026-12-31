@@ -162,23 +162,86 @@
                     </tr>
                   } @else {
                     @let r = row.row;
-                    <tr class="border-b border-line last:border-b-0">
-                      <th scope="row" class="px-4 py-2 font-normal sm:px-5">
-                        <span class="font-semibold text-ink">{{ r.item.name }}</span>
-                        @if (r.item.unit) {
-                          <span class="text-ink-muted"> {{ r.item.unit }}</span>
-                        }
-                      </th>
-                      <td class="w-px py-2 pr-4 sm:pr-5">
-                        <app-qty-stepper
-                          [value]="value(r.item.id)"
-                          (valueChange)="setCount(r.item.id, $event)"
-                          [label]="t().inventory.countedOf(label(r))"
-                          [placeholder]="'?'"
-                          [min]="0"
-                        />
-                      </td>
-                    </tr>
+                    @if (row.brands.length) {
+                      <!-- Counted by brand: one stepper per brand, and the item's total. -->
+                      <tr class="border-b border-line last:border-b-0">
+                        <th scope="row" class="px-4 pt-2.5 font-normal sm:px-5" colspan="2">
+                          <span class="flex items-baseline justify-between gap-3">
+                            <span>
+                              <span class="font-semibold text-ink">{{ name(r.item) }}</span>
+                              @if (r.item.unit) {
+                                <span class="text-ink-muted"> {{ r.item.unit }}</span>
+                              }
+                            </span>
+                            <span class="shrink-0 text-sm text-ink-muted" aria-live="polite">
+                              {{ t().inventory.countTotal }}
+                              <strong class="text-base font-bold text-ink tabular-nums">{{
+                                totalText(r.item)
+                              }}</strong>
+                            </span>
+                          </span>
+                          <ul class="mt-1 pb-1 pl-3 sm:pl-5" role="list">
+                            @for (b of row.brands; track b) {
+                              <li class="flex min-h-14 items-center justify-between gap-3">
+                                <span
+                                  class="inline-flex min-w-0 items-center gap-2 text-[0.9375rem] text-ink"
+                                >
+                                  <svg
+                                    lucideTag
+                                    class="size-4 shrink-0 text-ink-subtle"
+                                    aria-hidden="true"
+                                  ></svg>
+                                  <span class="truncate">{{ b }}</span>
+                                </span>
+                                <app-qty-stepper
+                                  [value]="value(r.item.id, b)"
+                                  (valueChange)="setCount(r.item.id, $event, b)"
+                                  [label]="t().inventory.countedOf(label(r) + ' · ' + b)"
+                                  [placeholder]="'?'"
+                                  [min]="0"
+                                />
+                              </li>
+                            }
+                          </ul>
+                          <button
+                            #other
+                            type="button"
+                            class="link mb-1.5 ml-3 inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold sm:ml-5"
+                            aria-haspopup="dialog"
+                            [attr.aria-label]="t().brands.otherOf(label(r))"
+                            (click)="openBrands(r.item, other)"
+                          >
+                            <svg lucidePlus class="size-4" aria-hidden="true"></svg>
+                            {{ t().brands.other }}
+                          </button>
+                        </th>
+                      </tr>
+                    } @else {
+                      <tr class="border-b border-line last:border-b-0">
+                        <th scope="row" class="px-4 py-2 font-normal sm:px-5">
+                          <span class="font-semibold text-ink">{{ name(r.item) }}</span>
+                          @if (r.item.unit) {
+                            <span class="text-ink-muted"> {{ r.item.unit }}</span>
+                          }
+                          <span class="block">
+                            <app-brands-button
+                              [brands]="r.item.brands"
+                              [item]="label(r)"
+                              (pick)="openBrands(r.item, $event)"
+                            />
+                          </span>
+                        </th>
+                        <td class="w-px py-2 pr-4 sm:pr-5">
+                          <app-qty-stepper
+                            [value]="value(r.item.id)"
+                            (valueChange)="setCount(r.item.id, $event)"
+                            [label]="t().inventory.countedOf(label(r))"
+                            [placeholder]="'?'"
+                            [min]="0"
+                          />
+                        </td>
+                      </tr>
+                    }
                   }
                 }
               </tbody>
@@ -251,3 +314,5 @@
     </div>
   }
 }
+
+<app-brand-picker />

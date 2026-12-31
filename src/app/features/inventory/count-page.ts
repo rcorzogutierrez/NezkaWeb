@@ -6,6 +6,7 @@ import {
   inject,
   linkedSignal,
   signal,
+  viewChild,
 } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import {
@@ -13,7 +14,9 @@ import {
   LucideCheck,
   LucideCloudCheck,
   LucideLoaderCircle,
+  LucidePlus,
   LucideSearch,
+  LucideTag,
 } from '@lucide/angular';
 import { type ErrorKey, errorKey } from '../../core/auth/auth-errors';
 import { AuthService } from '../../core/auth/auth.service';
@@ -27,9 +30,25 @@ import {
   stockSorter,
 } from '../../core/inventory/inventory';
 import { InventoryService } from '../../core/inventory/inventory.service';
-import { countDayLabel, isClosed, knownCounters } from '../../core/inventory/physical-count';
-import { PhysicalCountService } from '../../core/inventory/physical-count.service';
-import { type ProduceCategory, matchesProduceSearch } from '../../core/produce/produce';
+import {
+  brandTotal,
+  countDayLabel,
+  isClosed,
+  knownCounters,
+} from '../../core/inventory/physical-count';
+import {
+  type CountChange,
+  PhysicalCountService,
+} from '../../core/inventory/physical-count.service';
+import {
+  type Produce,
+  type ProduceCategory,
+  matchesProduceSearch,
+  produceName,
+  sameBrand,
+} from '../../core/produce/produce';
+import { BrandPicker } from '../../shared/produce/brand-picker';
+import { BrandsButton } from '../../shared/produce/brands-button';
 import { ProduceService } from '../../core/produce/produce.service';
 import { FormAlert } from '../../shared/ui/form-alert';
 import { DEFAULT_PAGE_SIZE, Paginator, pageSlice } from '../../shared/ui/paginator';
@@ -42,7 +61,12 @@ type Filter = 'all' | 'notCounted' | 'counted';
 
 type Row =
   | { readonly kind: 'group'; readonly category: ProduceCategory }
-  | { readonly kind: 'item'; readonly row: StockRow };
+  | { readonly kind: 'item'; readonly row: StockRow; readonly brands: readonly string[] };
+
+/** What is typed for one brand of an item: `id` alone for an item without brands. */
+function brandKey(id: string, brand: string): string {
+  return `${id}::${brand}`;
+}
 
 /**
  * The physical count of the day (`/inventory/count`): type the boxes in the warehouse without
@@ -57,10 +81,14 @@ type Row =
     LucideCheck,
     LucideCloudCheck,
     LucideLoaderCircle,
+    LucidePlus,
     LucideSearch,
+    LucideTag,
     FormAlert,
     QtyStepper,
     Paginator,
+    BrandPicker,
+    BrandsButton,
   ],
   templateUrl: './count-page.html',
 })
@@ -104,8 +132,8 @@ export class CountPage {
 
   /** What was typed here, by item id, over what the cloud has. */
   private readonly edits = signal<Readonly<Record<string, string>>>({});
-  /** Typed and not saved yet (null: cleared). */
-  private pending = new Map<string, number | null>();
+  /** Items typed and not saved yet. */
+  private pending = new Set<string>();
   private timer: ReturnType<typeof setTimeout> | undefined;
   protected readonly saving = signal(false);
   protected readonly saveFailed = signal(false);
@@ -120,29 +148,63 @@ export class CountPage {
       .sort(stockSorter('group')),
   );
 
-  protected value(id: string): string {
-    const typed = this.edits()[id];
+  private readonly brandPicker = viewChild(BrandPicker);
+
+  /** The brands an item is counted by: its own, and any already counted today. */
+  protected brandsOf(item: Produce): readonly string[] {
+    const list = [...item.brands];
+    for (const b of this.count()?.brandCounts.get(item.id)?.keys() ?? []) {
+      if (!list.some((x) => sameBrand(x, b))) list.push(b);
+    }
+    return list;
+  }
+
+  private saved(id: string, brand?: string): number | undefined {
+    const count = this.count();
+    if (brand === undefined) return count?.counts.get(id);
+    const brands = count?.brandCounts.get(id);
+    if (!brands) return undefined;
+    for (const [b, n] of brands) if (sameBrand(b, brand)) return n;
+    return undefined;
+  }
+
+  protected value(id: string, brand?: string): string {
+    const typed = this.edits()[brand === undefined ? id : brandKey(id, brand)];
     if (typed !== undefined) return typed;
-    const saved = this.count()?.counts.get(id);
+    const saved = this.saved(id, brand);
     return saved === undefined ? '' : qtyText(saved);
   }
 
-  private countedNumber(id: string): number | null {
-    const n = parseQty(this.value(id));
+  private countedNumber(id: string, brand?: string): number | null {
+    const n = parseQty(this.value(id, brand));
     return n === null || Number.isNaN(n) || n < 0 ? null : n;
+  }
+
+  /** Boxes counted of an item: the sum of its brands, or what was typed. Null: not counted. */
+  protected total(item: Produce): number | null {
+    const brands = this.brandsOf(item);
+    if (!brands.length) return this.countedNumber(item.id);
+    const sum = brandTotal(new Map(brands.map((b) => [b, this.countedNumber(item.id, b)])));
+    // Counted whole before it had brands: that count stands until a brand is counted.
+    return sum ?? this.saved(item.id) ?? null;
+  }
+
+  protected totalText(item: Produce): string {
+    const n = this.total(item);
+    return n === null ? '—' : qtyText(n);
   }
 
   protected readonly progress = computed(() => {
     const rows = this.all();
     return {
-      counted: rows.filter((r) => this.countedNumber(r.item.id) !== null).length,
+      counted: rows.filter((r) => this.total(r.item) !== null).length,
       total: rows.length,
     };
   });
 
   private readonly invalid = computed(() =>
-    this.all().some((r) => {
-      const n = parseQty(this.value(r.item.id));
+    Object.values(this.edits()).some((text) => {
+      const n = parseQty(text);
       return n !== null && (Number.isNaN(n) || n < 0);
     }),
   );
@@ -151,7 +213,7 @@ export class CountPage {
     const f = this.filter();
     return this.all().filter((r) => {
       if (!matchesProduceSearch(r.item, this.search())) return false;
-      const counted = this.countedNumber(r.item.id) !== null;
+      const counted = this.total(r.item) !== null;
       if (f === 'notCounted') return !counted;
       if (f === 'counted') return counted;
       return true;
@@ -180,7 +242,7 @@ export class CountPage {
     let last: ProduceCategory | null = null;
     for (const row of this.pageItems()) {
       if (row.item.category !== last) rows.push({ kind: 'group', category: row.item.category });
-      rows.push({ kind: 'item', row });
+      rows.push({ kind: 'item', row, brands: this.brandsOf(row.item) });
       last = row.item.category;
     }
     return rows;
@@ -190,23 +252,30 @@ export class CountPage {
     inject(DestroyRef).onDestroy(() => void this.flush());
     // Drops what was typed here once the cloud has the same, so another phone's later change shows.
     effect(() => {
-      const saved = this.count()?.counts;
-      if (!saved) return;
+      if (!this.count()) return;
       const edits = this.edits();
       const keep: Record<string, string> = {};
       let changed = false;
-      for (const [id, text] of Object.entries(edits)) {
+      for (const [key, text] of Object.entries(edits)) {
+        const [id, brand] = key.split('::') as [string, string | undefined];
         const n = parseQty(text);
-        const same = n === null ? !saved.has(id) : saved.get(id) === n;
+        const saved = this.saved(id, brand);
+        const same = n === null ? saved === undefined : saved === n;
         if (same && !this.pending.has(id)) changed = true;
-        else keep[id] = text;
+        else keep[key] = text;
       }
       if (changed) this.edits.set(keep);
     });
   }
 
   protected label(r: StockRow): string {
-    return r.item.name + (r.item.unit ? ' ' + r.item.unit : '');
+    return produceName(r.item) + (r.item.unit ? ' ' + r.item.unit : '');
+  }
+
+  protected readonly name = produceName;
+
+  protected openBrands(item: Produce, opener: HTMLElement): void {
+    this.brandPicker()?.open(item, opener);
   }
 
   protected async start(): Promise<void> {
@@ -244,29 +313,49 @@ export class CountPage {
     }
   }
 
-  protected setCount(id: string, text: string): void {
+  protected setCount(id: string, text: string, brand?: string): void {
     this.showInvalid.set(false);
-    this.edits.update((e) => ({ ...e, [id]: text }));
+    this.edits.update((e) => ({ ...e, [brand === undefined ? id : brandKey(id, brand)]: text }));
     const n = parseQty(text);
     if (n !== null && (Number.isNaN(n) || n < 0)) return;
-    this.pending.set(id, n);
+    this.pending.add(id);
     clearTimeout(this.timer);
     this.timer = setTimeout(() => void this.flush(), SAVE_DELAY_MS);
+  }
+
+  /** What to save of one item: its boxes, and each brand's when it is counted by brand. */
+  private changeOf(id: string): CountChange | null {
+    const item = this.produce.items()?.find((p) => p.id === id);
+    if (!item) return null;
+    const brands = this.brandsOf(item);
+    if (!brands.length) return { total: this.countedNumber(id) };
+    const counted: Record<string, number> = {};
+    for (const b of brands) {
+      const n = this.countedNumber(id, b);
+      if (n !== null) counted[b] = n;
+    }
+    const total = brandTotal(new Map(Object.entries(counted)));
+    return { total, brands: total === null ? null : counted };
   }
 
   /** Writes what is pending; on failure it stays pending and is tried with the next change. */
   private async flush(): Promise<boolean> {
     clearTimeout(this.timer);
     if (!this.pending.size || !this.count() || this.closed()) return true;
-    const batch = this.pending;
-    this.pending = new Map();
+    const ids = this.pending;
+    this.pending = new Set();
+    const batch = new Map<string, CountChange>();
+    for (const id of ids) {
+      const change = this.changeOf(id);
+      if (change) batch.set(id, change);
+    }
     this.saving.set(true);
     try {
       await this.counts.saveCounts(this.day, batch);
       this.saveFailed.set(false);
       return true;
     } catch {
-      for (const [id, v] of batch) if (!this.pending.has(id)) this.pending.set(id, v);
+      for (const id of ids) this.pending.add(id);
       this.saveFailed.set(true);
       return false;
     } finally {

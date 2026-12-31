@@ -1,5 +1,5 @@
 import type { Timestamp } from 'firebase/firestore';
-import type { Produce } from '../produce/produce';
+import { type Produce, produceName } from '../produce/produce';
 import { type Product, type WeightUnit, isWeightUnit, productKey } from '../products/product';
 
 /** Life of a proforma, as in the desktop app (Borrador, Enviado, Aceptado, Rechazado). */
@@ -157,7 +157,7 @@ export function lineFromProduce(p: Produce, quantity = 1): EstimateLine {
     productId: '',
     produceId: p.id,
     ref: p.code,
-    description: p.name,
+    description: produceName(p),
     upc: '',
     size: p.unit,
     pack: '',

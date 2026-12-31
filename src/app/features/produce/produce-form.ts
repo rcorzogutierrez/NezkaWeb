@@ -29,7 +29,10 @@ import {
   type Produce,
   type ProduceCategory,
   type ProduceData,
+  brandsInUse,
+  produceName,
 } from '../../core/produce/produce';
+import { BrandsInput } from '../../shared/produce/brands-input';
 import { ProduceService } from '../../core/produce/produce.service';
 import { rememberOpenRecord } from '../../core/usage/usage.service';
 import { parsePrice, priceText } from '../../core/products/product';
@@ -43,6 +46,8 @@ import { ProducePhotosField } from './produce-photos-field';
 interface ProduceModel {
   code: string;
   name: string;
+  note: string;
+  brands: string[];
   unit: string;
   category: ProduceCategory;
   price: string;
@@ -53,6 +58,8 @@ function toModel(p?: Produce | null): ProduceModel {
   return {
     code: p?.code ?? '',
     name: p?.name ?? '',
+    note: p?.note ?? '',
+    brands: [...(p?.brands ?? [])],
     unit: p?.unit ?? '',
     category: p?.category ?? 'fruits',
     price: priceText(p?.price ?? 0),
@@ -80,6 +87,7 @@ function toData({ price, ...rest }: ProduceModel): ProduceData {
     FormAlert,
     TextField,
     ProducePhotosField,
+    BrandsInput,
     SaveShortcut,
     SaveShortcutDirective,
   ],
@@ -119,8 +127,10 @@ export class ProduceForm {
   });
   protected readonly savedName = computed(() => {
     const p = this.existing.value();
-    return p ? [p.name, p.unit].filter(Boolean).join(' · ') : '';
+    return p ? [produceName(p), p.unit].filter(Boolean).join(' · ') : '';
   });
+  /** Brands in use on every item, suggested while typing one. */
+  protected readonly knownBrands = computed(() => brandsInUse(this.live() ?? []));
 
   private readonly model = linkedSignal<ProduceModel>(() => toModel(this.existing.value()));
   protected readonly error = signal<ErrorKey | null>(null);
@@ -132,6 +142,7 @@ export class ProduceForm {
       required(path.name);
       maxLength(path.name, PRODUCE_MAX.name);
       maxLength(path.unit, PRODUCE_MAX.unit);
+      maxLength(path.note, PRODUCE_MAX.note);
       validate(path.price, ({ value }) =>
         parsePrice(value()) === null ? { kind: 'price' } : null,
       );
@@ -142,7 +153,7 @@ export class ProduceForm {
           this.error.set(null);
           const data = toData(f().value());
           const id = this.id();
-          const name = data.name.trim();
+          const name = produceName({ name: data.name.trim(), note: data.note.trim() });
           try {
             await this.produce.save(id, data, this.existing.value() ?? undefined);
           } catch (e) {
@@ -166,7 +177,7 @@ export class ProduceForm {
     inject(UnsavedChanges).watch(() => this.produceForm().dirty());
     rememberOpenRecord(() => {
       const p = this.existing.value();
-      return p && { title: p.name, detail: p.unit };
+      return p && { title: produceName(p), detail: p.unit };
     });
     let focused = false;
     effect(() => {

@@ -1,7 +1,7 @@
 import { longDate } from '../estimates/estimate';
 import { COMPANY_LINES, COMPANY_NAME } from '../pdf/pdf-kit';
 import { formatMoney } from '../products/product';
-import { PRODUCE_CATEGORY_PDF, type Produce, type ProduceCategory } from './produce';
+import { PRODUCE_CATEGORY_PDF, type Produce, type ProduceCategory, produceName } from './produce';
 
 /** Picture next to each group's title. */
 const GROUP_EMOJI: Record<ProduceCategory, string> = {
@@ -86,7 +86,7 @@ export const LINES_PER_MESSAGE = 20;
 
 /** "🥑 Avocado Hass #1 60 ct *$35.95*": WhatsApp shows the text between asterisks in bold. */
 export function whatsappLine(item: Produce): string {
-  const name = item.unit ? `${item.name} ${item.unit}` : item.name;
+  const name = item.unit ? `${produceName(item)} ${item.unit}` : produceName(item);
   const price = item.price === null ? 'Call' : formatMoney(item.price);
   return `${produceEmoji(item)} ${name} *${price}*`;
 }

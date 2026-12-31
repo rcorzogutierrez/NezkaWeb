@@ -601,6 +601,20 @@ describe('produce', () => {
     await assertFails(setDoc(doc(as('beto'), 'produce/z'), item('beto', { code: 'X'.repeat(21) })));
   });
 
+  it('takes an optional note for the list and up to 10 brands', async () => {
+    const change = { updatedAt: serverTimestamp(), updatedBy: 'beto' };
+    const ref = doc(as('beto'), 'produce/a1');
+    await assertSucceeds(updateDoc(ref, { ...change, note: 'California' }));
+    await assertFails(updateDoc(ref, { ...change, note: 'x'.repeat(41) }));
+    await assertFails(updateDoc(ref, { ...change, note: 3 }));
+    await assertSucceeds(updateDoc(ref, { ...change, brands: ['Chiquita', 'Del Monte'] }));
+    await assertSucceeds(updateDoc(ref, { ...change, brands: [] }));
+    await assertFails(updateDoc(ref, { ...change, brands: 'Chiquita' }));
+    await assertFails(
+      updateDoc(ref, { ...change, brands: Array.from({ length: 11 }, (_, i) => `B${i}`) }),
+    );
+  });
+
   it('pairs with a USDA line by its key, or unpairs with null', async () => {
     const change = { updatedAt: serverTimestamp(), updatedBy: 'beto' };
     const ref = doc(as('beto'), 'produce/a1');
@@ -999,6 +1013,21 @@ describe('physical counts', () => {
     const ref = doc(db, 'inventoryCounts/2026-12-30');
     await assertSucceeds(updateDoc(ref, { 'counts.a2': 3, ...stamp('beto', 'Beto') }));
     await assertSucceeds(updateDoc(ref, { 'counts.a2': deleteField(), ...stamp('beto', 'Beto') }));
+    await assertSucceeds(
+      updateDoc(ref, {
+        'counts.a2': 15,
+        'brandCounts.a2': { Chiquita: 10, 'Del Monte': 5 },
+        ...stamp('beto', 'Beto'),
+      }),
+    );
+    await assertSucceeds(
+      updateDoc(ref, {
+        'counts.a2': deleteField(),
+        'brandCounts.a2': deleteField(),
+        ...stamp('beto', 'Beto'),
+      }),
+    );
+    await assertFails(updateDoc(ref, { brandCounts: 'x', ...stamp('beto', 'Beto') }));
     await assertFails(updateDoc(ref, { 'counts.a2': 3, ...stamp('beto', 'Ana') }));
     await assertFails(updateDoc(ref, { startedBy: 'beto', ...stamp('beto', 'Beto') }));
     await assertFails(updateDoc(ref, { status: 'adjusted', lines, ...stamp('beto', 'Beto') }));

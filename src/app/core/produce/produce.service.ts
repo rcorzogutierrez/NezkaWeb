@@ -15,6 +15,7 @@ import {
   PRODUCE_MAX,
   type Produce,
   type ProduceData,
+  cleanBrands,
   compareProduce,
   normalizeProduce,
   toProduce,
@@ -248,6 +249,38 @@ export class ProduceService {
         : query(base, orderBy('at', 'desc'), limit(HISTORY_LIMIT)),
     );
     return snap.docs.map((d) => toPriceChange(d.id, d.data()));
+  }
+
+  /** The brands one item comes in, chosen where the item is shown (no form to open). */
+  async setBrands(id: string, brands: readonly string[]): Promise<void> {
+    const { db, doc, updateDoc, serverTimestamp } = await this.firestore.load();
+    await updateDoc(doc(db, PRODUCE_COLLECTION, id), {
+      brands: cleanBrands(brands),
+      updatedAt: serverTimestamp(),
+      updatedBy: this.auth.currentUser?.uid ?? null,
+    });
+  }
+
+  /**
+   * Takes the note out of the names it was typed in ("Lettuce Iceberg (California)") into its
+   * own field. The item reads the same everywhere; the price list shows the note apart.
+   */
+  async moveNotes(moves: readonly { id: string; name: string; note: string }[]): Promise<void> {
+    if (!moves.length) return;
+    const { db, doc, writeBatch, serverTimestamp } = await this.firestore.load();
+    const uid = this.auth.currentUser?.uid ?? null;
+    for (let i = 0; i < moves.length; i += BATCH_LIMIT) {
+      const batch = writeBatch(db);
+      for (const { id, name, note } of moves.slice(i, i + BATCH_LIMIT)) {
+        batch.update(doc(db, PRODUCE_COLLECTION, id), {
+          name: name.trim().slice(0, PRODUCE_MAX.name),
+          note: note.trim().slice(0, PRODUCE_MAX.note),
+          updatedAt: serverTimestamp(),
+          updatedBy: uid,
+        });
+      }
+      await batch.commit();
+    }
   }
 
   /** Gives several items their QuickBooks code (upper case, like the form saves it). */

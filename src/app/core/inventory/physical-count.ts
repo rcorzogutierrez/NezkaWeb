@@ -31,6 +31,14 @@ export interface CountedLine {
   readonly reason: CountReason;
   /** First count of the item: its starting stock, not a difference. */
   readonly initial: boolean;
+  /** Boxes of each brand, when it was counted by brand; `counted` is their sum. */
+  readonly brands: readonly BrandCount[];
+}
+
+/** Boxes of one brand of an item. */
+export interface BrandCount {
+  readonly brand: string;
+  readonly counted: number;
 }
 
 /** Document `inventoryCounts/{day}`. */
@@ -39,8 +47,10 @@ export interface PhysicalCount {
   readonly status: CountStatus;
   /** Who walks the warehouse (typed, it may not be an app user). */
   readonly countedBy: string;
-  /** Boxes counted by item id. */
+  /** Boxes counted by item id (for an item counted by brand, the sum of its brands). */
   readonly counts: ReadonlyMap<string, number>;
+  /** Boxes of each brand, by item id, for the items counted by brand. */
+  readonly brandCounts: ReadonlyMap<string, ReadonlyMap<string, number>>;
   readonly startedAt: Timestamp | null;
   readonly updatedAt: Timestamp | null;
   readonly updatedByName: string;
@@ -86,7 +96,38 @@ function toLine(value: unknown): CountedLine | null {
       ? (reason as CountReason)
       : 'count',
     initial: d['initial'] === true,
+    brands: Array.isArray(d['brands'])
+      ? d['brands'].flatMap((b: unknown) => {
+          const x = (b ?? {}) as Record<string, unknown>;
+          const n = num(x['counted']);
+          return typeof x['brand'] === 'string' && x['brand'] && n !== null
+            ? [{ brand: x['brand'], counted: n }]
+            : [];
+        })
+      : [],
   };
+}
+
+function toBrandCounts(raw: unknown): Map<string, ReadonlyMap<string, number>> {
+  const out = new Map<string, ReadonlyMap<string, number>>();
+  if (!raw || typeof raw !== 'object') return out;
+  for (const [id, value] of Object.entries(raw as Record<string, unknown>)) {
+    if (!value || typeof value !== 'object') continue;
+    const brands = new Map<string, number>();
+    for (const [brand, n] of Object.entries(value as Record<string, unknown>)) {
+      const v = num(n);
+      if (brand && v !== null && v >= 0) brands.set(brand, v);
+    }
+    if (brands.size) out.set(id, brands);
+  }
+  return out;
+}
+
+/** The boxes of an item's brands added up; null when none was counted. */
+export function brandTotal(brands: ReadonlyMap<string, number | null>): number | null {
+  let total: number | null = null;
+  for (const n of brands.values()) if (n !== null) total = roundQty((total ?? 0) + n);
+  return total;
 }
 
 export function toPhysicalCount(id: string, data: Record<string, unknown>): PhysicalCount {
@@ -106,6 +147,7 @@ export function toPhysicalCount(id: string, data: Record<string, unknown>): Phys
     status: isCountStatus(data['status']) ? data['status'] : 'open',
     countedBy: text(data['countedBy']),
     counts,
+    brandCounts: toBrandCounts(data['brandCounts']),
     startedAt: stamp(data['startedAt']),
     updatedAt: stamp(data['updatedAt']),
     updatedByName: text(data['updatedByName']),

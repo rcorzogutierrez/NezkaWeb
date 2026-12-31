@@ -1,4 +1,4 @@
-import type { ProduceCategory, ProduceData } from './produce';
+import { type ProduceCategory, type ProduceData, splitNameNote } from './produce';
 
 /**
  * The starting list, from the price list of 10/06/2026 (PRICELISTPEDRO.pdf), with the names
@@ -105,8 +105,10 @@ const ROWS: readonly (readonly [ProduceCategory, string, string, number | null])
 
 export const PRODUCE_SEED: readonly ProduceData[] = ROWS.map(([category, name, unit, price]) => ({
   code: '',
-  name,
+  // "Lettuce Iceberg (California)" goes in as the name and its note.
+  ...(splitNameNote(name) ?? { name, note: '' }),
   unit,
+  brands: [],
   category,
   price,
   active: true,

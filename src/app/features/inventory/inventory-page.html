@@ -106,6 +106,12 @@
             (input)="setSearch($any($event.target).value)"
           />
         </div>
+        <app-brand-filter
+          class="max-md:basis-full md:w-60"
+          [items]="items()"
+          [value]="brandFilter()"
+          (valueChange)="setBrandFilter($event)"
+        />
         <div class="relative min-w-0 max-md:basis-full md:w-64">
           <label for="stock-sort" class="sr-only">{{ t().produce.sortLabel }}</label>
           <svg
@@ -244,18 +250,25 @@
                           <svg lucideCamera class="size-4"></svg>
                         }
                       </span>
-                      <div class="min-w-0">
+                      <div class="min-w-0 flex-1">
                         <button
                           type="button"
                           class="text-left font-semibold text-ink underline-offset-[0.2em] hover:text-brand-700 hover:underline pointer-coarse:-my-3 pointer-coarse:py-3"
                           [attr.aria-label]="t().inventory.openOf(label(r.item))"
                           (click)="open.set(r.item)"
                         >
-                          {{ r.item.name }}
+                          {{ name(r.item) }}
                           <span class="font-normal text-ink-muted md:hidden">{{
                             r.item.unit
                           }}</span>
                         </button>
+                        <span class="block">
+                          <app-brands-button
+                            [brands]="r.item.brands"
+                            [item]="label(r.item)"
+                            (pick)="openBrands(r.item, $event)"
+                          />
+                        </span>
                         <span class="block text-sm text-ink-muted md:hidden">
                           @if (min(r)) {
                             {{ t().inventory.minShort(min(r)) }}
@@ -354,3 +367,5 @@
 @if (openRow(); as r) {
   <app-stock-dialog [row]="r" (closed)="open.set(null)" (saved)="saved($event)" />
 }
+
+<app-brand-picker />

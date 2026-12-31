@@ -15,6 +15,8 @@ export function testProduce(overrides: Partial<Produce> = {}): Produce {
     code: '',
     name: 'Leek',
     unit: 'case',
+    note: '',
+    brands: [],
     category: 'vegetables',
     price: 33,
     active: true,
@@ -51,6 +53,12 @@ export function createProduceServiceMock(
     watchAll: vi.fn(() => ({ items: items.asReadonly(), error: signal(false).asReadonly() })),
     get: vi.fn(async (id: string) => items()?.find((p) => p.id === id) ?? null),
     setCodes: vi.fn(async (codes: readonly { id: string; code: string }[]) => void codes),
+    setBrands: vi.fn(async (id: string, brands: readonly string[]) => {
+      items.update((list) => list?.map((p) => (p.id === id ? { ...p, brands: [...brands] } : p)));
+    }),
+    moveNotes: vi.fn(
+      async (moves: readonly { id: string; name: string; note: string }[]) => void moves,
+    ),
     save: vi.fn(
       async (...args: [string | undefined, ProduceData, Produce?]) => args[0] ?? 'new-id',
     ),

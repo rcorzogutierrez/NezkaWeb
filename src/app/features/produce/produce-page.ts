@@ -36,6 +36,9 @@ import {
   type ProduceSort,
   isProduceSort,
   matchesProduceSearch,
+  meetsBrandFilter,
+  produceName,
+  splitNameNote,
   meetsCheck,
   meetsPriceFilter,
   priceAgeDays,
@@ -43,6 +46,10 @@ import {
   sortKeepsGroups,
 } from '../../core/produce/produce';
 import { type ProduceChange, ProduceService } from '../../core/produce/produce.service';
+import { AuthService } from '../../core/auth/auth.service';
+import { BrandFilter } from '../../shared/produce/brand-filter';
+import { BrandPicker } from '../../shared/produce/brand-picker';
+import { BrandsButton } from '../../shared/produce/brands-button';
 import { parsePrice, priceText } from '../../core/products/product';
 import { UnsavedChanges } from '../../core/session/unsaved-changes.service';
 import { FormAlert } from '../../shared/ui/form-alert';
@@ -90,6 +97,9 @@ type Row =
     FormAlert,
     Paginator,
     PriceHistoryDialog,
+    BrandFilter,
+    BrandPicker,
+    BrandsButton,
   ],
   templateUrl: './produce-page.html',
 })
@@ -103,6 +113,8 @@ export class ProducePage {
   readonly page = input<string>();
   readonly size = input<string>();
   readonly sort = input<string>();
+  /** `?brand=`: one brand, `-` for the items without one. */
+  readonly brand = input<string>();
 
   private readonly live = this.produce.watchAll();
   protected readonly items = this.live.items;
@@ -116,6 +128,9 @@ export class ProducePage {
   protected readonly category = signal<ProduceCategory | 'all'>('all');
   protected readonly priceFilter = signal<PriceFilter>('all');
   protected readonly checks = signal<ReadonlySet<ProduceCheck>>(new Set());
+  protected readonly brandFilter = linkedSignal<string | null>(() => this.brand() || null);
+  protected readonly isAdmin = inject(AuthService).isAdmin;
+  private readonly brandPicker = viewChild(BrandPicker);
   protected readonly sortBy = linkedSignal<ProduceSort>(() => {
     const sort = this.sort();
     return isProduceSort(sort) ? sort : 'priced';
@@ -140,7 +155,8 @@ export class ProducePage {
 
   /** Filters on, besides the search and the group (the phone button shows the number). */
   protected readonly filtersOn = computed(
-    () => this.checks().size + (this.priceFilter() === 'all' ? 0 : 1),
+    () =>
+      this.checks().size + (this.priceFilter() === 'all' ? 0 : 1) + (this.brandFilter() ? 1 : 0),
   );
 
   /** The phone's filter panel. */
@@ -166,6 +182,7 @@ export class ProducePage {
         (p) =>
           (cat === 'all' || p.category === cat) &&
           meetsPriceFilter(p, price) &&
+          meetsBrandFilter(p, this.brandFilter()) &&
           checks.every((c) => meetsCheck(p, c, this.now)) &&
           matchesProduceSearch(p, this.search()),
       )
@@ -285,7 +302,45 @@ export class ProducePage {
   }
 
   protected label(p: Produce): string {
-    return p.name + (p.unit ? ' ' + p.unit : '');
+    return produceName(p) + (p.unit ? ' ' + p.unit : '');
+  }
+
+  protected readonly name = produceName;
+
+  protected openBrands(p: Produce, opener: HTMLElement): void {
+    this.brandPicker()?.open(p, opener);
+  }
+
+  protected setBrandFilter(value: string | null): void {
+    this.brandFilter.set(value);
+    this.setPage(1);
+  }
+
+  /** Items whose note is still typed inside the name, "Lettuce Iceberg (California)". */
+  protected readonly notesInName = computed(() =>
+    (this.items() ?? []).flatMap((p) => {
+      const split = p.note ? null : splitNameNote(p.name);
+      return split ? [{ id: p.id, ...split }] : [];
+    }),
+  );
+  protected readonly movingNotes = signal(false);
+
+  /** Takes those notes out of the names into their own field (administrators). */
+  protected async moveNotes(): Promise<void> {
+    const moves = this.notesInName();
+    if (this.movingNotes() || !moves.length) return;
+    this.movingNotes.set(true);
+    this.error.set(null);
+    try {
+      await this.produce.moveNotes(moves);
+    } catch (e) {
+      this.error.set(errorKey(e));
+      return;
+    } finally {
+      this.movingNotes.set(false);
+    }
+    const n = moves.length;
+    this.notice.set({ tone: 'success', text: () => this.t().produce.notesMoved(n) });
   }
 
   protected openHistory(p: Produce): void {
@@ -386,6 +441,7 @@ export class ProducePage {
   protected clearChecks(): void {
     this.priceFilter.set('all');
     this.checks.set(new Set());
+    this.brandFilter.set(null);
     this.setPage(1);
   }
 
@@ -424,6 +480,7 @@ export class ProducePage {
         page: this.pageNumber() > 1 ? this.pageNumber() : null,
         size: this.pageSize() === DEFAULT_PAGE_SIZE ? null : this.pageSize(),
         sort: this.sortBy() === 'priced' ? null : this.sortBy(),
+        brand: this.brandFilter(),
       },
       replaceUrl: true,
     });

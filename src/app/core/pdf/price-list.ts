@@ -117,9 +117,16 @@ function drawEntry(p: Painter, entry: Entry, col: number, y: number): void {
   p.font(TEXT, true);
   const name = p.fit(item.name, textW);
   p.text(name, x + 8, y, textW, ROW_H, TEXT, { bold: true });
-  const nameW = p.doc.getTextWidth(name);
-  if (item.unit && nameW + 20 < textW) {
-    p.text(item.unit, x + 8 + nameW + 5, y, textW - nameW - 5, ROW_H, UNIT, { color: MUTED });
+  let used = p.doc.getTextWidth(name);
+  // The note ("California") tells apart items with the same name; the brand is never printed.
+  if (item.note && used + 20 < textW) {
+    p.font(TEXT, false);
+    const note = p.fit(item.note, textW - used - 5);
+    p.text(note, x + 8 + used + 5, y, textW - used - 5, ROW_H, TEXT);
+    used += 5 + p.doc.getTextWidth(note);
+  }
+  if (item.unit && used + 20 < textW) {
+    p.text(item.unit, x + 8 + used + 5, y, textW - used - 5, ROW_H, UNIT, { color: MUTED });
   }
   const price = item.price === null ? 'Call' : money(item.price);
   p.text(price, x, y, COL_W - 8, ROW_H, TEXT, {
