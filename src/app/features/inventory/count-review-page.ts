@@ -336,7 +336,9 @@ export class CountReviewPage {
         closedByName: count.closedByName,
         closedAt: count.closedAt?.toDate() ?? null,
         salesThrough: this.lastImport.value()?.to ?? '',
-        lines: this.items().filter((l) => l.counted !== null),
+        lines: this.items()
+          .filter((l) => l.counted !== null)
+          .map((l) => ({ ...l, group: l.item?.name ?? '' })),
         total: this.items().length,
       });
       this.pdf.open(
