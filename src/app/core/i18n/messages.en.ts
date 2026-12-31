@@ -334,7 +334,7 @@ export const en: Messages = {
     filter: 'Brand',
     filterAll: 'All brands',
     filterNone: 'No brand',
-    formHint: 'Only for the warehouse and the count. Not on the price list.',
+    formHint: 'For the warehouse and the count. On the list only if you choose.',
     remove: (brand) => `Remove ${brand}`,
     other: 'Another brand',
     otherOf: (item) => `Another brand of ${item}`,
@@ -503,7 +503,7 @@ export const en: Messages = {
       nameHint: 'As printed on the list.',
       namePlaceholder: 'e.g. Avocado Hass #1',
       note: 'Note on the list',
-      noteHint: 'Shown next to the name.',
+      noteHint: 'On the price list, in brackets.',
       notePlaceholder: 'e.g. California',
       brands: 'Brands',
       brandsPlaceholder: 'e.g. Chiquita',
@@ -537,6 +537,7 @@ export const en: Messages = {
         'Today’s prices for customers, as a PDF or as WhatsApp text. You can keep only what came in and add photos of the items you want to show.',
       options: 'In the document',
       includeUnpriced: 'Include items without a price (shown as “Call”)',
+      includeBrands: 'Show the brands of each item',
       summary: (n: number) => (n === 1 ? '1 item on the list' : `${n} items on the list`),
       unpricedLeftOut: (n: number) =>
         n === 1

@@ -107,6 +107,8 @@ export class PriceListPage {
   private readonly language = inject(I18nService).language;
 
   protected readonly includeUnpriced = signal(false);
+  /** Brands are internal: they go on the PDF and the text only when this is on. */
+  protected readonly includeBrands = signal(false);
 
   /** `?arrived=today` (from Inventory) opens the list with only what came in today. */
   readonly arrived = input<string>();
@@ -335,6 +337,7 @@ export class PriceListPage {
     whatsappMessages(this.chosen(), todayIso(), {
       arrived: this.arrivedOnly(),
       withPhotos: this.withPhotos(),
+      brands: this.includeBrands(),
     }).join('\n\n'),
   );
   /** True right after the text was copied, to say so on the button. */
@@ -355,7 +358,7 @@ export class PriceListPage {
     this.busy.set(true);
     this.failed.set(false);
     try {
-      const blob = await this.pdf.priceList(items, date);
+      const blob = await this.pdf.priceList(items, date, this.includeBrands());
       return new File([blob], priceListFileName(date), { type: 'application/pdf' });
     } catch {
       this.failed.set(true);

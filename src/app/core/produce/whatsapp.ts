@@ -84,9 +84,13 @@ export function groupEmoji(category: ProduceCategory): string {
  */
 export const LINES_PER_MESSAGE = 20;
 
-/** "🥑 Avocado Hass #1 60 ct *$35.95*": WhatsApp shows the text between asterisks in bold. */
-export function whatsappLine(item: Produce): string {
-  const name = item.unit ? `${produceName(item)} ${item.unit}` : produceName(item);
+/**
+ * "🥑 Avocado Hass #1 60 ct *$35.95*": WhatsApp shows the text between asterisks in bold. With
+ * brands (only when asked for), they follow the pack: "… 24 ct · Queen Victoria *$32.00*".
+ */
+export function whatsappLine(item: Produce, brands = false): string {
+  let name = item.unit ? `${produceName(item)} ${item.unit}` : produceName(item);
+  if (brands && item.brands.length) name += ` · ${item.brands.join(', ')}`;
   const price = item.price === null ? 'Call' : formatMoney(item.price);
   return `${produceEmoji(item)} ${name} *${price}*`;
 }
@@ -97,6 +101,8 @@ export interface WhatsappExtra {
   readonly arrived?: boolean;
   /** Items with photos: their line ends in 📷. */
   readonly withPhotos?: ReadonlySet<string>;
+  /** Say the brands of each item (off unless the person turns it on). */
+  readonly brands?: boolean;
 }
 
 /**
@@ -129,7 +135,7 @@ export function whatsappMessages(
       const title = `${groupEmoji(category)} *${PRODUCE_CATEGORY_PDF[category]}*${parts > 1 ? ` (${i + 1}/${parts})` : ''}`;
       const lines = list
         .slice(i * size, (i + 1) * size)
-        .map((item) => whatsappLine(item) + (photos?.has(item.id) ? ' 📷' : ''));
+        .map((item) => whatsappLine(item, extra.brands) + (photos?.has(item.id) ? ' 📷' : ''));
       messages.push([title, ...lines].join('\n'));
     }
   }

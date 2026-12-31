@@ -44,7 +44,7 @@ describe('PriceListPage', () => {
         ),
         provideProduceServiceMock(
           (produce = createProduceServiceMock([
-            testProduce(),
+            testProduce({ brands: ['Nova Fresh'] }),
             testProduce({ id: 'papaya', name: 'Papaya', category: 'fruits', price: null }),
             testProduce({ id: 'corn', name: 'Corn', price: 18, active: false }),
           ])),
@@ -107,6 +107,20 @@ describe('PriceListPage', () => {
     await settle();
     expect(page.textContent).toContain('2 items on the list');
     expect(page.textContent).toContain('Call');
+  });
+
+  it('shows the brands only when asked, in the text and the PDF', async () => {
+    expect(page.textContent).not.toContain('Nova Fresh');
+    const box = [...page.querySelectorAll('label')]
+      .find((l) => l.textContent?.includes('Show the brands'))!
+      .querySelector('input')!;
+    box.checked = true;
+    box.dispatchEvent(new Event('change'));
+    await settle();
+    expect(page.textContent).toContain('Nova Fresh');
+    buttonByText(page, 'Download PDF').click();
+    await settle();
+    expect((pdf.priceList.mock.calls[0] as unknown[])[2]).toBe(true);
   });
 
   it('pages the preview but puts every item in the PDF', async () => {

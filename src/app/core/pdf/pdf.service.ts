@@ -85,9 +85,9 @@ export class PdfService {
   }
 
   /** The fresh produce price list, in the given order. */
-  async priceList(items: readonly Produce[], date: string): Promise<Blob> {
+  async priceList(items: readonly Produce[], date: string, brands = false): Promise<Blob> {
     const [lazy, brand] = await Promise.all([import('./pdf.lazy'), this.brandImages()]);
-    return lazy.priceListPdf({ items, date }, brand);
+    return lazy.priceListPdf({ items, date, brands }, brand);
   }
 
   /** The stock on hand of fresh produce, as the inventory screen shows it. */
