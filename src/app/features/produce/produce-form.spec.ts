@@ -30,6 +30,7 @@ describe('ProduceForm', () => {
             { path: 'produce/new', component: ProduceForm },
             { path: 'produce/:id', component: ProduceForm },
             { path: 'produce', children: [] },
+            { path: 'inventory', children: [] },
           ],
           withComponentInputBinding(),
         ),
@@ -60,6 +61,7 @@ describe('ProduceForm', () => {
         name: 'Avocado Hass #1',
         note: '',
         brands: [],
+        internalNote: '',
         unit: '60 ct',
         category: 'fruits',
         price: null,
@@ -80,6 +82,21 @@ describe('ProduceForm', () => {
       expect.objectContaining({ price: 34.5, category: 'vegetables' }),
       expect.objectContaining({ id: 'leek' }),
     );
+  });
+
+  it('keeps an internal note and goes back to Inventory when opened from there', async () => {
+    await open('/produce/leek?from=inventory');
+    expect(page.textContent).toContain('Back to inventory');
+    const note = page.querySelector('#produce-internal-note') as HTMLTextAreaElement;
+    note.value = '  Comes from Salinas.  \nAsk Coastline. ';
+    note.dispatchEvent(new Event('input', { bubbles: true }));
+    await send();
+    expect(produce.save).toHaveBeenCalledWith(
+      'leek',
+      expect.objectContaining({ internalNote: '  Comes from Salinas.  \nAsk Coastline. ' }),
+      expect.objectContaining({ id: 'leek' }),
+    );
+    expect(TestBed.inject(Router).url).toBe('/inventory');
   });
 
   it('refuses a price that is not a number', async () => {

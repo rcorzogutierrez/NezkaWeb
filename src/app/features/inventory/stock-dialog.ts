@@ -12,7 +12,13 @@ import {
   viewChild,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { LucideArrowLeft, LucideLoaderCircle, LucidePackagePlus, LucideX } from '@lucide/angular';
+import {
+  LucideArrowLeft,
+  LucideLoaderCircle,
+  LucidePackagePlus,
+  LucidePencil,
+  LucideX,
+} from '@lucide/angular';
 import { type ErrorKey, errorKey } from '../../core/auth/auth-errors';
 import { produceName } from '../../core/produce/produce';
 import { I18nService } from '../../core/i18n/i18n.service';
@@ -42,6 +48,7 @@ import { ProduceNamePipe } from '../../shared/produce/produce-name.pipe';
     ProduceNamePipe,
     RouterLink,
     LucideArrowLeft,
+    LucidePencil,
     LucideLoaderCircle,
     LucidePackagePlus,
     LucideX,

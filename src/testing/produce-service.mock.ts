@@ -16,6 +16,7 @@ export function testProduce(overrides: Partial<Produce> = {}): Produce {
     name: 'Leek',
     unit: 'case',
     note: '',
+    internalNote: '',
     brands: [],
     category: 'vegetables',
     price: 33,

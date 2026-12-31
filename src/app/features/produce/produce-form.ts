@@ -48,6 +48,7 @@ interface ProduceModel {
   name: string;
   note: string;
   brands: string[];
+  internalNote: string;
   unit: string;
   category: ProduceCategory;
   price: string;
@@ -60,6 +61,7 @@ function toModel(p?: Produce | null): ProduceModel {
     name: p?.name ?? '',
     note: p?.note ?? '',
     brands: [...(p?.brands ?? [])],
+    internalNote: p?.internalNote ?? '',
     unit: p?.unit ?? '',
     category: p?.category ?? 'fruits',
     price: priceText(p?.price ?? 0),
@@ -105,6 +107,11 @@ export class ProduceForm {
   readonly id = input<string>();
   /** `?focus=unit`: opened from "+ Agregar" on the Prices page, the cursor goes to Presentación. */
   readonly focus = input<string>();
+  /** `?from=inventory`: opened from the Inventory panel, so saving or leaving goes back there. */
+  readonly from = input<string>();
+  protected readonly backUrl = computed(() =>
+    this.from() === 'inventory' ? '/inventory' : '/produce',
+  );
 
   private readonly existing = resource({
     params: () => this.id(),
@@ -143,6 +150,7 @@ export class ProduceForm {
       maxLength(path.name, PRODUCE_MAX.name);
       maxLength(path.unit, PRODUCE_MAX.unit);
       maxLength(path.note, PRODUCE_MAX.note);
+      maxLength(path.internalNote, PRODUCE_MAX.internalNote);
       validate(path.price, ({ value }) =>
         parsePrice(value()) === null ? { kind: 'price' } : null,
       );
@@ -165,7 +173,7 @@ export class ProduceForm {
             text: () =>
               id ? this.t().produce.form.updated(name) : this.t().produce.form.created(name),
           });
-          await this.router.navigateByUrl('/produce');
+          await this.router.navigateByUrl(this.backUrl());
         },
       },
     },
@@ -219,6 +227,6 @@ export class ProduceForm {
     this.produceForm().reset();
     const name = this.savedName();
     this.notices.show({ tone: 'success', text: () => this.t().produce.form.deleted(name) });
-    await this.router.navigateByUrl('/produce');
+    await this.router.navigateByUrl(this.backUrl());
   }
 }

@@ -51,7 +51,13 @@ describe('InventoryPage', () => {
           createProduceServiceMock([
             testProduce(),
             testProduce({ id: 'mango', name: 'Mango Tommy', unit: '9 ct', category: 'fruits' }),
-            testProduce({ id: 'banana', name: 'Banana', unit: '40 lbs', category: 'fruits' }),
+            testProduce({
+              id: 'banana',
+              name: 'Banana',
+              unit: '40 lbs',
+              category: 'fruits',
+              internalNote: 'Ask Coastline first.',
+            }),
             testProduce({ id: 'celery', name: 'Celery', unit: '', category: 'vegetables' }),
           ]),
         ),
@@ -104,6 +110,11 @@ describe('InventoryPage', () => {
     await settle();
     const dialog = document.querySelector('dialog') as HTMLElement;
     expect(dialog.textContent).toContain('Banana');
+    expect(dialog.textContent).toContain('Ask Coastline first.');
+    const edit = [...dialog.querySelectorAll('a')].find((l) =>
+      l.textContent?.includes('Edit name, note and brands'),
+    )!;
+    expect(edit.getAttribute('href')).toBe('/produce/banana?from=inventory');
     await vi.waitFor(() => expect(inventory.movesOf).toHaveBeenCalledWith('banana'));
 
     const min = dialog.querySelector('#stock-min') as HTMLInputElement;

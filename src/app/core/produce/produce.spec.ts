@@ -36,6 +36,7 @@ describe('produce', () => {
       unit: ' case ',
       note: '',
       brands: [],
+      internalNote: ' Comes from  Salinas \n\n\n\nAsk Coastline ',
       category: 'vegetables',
       active: true,
     } as const;
@@ -44,6 +45,7 @@ describe('produce', () => {
       code: 'L24',
       name: 'Leek',
       unit: 'case',
+      internalNote: 'Comes from Salinas\n\nAsk Coastline',
       price: 3.46,
     });
     expect(normalizeProduce({ ...base, price: 0 }).price).toBeNull();
@@ -86,6 +88,7 @@ describe('produce', () => {
       name: 'Leek',
       note: '',
       brands: [],
+      internalNote: '',
       unit: 'by bunch',
       category: 'vegetables',
       price: 3,
