@@ -12,6 +12,8 @@ import {
   produceName,
   splitNameNote,
   toProduce,
+  palletBaseOf,
+  parseBase,
 } from './produce';
 import { PRODUCE_SEED } from './produce-seed';
 
@@ -36,6 +38,8 @@ describe('produce', () => {
       unit: ' case ',
       note: '',
       brands: [],
+      palletBase: 10,
+      brandBases: {},
       internalNote: ' Comes from  Salinas \n\n\n\nAsk Coastline ',
       category: 'vegetables',
       active: true,
@@ -88,6 +92,8 @@ describe('produce', () => {
       name: 'Leek',
       note: '',
       brands: [],
+      palletBase: null,
+      brandBases: {},
       internalNote: '',
       unit: 'by bunch',
       category: 'vegetables',
@@ -102,6 +108,40 @@ describe('produce', () => {
       'chiquita',
     ]);
     expect(cleanBrands(Array.from({ length: 12 }, (_, i) => `B${i}`))).toHaveLength(10);
+  });
+
+  it('keeps a whole pallet base, per brand when the item has brands', () => {
+    expect(parseBase('')).toBeNull();
+    expect(parseBase(' 10 ')).toBe(10);
+    for (const bad of ['0', '1000', '2.5', 'ten', '-3']) expect(parseBase(bad)).toBeNaN();
+    const data = {
+      code: '',
+      name: 'Lettuce Iceberg',
+      unit: '24 ct',
+      note: '',
+      internalNote: '',
+      category: 'greens',
+      price: null,
+      active: true,
+    } as const;
+    const withBrands = normalizeProduce({
+      ...data,
+      brands: ['Queen Victoria', 'American Classic'],
+      palletBase: 8,
+      brandBases: { 'queen victoria': 10, 'Gone Brand': 9, 'American Classic': 2.5 },
+    });
+    expect(withBrands.palletBase).toBeNull();
+    expect(withBrands.brandBases).toEqual({ 'Queen Victoria': 10 });
+    expect(
+      normalizeProduce({ ...data, brands: [], palletBase: 12, brandBases: { X: 3 } }),
+    ).toMatchObject({ palletBase: 12, brandBases: {} });
+    const item = testProduce({ palletBase: 8, brandBases: { 'Queen Victoria': 10 } });
+    expect(palletBaseOf(item, 'queen victoria')).toBe(10);
+    expect(palletBaseOf(item, 'Other')).toBe(8);
+    expect(palletBaseOf(item)).toBe(8);
+    expect(
+      toProduce('x', { name: 'A', palletBase: 0, brandBases: { B: 'x', C: 6 } }),
+    ).toMatchObject({ palletBase: null, brandBases: { C: 6 } });
   });
 
   it('seeds a note typed in the name as a note', () => {

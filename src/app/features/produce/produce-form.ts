@@ -30,9 +30,12 @@ import {
   type ProduceCategory,
   type ProduceData,
   brandsInUse,
+  palletBaseOf,
+  parseBase,
   produceName,
 } from '../../core/produce/produce';
 import { BrandsInput } from '../../shared/produce/brands-input';
+import { ITEM_BASE, PalletBasesInput } from '../../shared/produce/pallet-bases-input';
 import { ProduceService } from '../../core/produce/produce.service';
 import { rememberOpenRecord } from '../../core/usage/usage.service';
 import { parsePrice, priceText } from '../../core/products/product';
@@ -48,6 +51,8 @@ interface ProduceModel {
   name: string;
   note: string;
   brands: string[];
+  /** Pallet base as typed, by brand (or `ITEM_BASE` for the item). */
+  bases: Record<string, string>;
   internalNote: string;
   unit: string;
   category: ProduceCategory;
@@ -61,6 +66,7 @@ function toModel(p?: Produce | null): ProduceModel {
     name: p?.name ?? '',
     note: p?.note ?? '',
     brands: [...(p?.brands ?? [])],
+    bases: basesText(p),
     internalNote: p?.internalNote ?? '',
     unit: p?.unit ?? '',
     category: p?.category ?? 'fruits',
@@ -69,9 +75,33 @@ function toModel(p?: Produce | null): ProduceModel {
   };
 }
 
-function toData({ price, ...rest }: ProduceModel): ProduceData {
+function basesText(p?: Produce | null): Record<string, string> {
+  const out: Record<string, string> = {};
+  if (p?.palletBase) out[ITEM_BASE] = String(p.palletBase);
+  for (const b of p?.brands ?? []) {
+    const n = palletBaseOf(p!, b);
+    if (n) out[b] = String(n);
+  }
+  return out;
+}
+
+function toData({ price, bases, ...rest }: ProduceModel): ProduceData {
   const value = parsePrice(price) ?? 0;
-  return { ...rest, price: value > 0 ? value : null };
+  const base = (key: string) => {
+    const n = parseBase(bases[key] ?? '');
+    return n === null || Number.isNaN(n) ? null : n;
+  };
+  const brandBases: Record<string, number> = {};
+  for (const b of rest.brands) {
+    const n = base(b);
+    if (n !== null) brandBases[b] = n;
+  }
+  return {
+    ...rest,
+    palletBase: rest.brands.length ? null : base(ITEM_BASE),
+    brandBases,
+    price: value > 0 ? value : null,
+  };
 }
 
 /** Create (`/produce/new`) or edit (`/produce/:id`) one fresh item. */
@@ -90,6 +120,7 @@ function toData({ price, ...rest }: ProduceModel): ProduceData {
     TextField,
     ProducePhotosField,
     BrandsInput,
+    PalletBasesInput,
     SaveShortcut,
     SaveShortcutDirective,
   ],
@@ -151,6 +182,13 @@ export class ProduceForm {
       maxLength(path.unit, PRODUCE_MAX.unit);
       maxLength(path.note, PRODUCE_MAX.note);
       maxLength(path.internalNote, PRODUCE_MAX.internalNote);
+      validate(path.bases, ({ value, valueOf }) => {
+        const brands = valueOf(path.brands);
+        const keys = brands.length ? brands : [ITEM_BASE];
+        return keys.some((k) => Number.isNaN(parseBase(value()[k] ?? '')))
+          ? { kind: 'palletBase' }
+          : null;
+      });
       validate(path.price, ({ value }) =>
         parsePrice(value()) === null ? { kind: 'price' } : null,
       );

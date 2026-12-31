@@ -620,6 +620,28 @@ describe('produce', () => {
     );
   });
 
+  it('takes a pallet base for the item or per brand, a whole number up to 999', async () => {
+    const change = { updatedAt: serverTimestamp(), updatedBy: 'beto' };
+    const ref = doc(as('beto'), 'produce/a1');
+    await assertSucceeds(updateDoc(ref, { ...change, palletBase: 10 }));
+    await assertSucceeds(updateDoc(ref, { ...change, palletBase: null }));
+    await assertSucceeds(
+      updateDoc(ref, { ...change, brandBases: { 'Queen Victoria': 10, 'American Classic': 12 } }),
+    );
+    await assertSucceeds(updateDoc(ref, { ...change, brandBases: {} }));
+    await assertFails(updateDoc(ref, { ...change, palletBase: 0 }));
+    await assertFails(updateDoc(ref, { ...change, palletBase: 1000 }));
+    await assertFails(updateDoc(ref, { ...change, palletBase: 2.5 }));
+    await assertFails(updateDoc(ref, { ...change, palletBase: '10' }));
+    await assertFails(updateDoc(ref, { ...change, brandBases: [10] }));
+    await assertFails(
+      updateDoc(ref, {
+        ...change,
+        brandBases: Object.fromEntries(Array.from({ length: 11 }, (_, i) => [`B${i}`, 10])),
+      }),
+    );
+  });
+
   it('pairs with a USDA line by its key, or unpairs with null', async () => {
     const change = { updatedAt: serverTimestamp(), updatedBy: 'beto' };
     const ref = doc(as('beto'), 'produce/a1');

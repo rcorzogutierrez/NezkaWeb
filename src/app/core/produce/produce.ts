@@ -43,6 +43,13 @@ export interface ProduceData {
    */
   brands: readonly string[];
   /**
+   * Cases per layer of a pallet ("base 10"), for an item without brands: a reference printed on
+   * the count sheet, so the cold room is counted by layers. Null when not known.
+   */
+  palletBase: number | null;
+  /** The same, per brand ("Queen Victoria": 10), for an item with brands. */
+  brandBases: Readonly<Record<string, number>>;
+  /**
    * A note for the team only ("Comes from Salinas; on the list say California"): shown in
    * Inventory and the item form, never printed or shown to customers. Empty when there is none.
    */
@@ -81,7 +88,55 @@ export const PRODUCE_MAX = {
   brand: 40,
   brands: 10,
   internalNote: 300,
+  palletBase: 999,
 } as const;
+
+/** A pallet base as typed: null when empty, NaN when it is not a whole number from 1 to 999. */
+export function parseBase(text: string): number | null {
+  const t = text.trim();
+  if (!t) return null;
+  if (!/^\d+$/.test(t)) return Number.NaN;
+  const n = Number(t);
+  return n >= 1 && n <= PRODUCE_MAX.palletBase ? n : Number.NaN;
+}
+
+function validBase(value: unknown): number | null {
+  return typeof value === 'number' &&
+    Number.isInteger(value) &&
+    value >= 1 &&
+    value <= PRODUCE_MAX.palletBase
+    ? value
+    : null;
+}
+
+/** The pallet base of one brand of an item (or of the item, with no brand); null when unknown. */
+export function palletBaseOf(
+  p: Pick<Produce, 'palletBase' | 'brandBases'>,
+  brand: string | null = null,
+): number | null {
+  if (brand !== null) {
+    for (const [b, n] of Object.entries(p.brandBases)) if (sameBrand(b, brand)) return n;
+  }
+  return p.palletBase;
+}
+
+/** The bases worth storing: whole numbers, and only for the brands the item has. */
+export function cleanBases(
+  brands: readonly string[],
+  bases: Readonly<Record<string, number>>,
+): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const brand of brands) {
+    for (const [b, n] of Object.entries(bases)) {
+      const v = validBase(n);
+      if (v !== null && sameBrand(b, brand)) {
+        out[brand] = v;
+        break;
+      }
+    }
+  }
+  return out;
+}
 
 /** One spacing and no doubles (ignoring case), as many as fit: the brands that get stored. */
 export function cleanBrands(brands: readonly string[]): string[] {
@@ -159,6 +214,16 @@ function positiveOrNull(value: unknown): number | null {
   return typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : null;
 }
 
+function toBrandBases(raw: unknown): Record<string, number> {
+  const out: Record<string, number> = {};
+  if (!raw || typeof raw !== 'object') return out;
+  for (const [brand, n] of Object.entries(raw as Record<string, unknown>)) {
+    const v = validBase(n);
+    if (brand.trim() && v !== null) out[brand] = v;
+  }
+  return out;
+}
+
 export function toProduce(id: string, data: Record<string, unknown>): Produce {
   const price = data['price'];
   return {
@@ -170,6 +235,8 @@ export function toProduce(id: string, data: Record<string, unknown>): Produce {
     brands: Array.isArray(data['brands'])
       ? data['brands'].filter((b): b is string => typeof b === 'string' && !!b.trim())
       : [],
+    palletBase: validBase(data['palletBase']),
+    brandBases: toBrandBases(data['brandBases']),
     internalNote: typeof data['internalNote'] === 'string' ? data['internalNote'] : '',
     category: isProduceCategory(data['category']) ? data['category'] : 'other',
     price: typeof price === 'number' && Number.isFinite(price) && price > 0 ? price : null,
@@ -190,6 +257,9 @@ export function normalizeProduce(data: ProduceData): ProduceData {
     unit: data.unit.trim(),
     note: data.note.replace(/\s+/g, ' ').trim(),
     brands: cleanBrands(data.brands),
+    // With brands, each brand has its own base.
+    palletBase: data.brands.length ? null : validBase(data.palletBase),
+    brandBases: cleanBases(cleanBrands(data.brands), data.brandBases),
     internalNote: data.internalNote
       .split('\n')
       .map((line) => line.replace(/[ \t]+/g, ' ').trim())

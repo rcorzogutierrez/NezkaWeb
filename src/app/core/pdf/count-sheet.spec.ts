@@ -32,6 +32,33 @@ describe('count sheet PDF', () => {
     expect(out).toContain('American Classic');
   });
 
+  it('prints the pallet base of each item and brand, and only when some has one', () => {
+    const doc = new jsPDF({ unit: 'pt', format: 'letter', compress: false });
+    drawCountSheet(
+      doc,
+      [
+        {
+          name: 'Lettuce Iceberg',
+          unit: '24 ct',
+          category: 'greens',
+          brands: ['Queen Victoria', 'American Classic'],
+          brandBases: { 'Queen Victoria': 14 },
+        },
+        { name: 'Tomato Roma', unit: '25 lbs', category: 'vegetables', palletBase: 23 },
+      ],
+      brand,
+    );
+    const out = text(doc);
+    expect(out).toContain('Base = cases per layer');
+    expect(out).toContain('(14)');
+    expect(out).toContain('(23)');
+
+    const plain = new jsPDF({ unit: 'pt', format: 'letter', compress: false });
+    drawCountSheet(plain, [{ name: 'Leek', unit: 'case', category: 'vegetables' }], brand);
+    expect(text(plain)).not.toContain('(Base)');
+    expect(text(plain)).not.toContain('cases per layer');
+  });
+
   it('shows how many of each brand on the result', () => {
     const doc = new jsPDF({ unit: 'pt', format: 'letter', compress: false });
     drawCountResult(
