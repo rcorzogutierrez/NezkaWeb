@@ -30,10 +30,13 @@ import {
   type ProduceCategory,
   type ProduceData,
   brandsInUse,
+  listNote,
+  sameBrand,
   palletBaseOf,
   parseBase,
   produceName,
 } from '../../core/produce/produce';
+import { BrandNotesInput } from '../../shared/produce/brand-notes-input';
 import { BrandsInput } from '../../shared/produce/brands-input';
 import { ITEM_BASE, PalletBasesInput } from '../../shared/produce/pallet-bases-input';
 import { ProduceService } from '../../core/produce/produce.service';
@@ -51,6 +54,8 @@ interface ProduceModel {
   name: string;
   note: string;
   brands: string[];
+  /** Note on the list as typed, by brand (with brands, instead of `note`). */
+  brandNotes: Record<string, string>;
   /** Pallet base as typed, by brand (or `ITEM_BASE` for the item). */
   bases: Record<string, string>;
   internalNote: string;
@@ -66,6 +71,7 @@ function toModel(p?: Produce | null): ProduceModel {
     name: p?.name ?? '',
     note: p?.note ?? '',
     brands: [...(p?.brands ?? [])],
+    brandNotes: notesText(p),
     bases: basesText(p),
     internalNote: p?.internalNote ?? '',
     unit: p?.unit ?? '',
@@ -73,6 +79,18 @@ function toModel(p?: Produce | null): ProduceModel {
     price: priceText(p?.price ?? 0),
     active: p?.active ?? true,
   };
+}
+
+/** Each brand's note; an item that only had one note starts with it on every brand. */
+function notesText(p?: Produce | null): Record<string, string> {
+  const out: Record<string, string> = {};
+  const own = Object.entries(p?.brandNotes ?? {});
+  for (const b of p?.brands ?? []) {
+    const found = own.find(([k]) => sameBrand(k, b));
+    const note = found ? found[1] : own.length ? '' : (p?.note ?? '');
+    if (note) out[b] = note;
+  }
+  return out;
 }
 
 function basesText(p?: Produce | null): Record<string, string> {
@@ -85,7 +103,7 @@ function basesText(p?: Produce | null): Record<string, string> {
   return out;
 }
 
-function toData({ price, bases, ...rest }: ProduceModel): ProduceData {
+function toData({ price, bases, brandNotes: typed, ...rest }: ProduceModel): ProduceData {
   const value = parsePrice(price) ?? 0;
   const base = (key: string) => {
     const n = parseBase(bases[key] ?? '');
@@ -96,8 +114,18 @@ function toData({ price, bases, ...rest }: ProduceModel): ProduceData {
     const n = base(b);
     if (n !== null) brandBases[b] = n;
   }
+  const brandNotes: Record<string, string> = {};
+  for (const b of rest.brands) {
+    const note = (typed[b] ?? '').replace(/\s+/g, ' ').trim();
+    if (note) brandNotes[b] = note;
+  }
   return {
     ...rest,
+    // With brands, the item's own note is the brands' notes together (kept if the brands go).
+    note: rest.brands.length
+      ? listNote({ brands: rest.brands, brandNotes }).slice(0, PRODUCE_MAX.note)
+      : rest.note,
+    brandNotes,
     palletBase: rest.brands.length ? null : base(ITEM_BASE),
     brandBases,
     price: value > 0 ? value : null,
@@ -120,6 +148,7 @@ function toData({ price, bases, ...rest }: ProduceModel): ProduceData {
     TextField,
     ProducePhotosField,
     BrandsInput,
+    BrandNotesInput,
     PalletBasesInput,
     SaveShortcut,
     SaveShortcutDirective,
@@ -167,6 +196,12 @@ export class ProduceForm {
     const p = this.existing.value();
     return p ? [produceName(p), p.unit].filter(Boolean).join(' · ') : '';
   });
+  /** How the list will show the item with the notes typed per brand. */
+  protected readonly notesPreview = computed(() => {
+    const { name, brands, brandNotes } = this.model();
+    const note = listNote({ brands, brandNotes });
+    return note && name.trim() ? produceName({ name: name.trim(), note }) : '';
+  });
   /** Brands in use on every item, suggested while typing one. */
   protected readonly knownBrands = computed(() => brandsInUse(this.live() ?? []));
 
@@ -199,7 +234,7 @@ export class ProduceForm {
           this.error.set(null);
           const data = toData(f().value());
           const id = this.id();
-          const name = produceName({ name: data.name.trim(), note: data.note.trim() });
+          const name = produceName(data);
           try {
             await this.produce.save(id, data, this.existing.value() ?? undefined);
           } catch (e) {

@@ -20,6 +20,7 @@ export function testProduce(overrides: Partial<Produce> = {}): Produce {
     brands: [],
     palletBase: null,
     brandBases: {},
+    brandNotes: {},
     category: 'vegetables',
     price: 33,
     active: true,

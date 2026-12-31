@@ -620,6 +620,25 @@ describe('produce', () => {
     );
   });
 
+  it('takes the note for the list per brand, up to 10 brands', async () => {
+    const change = { updatedAt: serverTimestamp(), updatedBy: 'beto' };
+    const ref = doc(as('beto'), 'produce/a1');
+    await assertSucceeds(
+      updateDoc(ref, {
+        ...change,
+        brandNotes: { 'Queen Victoria': 'California', 'American Classic': 'Canada' },
+      }),
+    );
+    await assertSucceeds(updateDoc(ref, { ...change, brandNotes: {} }));
+    await assertFails(updateDoc(ref, { ...change, brandNotes: 'California' }));
+    await assertFails(
+      updateDoc(ref, {
+        ...change,
+        brandNotes: Object.fromEntries(Array.from({ length: 11 }, (_, i) => [`B${i}`, 'X'])),
+      }),
+    );
+  });
+
   it('takes a pallet base for the item or per brand, a whole number up to 999', async () => {
     const change = { updatedAt: serverTimestamp(), updatedBy: 'beto' };
     const ref = doc(as('beto'), 'produce/a1');

@@ -63,6 +63,7 @@ describe('ProduceForm', () => {
         brands: [],
         palletBase: null,
         brandBases: {},
+        brandNotes: {},
         internalNote: '',
         unit: '60 ct',
         category: 'fruits',
@@ -118,8 +119,8 @@ describe('ProduceForm', () => {
       'user',
       testProduce({ brands: ['Queen Victoria', 'Nova Fresh'], palletBase: 8 }),
     );
-    const row = [...page.querySelectorAll('li')].find((l) =>
-      l.textContent?.includes('Queen Victoria'),
+    const row = [...page.querySelectorAll('li')].find(
+      (l) => l.textContent?.includes('Queen Victoria') && l.querySelector('[inputmode=numeric]'),
     );
     const input = row!.querySelector('input')!;
     expect(input.getAttribute('aria-invalid')).toBeNull();
@@ -131,6 +132,34 @@ describe('ProduceForm', () => {
       expect.objectContaining({
         palletBase: null,
         brandBases: { 'Queen Victoria': 12, 'Nova Fresh': 8 },
+      }),
+      expect.objectContaining({ id: 'leek' }),
+    );
+  });
+
+  it('asks the note for the list per brand, starting from the item note', async () => {
+    await open(
+      '/produce/leek',
+      'user',
+      testProduce({
+        name: 'Lettuce Iceberg',
+        note: 'California',
+        brands: ['Queen Victoria', 'American Classic'],
+      }),
+    );
+    expect(page.querySelector('legend')?.textContent).toContain('Note on the list');
+    const inputs = [...page.querySelectorAll<HTMLInputElement>('app-brand-notes-input input')];
+    expect(inputs.map((i) => i.value)).toEqual(['California', 'California']);
+    inputs[1].value = ' Canada ';
+    inputs[1].dispatchEvent(new Event('input', { bubbles: true }));
+    await harness.fixture.whenStable();
+    expect(page.textContent).toContain('“Lettuce Iceberg (California / Canada)”');
+    await send();
+    expect(produce.save).toHaveBeenCalledWith(
+      'leek',
+      expect.objectContaining({
+        note: 'California / Canada',
+        brandNotes: { 'Queen Victoria': 'California', 'American Classic': 'Canada' },
       }),
       expect.objectContaining({ id: 'leek' }),
     );

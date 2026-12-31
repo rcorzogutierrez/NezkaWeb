@@ -1,6 +1,11 @@
 import type { jsPDF } from 'jspdf';
 import { longDate } from '../estimates/estimate';
-import { PRODUCE_CATEGORY_PDF, type Produce, type ProduceCategory } from '../produce/produce';
+import {
+  PRODUCE_CATEGORY_PDF,
+  type Produce,
+  type ProduceCategory,
+  listNote,
+} from '../produce/produce';
 import {
   BLUE,
   type BrandImages,
@@ -121,9 +126,10 @@ function drawEntry(p: Painter, entry: Entry, col: number, y: number, brands = fa
   p.text(name, x + 8, y, textW, ROW_H, TEXT, { bold: true });
   let used = p.doc.getTextWidth(name);
   // The note tells apart items with the same name, always in brackets: "(California)".
-  if (item.note && used + 20 < textW) {
+  const listed = listNote(item);
+  if (listed && used + 20 < textW) {
     p.font(TEXT, false);
-    const note = p.fit(`(${item.note})`, textW - used - 5);
+    const note = p.fit(`(${listed})`, textW - used - 5);
     p.text(note, x + 8 + used + 5, y, textW - used - 5, ROW_H, TEXT);
     used += 5 + p.doc.getTextWidth(note);
   }

@@ -112,6 +112,7 @@ export const PRODUCE_SEED: readonly ProduceData[] = ROWS.map(([category, name, u
   brands: [],
   palletBase: null,
   brandBases: {},
+  brandNotes: {},
   category,
   price,
   active: true,
