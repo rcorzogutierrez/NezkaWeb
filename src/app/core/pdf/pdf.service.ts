@@ -7,6 +7,7 @@ import type { Product } from '../products/product';
 import { ProductsService } from '../products/products.service';
 import type { BrandImages, PdfImage } from './pdf-kit';
 import type { CostSheetInput } from './cost-sheet';
+import type { CountResultInput, SheetItem } from './count-sheet';
 import type { StockListInput } from './stock-list';
 
 /** Color with photos, or black and white without them (saves ink). */
@@ -93,6 +94,18 @@ export class PdfService {
   async stockList(input: StockListInput): Promise<Blob> {
     const [lazy, brand] = await Promise.all([import('./pdf.lazy'), this.brandImages()]);
     return lazy.stockListPdf(input, brand);
+  }
+
+  /** A blank sheet to count the warehouse by hand, without app quantities. */
+  async countSheet(items: readonly SheetItem[]): Promise<Blob> {
+    const [lazy, brand] = await Promise.all([import('./pdf.lazy'), this.brandImages()]);
+    return lazy.countSheetPdf(items, brand);
+  }
+
+  /** What one physical count found. */
+  async countResult(input: CountResultInput): Promise<Blob> {
+    const [lazy, brand] = await Promise.all([import('./pdf.lazy'), this.brandImages()]);
+    return lazy.countResultPdf(input, brand);
   }
 
   /** The internal sheet of costs, prices and weights (administrators only). */

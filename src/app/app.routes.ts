@@ -156,8 +156,20 @@ export const routes: Routes = [
           },
           {
             path: 'count',
-            title: 'inventory.countAll',
+            title: 'inventory.countsTitle',
             loadComponent: () => import('./features/inventory/count-page').then((m) => m.CountPage),
+          },
+          {
+            path: 'counts',
+            title: 'inventory.countsTitle',
+            loadComponent: () =>
+              import('./features/inventory/counts-page').then((m) => m.CountsPage),
+          },
+          {
+            path: 'counts/:day',
+            title: 'inventory.countsTitle',
+            loadComponent: () =>
+              import('./features/inventory/count-review-page').then((m) => m.CountReviewPage),
           },
           {
             path: 'moves',

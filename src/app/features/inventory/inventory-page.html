@@ -13,9 +13,9 @@
       <svg lucideHistory class="size-[1.125rem]" aria-hidden="true"></svg>
       {{ t().inventory.moves }}
     </a>
-    <a routerLink="count" class="btn-secondary px-4 max-sm:order-4">
+    <a routerLink="counts" class="btn-secondary px-4 max-sm:order-4">
       <svg lucideClipboardList class="size-[1.125rem]" aria-hidden="true"></svg>
-      {{ t().inventory.countAll }}
+      {{ t().inventory.countsTitle }}
     </a>
     <a routerLink="import" class="btn-secondary px-4 max-sm:order-2">
       <svg lucideFileSpreadsheet class="size-[1.125rem]" aria-hidden="true"></svg>
@@ -37,6 +37,8 @@
     </a>
   </div>
 </header>
+
+<app-count-alert class="mt-6 block" />
 
 <div aria-live="polite" class="mt-6 empty:hidden">
   @if (notice(); as n) {

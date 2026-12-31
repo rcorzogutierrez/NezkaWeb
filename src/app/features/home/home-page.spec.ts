@@ -1,3 +1,9 @@
+import {
+  createPhysicalCountServiceMock,
+  providePhysicalCountServiceMock,
+  testCount,
+} from '../../../testing/physical-count-service.mock';
+import { todayIso } from '../../core/estimates/estimate';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
@@ -63,6 +69,9 @@ describe('HomePage', () => {
           ]),
         ),
         provideInventoryServiceMock(createInventoryServiceMock(options.stock ?? [])),
+        providePhysicalCountServiceMock(
+          createPhysicalCountServiceMock([testCount({ day: todayIso(), status: 'adjusted' })]),
+        ),
       ],
     });
     useLanguage(options.language ?? 'en');

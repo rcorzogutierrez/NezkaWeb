@@ -16,6 +16,7 @@ import {
   updateDoc,
   writeBatch,
   deleteDoc,
+  deleteField,
 } from 'firebase/firestore';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
@@ -915,6 +916,115 @@ describe('produce inventory', () => {
       setDoc(doc(db, 'inventoryImports/i3'), report('beto', 'Beto', { lines: 1.5 })),
     );
     await assertFails(updateDoc(doc(as('ana'), 'inventoryImports/i1'), { lines: 1 }));
+  });
+});
+
+describe('physical counts', () => {
+  const start = (uid: string, name: string, extra: Record<string, unknown> = {}) => ({
+    day: '2026-12-31',
+    status: 'open',
+    countedBy: 'Luis',
+    counts: {},
+    startedAt: serverTimestamp(),
+    startedBy: uid,
+    updatedAt: serverTimestamp(),
+    updatedBy: uid,
+    updatedByName: name,
+    ...extra,
+  });
+  const stamp = (uid: string, name: string) => ({
+    updatedAt: serverTimestamp(),
+    updatedBy: uid,
+    updatedByName: name,
+  });
+  const lines = [
+    {
+      id: 'a1',
+      name: 'Banana',
+      unit: '40 lbs',
+      category: 'fruits',
+      counted: 4,
+      app: 6,
+      reason: 'loss',
+      initial: false,
+    },
+  ];
+
+  beforeEach(async () => {
+    await seed({
+      'users/ana': profile('Ana', 'admin'),
+      'users/beto': profile('Beto', 'user'),
+      'users/carla': profile('Carla', 'user', { active: false }),
+      'inventoryCounts/2026-12-30': {
+        ...start('ana', 'Ana', { day: '2026-12-30', status: 'done', counts: { a1: 4 } }),
+        startedAt: null,
+        updatedAt: null,
+      },
+      'inventoryCounts/2026-12-29': {
+        ...start('ana', 'Ana', { day: '2026-12-29', status: 'adjusted', lines }),
+        startedAt: null,
+        updatedAt: null,
+      },
+    });
+  });
+
+  it('any active user starts the day, saying who counts, truthfully', async () => {
+    const db = as('beto');
+    await assertSucceeds(setDoc(doc(db, 'inventoryCounts/2026-12-31'), start('beto', 'Beto')));
+    await assertFails(
+      setDoc(doc(db, 'inventoryCounts/2027-01-02'), start('beto', 'Ana', { day: '2027-01-02' })),
+    );
+    await assertFails(
+      setDoc(doc(db, 'inventoryCounts/2027-01-02'), start('beto', 'Beto', { day: '2027-01-03' })),
+    );
+    await assertFails(
+      setDoc(
+        doc(db, 'inventoryCounts/2027-01-02'),
+        start('beto', 'Beto', { day: '2027-01-02', countedBy: '' }),
+      ),
+    );
+    await assertFails(
+      setDoc(doc(db, 'inventoryCounts/hoy'), start('beto', 'Beto', { day: 'hoy' })),
+    );
+    await assertFails(
+      setDoc(
+        doc(as('carla'), 'inventoryCounts/2027-01-02'),
+        start('carla', 'Carla', { day: '2027-01-02' }),
+      ),
+    );
+  });
+
+  it('saves counts item by item while open, and closes with who and when', async () => {
+    const db = as('beto');
+    const ref = doc(db, 'inventoryCounts/2026-12-30');
+    await assertSucceeds(updateDoc(ref, { 'counts.a2': 3, ...stamp('beto', 'Beto') }));
+    await assertSucceeds(updateDoc(ref, { 'counts.a2': deleteField(), ...stamp('beto', 'Beto') }));
+    await assertFails(updateDoc(ref, { 'counts.a2': 3, ...stamp('beto', 'Ana') }));
+    await assertFails(updateDoc(ref, { startedBy: 'beto', ...stamp('beto', 'Beto') }));
+    await assertFails(updateDoc(ref, { status: 'adjusted', lines, ...stamp('beto', 'Beto') }));
+    await assertSucceeds(
+      updateDoc(ref, {
+        status: 'adjusted',
+        lines,
+        closedAt: serverTimestamp(),
+        closedBy: 'beto',
+        closedByName: 'Beto',
+        ...stamp('beto', 'Beto'),
+      }),
+    );
+  });
+
+  it('a closed count is the record: nobody edits or deletes it', async () => {
+    const ref = doc(as('ana'), 'inventoryCounts/2026-12-29');
+    await assertFails(updateDoc(ref, { 'counts.a1': 9, ...stamp('ana', 'Ana') }));
+    await assertFails(updateDoc(ref, { status: 'open', ...stamp('ana', 'Ana') }));
+    await assertFails(deleteDoc(ref));
+  });
+
+  it('active users read the counts; people without access do not', async () => {
+    await assertSucceeds(getDocs(collection(as('beto'), 'inventoryCounts')));
+    await assertFails(getDoc(doc(as('carla'), 'inventoryCounts/2026-12-29')));
+    await assertFails(getDoc(doc(anonymous(), 'inventoryCounts/2026-12-29')));
   });
 });
 

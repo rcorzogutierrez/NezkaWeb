@@ -6,6 +6,14 @@ import { CATALOG_TITLE, type CatalogInput, drawCatalog } from './catalog';
 import { PRICE_LIST_TITLE, type PriceListInput, drawPriceList } from './price-list';
 import { type ProformaInput, drawProforma } from './proforma';
 import { drawSimpleProforma } from './proforma-simple';
+import {
+  COUNT_RESULT_TITLE,
+  COUNT_SHEET_TITLE,
+  type CountResultInput,
+  type SheetItem,
+  drawCountResult,
+  drawCountSheet,
+} from './count-sheet';
 import { STOCK_LIST_TITLE, type StockListInput, drawStockList } from './stock-list';
 
 function newDocument(title: string): jsPDF {
@@ -55,6 +63,20 @@ export function priceListPdf(input: PriceListInput, brand: BrandImages): Blob {
 export function stockListPdf(input: StockListInput, brand: BrandImages): Blob {
   const doc = newDocument(STOCK_LIST_TITLE);
   drawStockList(doc, input, brand);
+  return doc.output('blob');
+}
+
+/** A blank sheet to count the warehouse by hand. */
+export function countSheetPdf(items: readonly SheetItem[], brand: BrandImages): Blob {
+  const doc = newDocument(COUNT_SHEET_TITLE);
+  drawCountSheet(doc, items, brand);
+  return doc.output('blob');
+}
+
+/** What one physical count found. */
+export function countResultPdf(input: CountResultInput, brand: BrandImages): Blob {
+  const doc = newDocument(COUNT_RESULT_TITLE);
+  drawCountResult(doc, input, brand);
   return doc.output('blob');
 }
 
