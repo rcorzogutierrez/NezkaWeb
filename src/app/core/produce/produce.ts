@@ -38,6 +38,11 @@ export interface ProduceData {
    */
   note: string;
   /**
+   * The same note per brand, for an item with brands ("Queen Victoria": "California"): the list
+   * shows them together, "Lettuce Iceberg (California / Canada)".
+   */
+  brandNotes: Readonly<Record<string, string>>;
+  /**
    * The brands this item comes in ("Chiquita", "Del Monte"), for the warehouse only: the
    * physical count counts each one apart. Never printed for customers.
    */
@@ -138,6 +143,47 @@ export function cleanBases(
   return out;
 }
 
+function cleanNote(text: string): string {
+  return text.replace(/\s+/g, ' ').trim().slice(0, PRODUCE_MAX.note);
+}
+
+/** The notes worth storing: tidy, not empty, and only for the brands the item has. */
+export function cleanNotes(
+  brands: readonly string[],
+  notes: Readonly<Record<string, string>>,
+): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const brand of brands) {
+    for (const [b, text] of Object.entries(notes)) {
+      const note = typeof text === 'string' ? cleanNote(text) : '';
+      if (note && sameBrand(b, brand)) {
+        out[brand] = note;
+        break;
+      }
+    }
+  }
+  return out;
+}
+
+/**
+ * The note the list shows: the notes of its brands together ("California / Canada"), each once,
+ * or the item's own note when no brand has one.
+ */
+export function listNote(p: {
+  readonly note?: string;
+  readonly brands?: readonly string[];
+  readonly brandNotes?: Readonly<Record<string, string>>;
+}): string {
+  const notes: string[] = [];
+  for (const brand of p.brands ?? []) {
+    for (const [b, text] of Object.entries(p.brandNotes ?? {})) {
+      const note = text.replace(/\s+/g, ' ').trim();
+      if (note && sameBrand(b, brand) && !notes.some((n) => sameBrand(n, note))) notes.push(note);
+    }
+  }
+  return notes.length ? notes.join(' / ') : (p.note ?? '');
+}
+
 /** One spacing and no doubles (ignoring case), as many as fit: the brands that get stored. */
 export function cleanBrands(brands: readonly string[]): string[] {
   const out: string[] = [];
@@ -190,8 +236,9 @@ export function meetsBrandFilter(p: Pick<Produce, 'brands'>, brand: string | nul
 }
 
 /** "Lettuce Iceberg (California)": the name with its note, wherever one line must say it all. */
-export function produceName(p: { readonly name: string; readonly note?: string }): string {
-  return p.note ? `${p.name} (${p.note})` : p.name;
+export function produceName(p: { readonly name: string } & Parameters<typeof listNote>[0]): string {
+  const note = listNote(p);
+  return note ? `${p.name} (${note})` : p.name;
 }
 
 /**
@@ -224,6 +271,15 @@ function toBrandBases(raw: unknown): Record<string, number> {
   return out;
 }
 
+function toBrandNotes(raw: unknown): Record<string, string> {
+  const out: Record<string, string> = {};
+  if (!raw || typeof raw !== 'object') return out;
+  for (const [brand, note] of Object.entries(raw as Record<string, unknown>)) {
+    if (brand.trim() && typeof note === 'string' && note.trim()) out[brand] = note;
+  }
+  return out;
+}
+
 export function toProduce(id: string, data: Record<string, unknown>): Produce {
   const price = data['price'];
   return {
@@ -232,6 +288,7 @@ export function toProduce(id: string, data: Record<string, unknown>): Produce {
     name: typeof data['name'] === 'string' ? data['name'] : '',
     unit: typeof data['unit'] === 'string' ? data['unit'] : '',
     note: typeof data['note'] === 'string' ? data['note'] : '',
+    brandNotes: toBrandNotes(data['brandNotes']),
     brands: Array.isArray(data['brands'])
       ? data['brands'].filter((b): b is string => typeof b === 'string' && !!b.trim())
       : [],
@@ -256,6 +313,7 @@ export function normalizeProduce(data: ProduceData): ProduceData {
     name: data.name.trim(),
     unit: data.unit.trim(),
     note: data.note.replace(/\s+/g, ' ').trim(),
+    brandNotes: cleanNotes(cleanBrands(data.brands), data.brandNotes),
     brands: cleanBrands(data.brands),
     // With brands, each brand has its own base.
     palletBase: data.brands.length ? null : validBase(data.palletBase),
@@ -277,7 +335,7 @@ export function compareProduce(a: Produce, b: Produce): number {
   return (
     PRODUCE_CATEGORIES.indexOf(a.category) - PRODUCE_CATEGORIES.indexOf(b.category) ||
     a.name.localeCompare(b.name, 'en', { sensitivity: 'base' }) ||
-    a.note.localeCompare(b.note, 'en', { sensitivity: 'base' }) ||
+    listNote(a).localeCompare(listNote(b), 'en', { sensitivity: 'base' }) ||
     a.unit.localeCompare(b.unit, 'en', { numeric: true })
   );
 }
@@ -287,12 +345,14 @@ export function compareProduce(a: Produce, b: Produce): number {
  * Pepper", "chiquita" finds the bananas of that brand.
  */
 export function matchesProduceSearch(
-  p: Pick<Produce, 'code' | 'name' | 'unit'> & Partial<Pick<Produce, 'note' | 'brands'>>,
+  p: Pick<Produce, 'code' | 'name' | 'unit'> &
+    Partial<Pick<Produce, 'note' | 'brands' | 'brandNotes'>>,
   search: string,
 ): boolean {
   const words = fold(search).split(/\s+/).filter(Boolean);
   if (!words.length) return true;
-  const text = fold(`${p.code} ${p.name} ${p.note ?? ''} ${p.unit} ${(p.brands ?? []).join(' ')}`);
+  const notes = [p.note ?? '', ...Object.values(p.brandNotes ?? {})].join(' ');
+  const text = fold(`${p.code} ${p.name} ${notes} ${p.unit} ${(p.brands ?? []).join(' ')}`);
   return words.every((w) => text.includes(w));
 }
 

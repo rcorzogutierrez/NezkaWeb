@@ -46,6 +46,7 @@ import {
   type ProduceCategory,
   priceListFileName,
   priceListItems,
+  listNote,
   produceName,
 } from '../../core/produce/produce';
 import { ProduceService } from '../../core/produce/produce.service';
@@ -98,6 +99,7 @@ export class PriceListPage {
   private readonly injector = inject(Injector);
   protected readonly t = inject(I18nService).t;
   protected readonly name = produceName;
+  protected readonly listNote = listNote;
 
   private readonly live = inject(ProduceService).watchAll();
   protected readonly items = this.live.items;

@@ -349,7 +349,8 @@ export function drawCountResult(doc: jsPDF, input: CountResultInput, brand: Bran
           pp.hline(cx + 12, cx + COL_W, y + ROW_H, RULE, 0.3);
           return;
         }
-        const name = l.unit ? `${produceName(l)} ${l.unit}` : produceName(l);
+        const label = produceName({ name: l.name, note: l.note });
+        const name = l.unit ? `${label} ${l.unit}` : label;
         pp.text(name, cx + 2, y, COUNT_DX - 40, ROW_H, 8, { color: BLACK_INK });
         pp.text(
           l.counted === null ? '—' : qtyText(l.counted),

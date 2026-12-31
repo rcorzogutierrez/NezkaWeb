@@ -257,10 +257,13 @@
                   @for (p of g.items; track p.id) {
                     @let photos = p.photos ?? [];
                     <li class="flex items-center gap-2 py-1 pr-1 pl-3 text-[0.9375rem]">
-                      <span class="font-semibold text-ink">{{ p.name }}</span>
-                      @if (p.note) {
-                        <span class="text-ink">({{ p.note }})</span>
-                      }
+                      @let note = listNote(p);
+                      <span class="text-ink"
+                        ><span class="font-semibold">{{ p.name }}</span>
+                        @if (note) {
+                          ({{ note }})
+                        }
+                      </span>
                       <span class="min-w-0 flex-1 truncate text-sm text-ink-muted"
                         >{{ p.unit }}
                         @if (includeBrands() && p.brands.length) {

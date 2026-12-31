@@ -14,6 +14,7 @@ import {
   toProduce,
   palletBaseOf,
   parseBase,
+  listNote,
 } from './produce';
 import { PRODUCE_SEED } from './produce-seed';
 
@@ -40,6 +41,7 @@ describe('produce', () => {
       brands: [],
       palletBase: 10,
       brandBases: {},
+      brandNotes: {},
       internalNote: ' Comes from  Salinas \n\n\n\nAsk Coastline ',
       category: 'vegetables',
       active: true,
@@ -94,6 +96,7 @@ describe('produce', () => {
       brands: [],
       palletBase: null,
       brandBases: {},
+      brandNotes: {},
       internalNote: '',
       unit: 'by bunch',
       category: 'vegetables',
@@ -110,6 +113,44 @@ describe('produce', () => {
     expect(cleanBrands(Array.from({ length: 12 }, (_, i) => `B${i}`))).toHaveLength(10);
   });
 
+  it('shows the notes of the brands together on the list, each once', () => {
+    const item = testProduce({
+      name: 'Lettuce Iceberg',
+      note: 'Old',
+      brands: ['Queen Victoria', 'American Classic', 'Taylor Farms'],
+      brandNotes: { 'queen victoria': 'California', 'American Classic': 'Canada', Gone: 'Peru' },
+    });
+    expect(listNote(item)).toBe('California / Canada');
+    expect(produceName(item)).toBe('Lettuce Iceberg (California / Canada)');
+    expect(
+      listNote({
+        ...item,
+        brandNotes: { 'Queen Victoria': 'California', 'Taylor Farms': 'california' },
+      }),
+    ).toBe('California');
+    expect(listNote({ ...item, brandNotes: {} })).toBe('Old');
+    expect(produceName({ name: 'Corn' })).toBe('Corn');
+    const saved = normalizeProduce({
+      code: '',
+      name: 'Lettuce Iceberg',
+      unit: '',
+      note: '',
+      brands: ['Queen Victoria', 'American Classic'],
+      brandNotes: { 'queen victoria': '  California  ', 'American Classic': ' ', Gone: 'Peru' },
+      palletBase: null,
+      brandBases: {},
+      internalNote: '',
+      category: 'greens',
+      price: null,
+      active: true,
+    });
+    expect(saved.brandNotes).toEqual({ 'Queen Victoria': 'California' });
+    expect(
+      toProduce('x', { name: 'A', brandNotes: { B: 'Canada', C: 3, D: ' ' } }).brandNotes,
+    ).toEqual({ B: 'Canada' });
+    expect(matchesProduceSearch(item, 'canada')).toBe(true);
+  });
+
   it('keeps a whole pallet base, per brand when the item has brands', () => {
     expect(parseBase('')).toBeNull();
     expect(parseBase(' 10 ')).toBe(10);
@@ -119,6 +160,7 @@ describe('produce', () => {
       name: 'Lettuce Iceberg',
       unit: '24 ct',
       note: '',
+      brandNotes: {},
       internalNote: '',
       category: 'greens',
       price: null,

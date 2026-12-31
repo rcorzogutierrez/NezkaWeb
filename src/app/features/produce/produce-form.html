@@ -45,15 +45,17 @@
             [compact]="true"
             autocomplete="off"
           />
-          <app-text-field
-            class="sm:w-48"
-            [field]="produceForm.note"
-            [label]="t().produce.form.note"
-            [hint]="t().produce.form.noteHint"
-            [placeholder]="t().produce.form.notePlaceholder"
-            [compact]="true"
-            autocomplete="off"
-          />
+          @if (!produceForm.brands().value().length) {
+            <app-text-field
+              class="sm:w-48"
+              [field]="produceForm.note"
+              [label]="t().produce.form.note"
+              [hint]="t().produce.form.noteHint"
+              [placeholder]="t().produce.form.notePlaceholder"
+              [compact]="true"
+              autocomplete="off"
+            />
+          }
           <app-text-field
             class="sm:w-40"
             [field]="produceForm.code"
@@ -85,6 +87,14 @@
             [placeholder]="t().produce.form.brandsPlaceholder"
             [known]="knownBrands()"
           />
+          @if (produceForm.brands().value().length) {
+            <app-brand-notes-input
+              class="col-span-2 sm:w-full sm:max-w-md"
+              [formField]="produceForm.brandNotes"
+              [brands]="produceForm.brands().value()"
+              [preview]="notesPreview()"
+            />
+          }
           <app-pallet-bases-input
             class="col-span-2"
             [class.sm:w-full]="produceForm.brands().value().length"
