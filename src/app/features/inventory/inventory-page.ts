@@ -48,6 +48,7 @@ import {
 } from '../../shared/ui/paginator';
 import { StockLevelBadge } from './stock-badges';
 import { StockDialog } from './stock-dialog';
+import { CountAlert } from './count-alert';
 import { StockExport } from './stock-export';
 import { stockListScope } from '../../core/pdf/stock-list';
 import { daysAgo, importSpan } from './inventory-text';
@@ -82,6 +83,7 @@ type Row =
     StockLevelBadge,
     StockDialog,
     StockExport,
+    CountAlert,
   ],
   templateUrl: './inventory-page.html',
 })

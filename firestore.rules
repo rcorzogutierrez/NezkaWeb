@@ -365,6 +365,54 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
+    // The physical count of one day (`day` = YYYY-MM-DD, also the id). Anyone active counts and
+    // closes it (small team, decided by Rafa); every write says truly who and when. It changes
+    // while it is open or done; once adjusted or kept it is the record and nobody edits it.
+    function countStamp(data) {
+      return data.updatedAt == request.time
+        && data.updatedBy == request.auth.uid
+        && data.updatedByName == get(profilePath(request.auth.uid)).data.name;
+    }
+
+    function validCount(data) {
+      return data.keys().hasOnly(['day', 'status', 'countedBy', 'counts', 'startedAt',
+          'startedBy', 'updatedAt', 'updatedBy', 'updatedByName', 'finishedAt', 'lines',
+          'closedAt', 'closedBy', 'closedByName'])
+        && data.keys().hasAll(['day', 'status', 'countedBy', 'counts', 'startedAt', 'startedBy',
+          'updatedAt', 'updatedBy', 'updatedByName'])
+        && data.status in ['open', 'done', 'adjusted', 'saved']
+        && data.countedBy is string && data.countedBy.size() > 0 && data.countedBy.size() <= 100
+        && data.counts is map && data.counts.size() <= 400
+        && (!('lines' in data) || (data.lines is list && data.lines.size() <= 400))
+        && countStamp(data);
+    }
+
+    match /inventoryCounts/{day} {
+      allow read: if isActive();
+      allow create: if isActive()
+        && day.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && validCount(request.resource.data)
+        && request.resource.data.day == day
+        && request.resource.data.status == 'open'
+        && request.resource.data.counts.size() == 0
+        && request.resource.data.startedAt == request.time
+        && request.resource.data.startedBy == request.auth.uid
+        && !('lines' in request.resource.data);
+      allow update: if isActive()
+        && resource.data.status in ['open', 'done']
+        && validCount(request.resource.data)
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['status', 'countedBy', 'counts', 'updatedAt', 'updatedBy', 'updatedByName',
+            'finishedAt', 'lines', 'closedAt', 'closedBy', 'closedByName'])
+        && (request.resource.data.status in ['open', 'done']
+          ? !('lines' in request.resource.data) && !('closedAt' in request.resource.data)
+          : request.resource.data.lines is list
+            && request.resource.data.closedAt == request.time
+            && request.resource.data.closedBy == request.auth.uid
+            && request.resource.data.closedByName == get(profilePath(request.auth.uid)).data.name);
+      allow delete: if false;
+    }
+
     // USDA Miami terminal market prices (one document per report), written once a day by the
     // GitHub Action in .github/workflows/usda.yml with the service account, which skips these
     // rules. In the app they are read-only. A produce item points to its line with `usdaKey`.

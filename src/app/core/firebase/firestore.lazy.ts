@@ -8,6 +8,7 @@ import { type Firestore, connectFirestoreEmulator, getFirestore } from 'firebase
 export {
   collection,
   deleteDoc,
+  deleteField,
   doc,
   getDoc,
   getDocs,

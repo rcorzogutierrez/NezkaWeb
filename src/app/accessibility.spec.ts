@@ -1,3 +1,9 @@
+import {
+  createPhysicalCountServiceMock,
+  providePhysicalCountServiceMock,
+  testCount,
+} from '../testing/physical-count-service.mock';
+import { todayIso } from './core/estimates/estimate';
 import { type Type } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, withComponentInputBinding } from '@angular/router';
@@ -41,6 +47,9 @@ import { PdfService } from './core/pdf/pdf.service';
 import { toMarket } from './core/usda/usda';
 import { UsdaService } from './core/usda/usda.service';
 import { CatalogPage } from './features/catalog/catalog-page';
+import { CountPage } from './features/inventory/count-page';
+import { CountReviewPage } from './features/inventory/count-review-page';
+import { CountsPage } from './features/inventory/counts-page';
 import { InventoryPage } from './features/inventory/inventory-page';
 import { MovesPage } from './features/inventory/moves-page';
 import { InvoicesPage } from './features/invoices/invoices-page';
@@ -65,14 +74,15 @@ describe('Accessibility (axe) of the lists', () => {
   let produce: ReturnType<typeof createProduceServiceMock>;
   let inventory: ReturnType<typeof createInventoryServiceMock>;
   let market: ReturnType<typeof vi.fn>;
+  let physical: ReturnType<typeof createPhysicalCountServiceMock>;
   let harness: RouterTestingHarness;
   let page: HTMLElement;
 
-  async function open(path: string, component: Type<unknown>) {
+  async function open(path: string, component: Type<unknown>, route?: string) {
     TestBed.configureTestingModule({
       providers: [
         provideRouter(
-          [{ path: path.split('?')[0].slice(1), component }],
+          [{ path: route ?? path.split('?')[0].slice(1), component }],
           withComponentInputBinding(),
         ),
         provideAuthServiceMock(createAuthServiceMock(admin)),
@@ -82,6 +92,7 @@ describe('Accessibility (axe) of the lists', () => {
         provideUsersServiceMock(users),
         provideProduceServiceMock(produce),
         provideInventoryServiceMock(inventory),
+        providePhysicalCountServiceMock(physical),
         { provide: UsdaService, useValue: { market } },
         { provide: PdfService, useValue: { download: vi.fn(), open: vi.fn() } },
       ],
@@ -127,6 +138,7 @@ describe('Accessibility (axe) of the lists', () => {
       [testMove()],
     );
     market = vi.fn(async () => toMarket([]));
+    physical = createPhysicalCountServiceMock([testCount({ day: todayIso(), status: 'adjusted' })]);
   });
 
   it('Products', async () => {
@@ -228,6 +240,51 @@ describe('Accessibility (axe) of the lists', () => {
     await search('zzz');
     expect(page.querySelector('app-empty-state')).not.toBeNull();
     await check('no-match');
+  });
+
+  it('Physical counts', async () => {
+    physical.counts.set([
+      testCount({ day: todayIso(), status: 'open', counts: new Map([['leek', 3]]) }),
+      testCount({ day: '2026-12-01', status: 'saved', closedByName: 'Rafa' }),
+    ]);
+    await open('/counts', CountsPage);
+    expect(page.querySelector('table')).not.toBeNull();
+    await check('loaded');
+    physical.counts.set([]);
+    await settle();
+    expect(page.querySelector('app-empty-state')).not.toBeNull();
+    expect(page.textContent).toContain('No physical count yet');
+    await check('empty with alert');
+  });
+
+  it('Physical count, counting', async () => {
+    physical.counts.set([testCount({ day: todayIso(), counts: new Map([['leek', 3]]) })]);
+    await open('/count', CountPage);
+    expect(page.querySelector('app-qty-stepper')).not.toBeNull();
+    await check('counting');
+  });
+
+  it('Physical count, review', async () => {
+    physical.counts.set([
+      testCount({
+        day: todayIso(),
+        status: 'done',
+        counts: new Map([
+          ['leek', 3],
+          ['fig', 1],
+        ]),
+      }),
+    ]);
+    const countedAt = { toDate: () => new Date(2026, 11, 1) } as never;
+    inventory.stock.set(
+      new Map([
+        ['leek', testStock({ id: 'leek', qty: 4, countedAt })],
+        ['fig', testStock({ id: 'fig', qty: 0, countedAt })],
+      ]),
+    );
+    await open(`/counts/${todayIso()}`, CountReviewPage, 'counts/:day');
+    expect(page.querySelector('table')).not.toBeNull();
+    await check('review');
   });
 
   it('Inventory movements', async () => {

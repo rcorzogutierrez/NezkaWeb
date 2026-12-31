@@ -40,6 +40,7 @@ import { UsageService } from '../../core/usage/usage.service';
 import { pendingChanges } from '../../core/website/pending-changes';
 import { ShowcaseService } from '../../core/website/showcase.service';
 import { FormAlert } from '../../shared/ui/form-alert';
+import { CountAlert } from '../inventory/count-alert';
 
 /** Shortcuts shown as cards; the rest go to "other screens". Phones show `PHONE_CARDS`. */
 const CARDS = 8;
@@ -96,6 +97,7 @@ interface Recent {
     LucideGlobe,
     LucideTriangleAlert,
     FormAlert,
+    CountAlert,
   ],
   templateUrl: './home-page.html',
 })

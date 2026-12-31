@@ -1,53 +1,53 @@
-import { Component, computed, effect, inject, linkedSignal, signal } from '@angular/core';
+import {
+  Component,
+  DestroyRef,
+  computed,
+  effect,
+  inject,
+  linkedSignal,
+  signal,
+} from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import { LucideArrowLeft, LucideCheck, LucideLoaderCircle, LucideSearch } from '@lucide/angular';
+import {
+  LucideArrowLeft,
+  LucideCheck,
+  LucideCloudCheck,
+  LucideLoaderCircle,
+  LucideSearch,
+} from '@lucide/angular';
 import { type ErrorKey, errorKey } from '../../core/auth/auth-errors';
+import { AuthService } from '../../core/auth/auth.service';
+import { todayIso } from '../../core/estimates/estimate';
 import { I18nService } from '../../core/i18n/i18n.service';
 import {
-  COUNT_REASONS,
-  type CountReason,
   type StockRow,
   parseQty,
   qtyText,
-  roundQty,
   stockRows,
   stockSorter,
 } from '../../core/inventory/inventory';
 import { InventoryService } from '../../core/inventory/inventory.service';
+import { countDayLabel, isClosed, knownCounters } from '../../core/inventory/physical-count';
+import { PhysicalCountService } from '../../core/inventory/physical-count.service';
 import { type ProduceCategory, matchesProduceSearch } from '../../core/produce/produce';
 import { ProduceService } from '../../core/produce/produce.service';
 import { FormAlert } from '../../shared/ui/form-alert';
-import { NoticeService } from '../../shared/ui/notice.service';
 import { DEFAULT_PAGE_SIZE, Paginator, pageSlice } from '../../shared/ui/paginator';
 import { QtyStepper } from './qty-stepper';
-import { signedQty } from './inventory-text';
 
-/** Where a count in progress is kept, so it can be finished later on the same device. */
-const DRAFT_KEY = 'nezka.inventoryCount';
+/** Wait after the last tap before saving, so a run of + taps is one write. */
+const SAVE_DELAY_MS = 700;
 
-interface Draft {
-  readonly counts: Readonly<Record<string, string>>;
-  readonly reasons: Readonly<Record<string, CountReason>>;
-}
-
-function loadDraft(): Draft {
-  try {
-    const raw = JSON.parse(localStorage.getItem(DRAFT_KEY) ?? 'null') as Partial<Draft> | null;
-    return { counts: { ...raw?.counts }, reasons: { ...raw?.reasons } };
-  } catch {
-    return { counts: {}, reasons: {} };
-  }
-}
-
-type Filter = 'all' | 'notCounted' | 'diff';
+type Filter = 'all' | 'notCounted' | 'counted';
 
 type Row =
   | { readonly kind: 'group'; readonly category: ProduceCategory }
   | { readonly kind: 'item'; readonly row: StockRow };
 
 /**
- * A physical count (`/inventory/count`): type what is in the warehouse, see the difference with
- * the app, and correct it. Kept on the device while in progress.
+ * The physical count of the day (`/inventory/count`): type the boxes in the warehouse without
+ * seeing what the app says. It saves to the cloud as it is typed, so it can go on on another
+ * phone; "Finish" opens the review, where the differences show.
  */
 @Component({
   selector: 'app-count-page',
@@ -55,6 +55,7 @@ type Row =
     RouterLink,
     LucideArrowLeft,
     LucideCheck,
+    LucideCloudCheck,
     LucideLoaderCircle,
     LucideSearch,
     FormAlert,
@@ -64,108 +65,97 @@ type Row =
   templateUrl: './count-page.html',
 })
 export class CountPage {
-  private readonly inventory = inject(InventoryService);
+  private readonly counts = inject(PhysicalCountService);
   private readonly i18n = inject(I18nService);
   private readonly router = inject(Router);
-  private readonly notices = inject(NoticeService);
   protected readonly t = this.i18n.t;
 
   private readonly produce = inject(ProduceService).watchAll();
-  private readonly live = this.inventory.watchStock();
-  protected readonly loadFailed = computed(() => this.produce.error() || this.live.error());
+  private readonly live = inject(InventoryService).watchStock();
+  private readonly history = this.counts.watch();
+  protected readonly loadFailed = computed(
+    () => this.produce.error() || this.live.error() || this.history.error(),
+  );
+  protected readonly loading = computed(
+    () =>
+      !this.loadFailed() && (!this.produce.items() || !this.live.stock() || !this.history.counts()),
+  );
 
-  private readonly draft = loadDraft();
-  protected readonly counts = signal<Readonly<Record<string, string>>>(this.draft.counts);
-  protected readonly reasons = signal<Readonly<Record<string, CountReason>>>(this.draft.reasons);
-  protected readonly hadDraft = Object.keys(this.draft.counts).length > 0;
+  protected readonly day = todayIso();
+  protected readonly dayLabel = computed(() => countDayLabel(this.day, this.i18n.language()));
+  /** Today's count, once started. */
+  protected readonly count = computed(
+    () => this.history.counts()?.find((c) => c.day === this.day) ?? null,
+  );
+  protected readonly closed = computed(() => {
+    const c = this.count();
+    return !!c && isClosed(c);
+  });
+  protected readonly counters = computed(() => knownCounters(this.history.counts() ?? []));
+
+  /** Who counts: today's count's, or the signed-in person's name to start. */
+  private readonly user = inject(AuthService).user;
+  protected readonly who = linkedSignal(() => this.count()?.countedBy ?? this.user()?.name ?? '');
+  protected readonly whoMissing = signal(false);
 
   protected readonly search = signal('');
-  protected readonly filter = signal<Filter>('all');
-  protected readonly filters: readonly Filter[] = ['all', 'notCounted', 'diff'];
-  protected readonly reasonOptions = COUNT_REASONS;
+  protected readonly filter = signal<Filter>('notCounted');
+  protected readonly filters: readonly Filter[] = ['all', 'notCounted', 'counted'];
 
+  /** What was typed here, by item id, over what the cloud has. */
+  private readonly edits = signal<Readonly<Record<string, string>>>({});
+  /** Typed and not saved yet (null: cleared). */
+  private pending = new Map<string, number | null>();
+  private timer: ReturnType<typeof setTimeout> | undefined;
   protected readonly saving = signal(false);
+  protected readonly saveFailed = signal(false);
+  protected readonly starting = signal(false);
+  protected readonly finishing = signal(false);
   protected readonly error = signal<ErrorKey | null>(null);
-  protected readonly savedHalf = signal(false);
   protected readonly showInvalid = signal(false);
 
   private readonly all = computed(() =>
-    stockRows(this.produce.items() ?? [], this.live.stock() ?? new Map()).filter(
-      (r) => r.item.active || r.stock,
-    ),
+    stockRows(this.produce.items() ?? [], this.live.stock() ?? new Map())
+      .filter((r) => r.item.active || r.stock)
+      .sort(stockSorter('group')),
   );
 
-  protected readonly loading = computed(
-    () => !this.loadFailed() && (!this.produce.items() || !this.live.stock()),
-  );
-
-  /** Boxes typed for an item: null when not typed, NaN when not a number. */
-  private counted(id: string): number | null {
-    return parseQty(this.counts()[id] ?? '');
+  protected value(id: string): string {
+    const typed = this.edits()[id];
+    if (typed !== undefined) return typed;
+    const saved = this.count()?.counts.get(id);
+    return saved === undefined ? '' : qtyText(saved);
   }
 
-  protected diff(r: StockRow): number | null {
-    const n = this.counted(r.item.id);
-    if (n === null || Number.isNaN(n) || n < 0) return null;
-    return roundQty(n - (r.stock?.qty ?? 0));
+  private countedNumber(id: string): number | null {
+    const n = parseQty(this.value(id));
+    return n === null || Number.isNaN(n) || n < 0 ? null : n;
   }
 
-  /** Never counted: what is counted now is its starting stock, not a difference. */
-  protected initial(r: StockRow): boolean {
-    return !r.stock?.countedAt;
-  }
-
-  /** Nothing has been counted yet: this count loads the starting stock. */
-  protected readonly firstCount = computed(() => this.all().every((r) => this.initial(r)));
-
-  protected readonly stats = computed(() => {
-    let counted = 0;
-    let missing = 0;
-    let extra = 0;
-    let diffs = 0;
-    let initial = 0;
-    for (const r of this.all()) {
-      const d = this.diff(r);
-      if (d === null) continue;
-      counted++;
-      if (this.initial(r)) {
-        initial += this.counted(r.item.id) ?? 0;
-        continue;
-      }
-      if (d < 0) missing += d;
-      if (d > 0) extra += d;
-      if (d !== 0) diffs++;
-    }
+  protected readonly progress = computed(() => {
+    const rows = this.all();
     return {
-      counted,
-      total: this.all().length,
-      missing: roundQty(missing),
-      extra: roundQty(extra),
-      diffs,
-      initial: roundQty(initial),
+      counted: rows.filter((r) => this.countedNumber(r.item.id) !== null).length,
+      total: rows.length,
     };
   });
 
-  private readonly invalid = computed(
-    () =>
-      Object.entries(this.counts()).filter(([, v]) => {
-        const n = parseQty(v);
-        return n !== null && (Number.isNaN(n) || n < 0);
-      }).length,
+  private readonly invalid = computed(() =>
+    this.all().some((r) => {
+      const n = parseQty(this.value(r.item.id));
+      return n !== null && (Number.isNaN(n) || n < 0);
+    }),
   );
 
-  /** Items that pass the search and filter, in group order. */
   protected readonly shown = computed(() => {
     const f = this.filter();
-    return this.all()
-      .filter((r) => {
-        if (!matchesProduceSearch(r.item, this.search())) return false;
-        const d = this.diff(r);
-        if (f === 'notCounted') return d === null;
-        if (f === 'diff') return d !== null && d !== 0 && !this.initial(r);
-        return true;
-      })
-      .sort(stockSorter('group'));
+    return this.all().filter((r) => {
+      if (!matchesProduceSearch(r.item, this.search())) return false;
+      const counted = this.countedNumber(r.item.id) !== null;
+      if (f === 'notCounted') return !counted;
+      if (f === 'counted') return counted;
+      return true;
+    });
   });
 
   /** Back to page 1 when the search or the filter changes (not while typing counts). */
@@ -175,10 +165,20 @@ export class CountPage {
   });
   protected readonly pageSize = signal<number>(DEFAULT_PAGE_SIZE);
 
+  /**
+   * The page as it was when the filter last changed: an item counted under "Not counted" stays
+   * in view until the filter or page changes, so it does not jump away under the finger.
+   */
+  private readonly pageItems = linkedSignal({
+    source: () =>
+      [this.pageNumber(), this.pageSize(), this.filter(), this.search(), this.all()] as const,
+    computation: () => pageSlice(this.shown(), this.pageNumber(), this.pageSize()),
+  });
+
   protected readonly rows = computed(() => {
     const rows: Row[] = [];
     let last: ProduceCategory | null = null;
-    for (const row of pageSlice(this.shown(), this.pageNumber(), this.pageSize())) {
+    for (const row of this.pageItems()) {
       if (row.item.category !== last) rows.push({ kind: 'group', category: row.item.category });
       rows.push({ kind: 'item', row });
       last = row.item.category;
@@ -187,106 +187,114 @@ export class CountPage {
   });
 
   constructor() {
-    // Keeps the count on the device as it is typed.
+    inject(DestroyRef).onDestroy(() => void this.flush());
+    // Drops what was typed here once the cloud has the same, so another phone's later change shows.
     effect(() => {
-      const draft: Draft = { counts: this.counts(), reasons: this.reasons() };
-      try {
-        if (Object.keys(draft.counts).length)
-          localStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
-        else localStorage.removeItem(DRAFT_KEY);
-      } catch {
-        // Private mode or full storage: the count still works, it is just not kept.
+      const saved = this.count()?.counts;
+      if (!saved) return;
+      const edits = this.edits();
+      const keep: Record<string, string> = {};
+      let changed = false;
+      for (const [id, text] of Object.entries(edits)) {
+        const n = parseQty(text);
+        const same = n === null ? !saved.has(id) : saved.get(id) === n;
+        if (same && !this.pending.has(id)) changed = true;
+        else keep[id] = text;
       }
+      if (changed) this.edits.set(keep);
     });
-  }
-
-  protected value(id: string): string {
-    return this.counts()[id] ?? '';
-  }
-
-  protected setCount(id: string, value: string): void {
-    this.savedHalf.set(false);
-    this.counts.update((c) => {
-      const next = { ...c };
-      if (value.trim()) next[id] = value;
-      else delete next[id];
-      return next;
-    });
-  }
-
-  protected reason(id: string): CountReason {
-    return this.reasons()[id] ?? 'count';
-  }
-
-  protected setReason(id: string, value: string): void {
-    if (!(COUNT_REASONS as readonly string[]).includes(value)) return;
-    this.reasons.update((r) => ({ ...r, [id]: value as CountReason }));
-  }
-
-  protected app(r: StockRow): string {
-    return qtyText(r.stock?.qty ?? 0);
-  }
-
-  protected signed(n: number): string {
-    return signedQty(n);
-  }
-
-  protected abs(n: number): string {
-    return qtyText(Math.abs(n));
   }
 
   protected label(r: StockRow): string {
     return r.item.name + (r.item.unit ? ' ' + r.item.unit : '');
   }
 
-  protected saveHalf(): void {
-    this.savedHalf.set(true);
+  protected async start(): Promise<void> {
+    const who = this.who().trim();
+    if (!who) {
+      this.whoMissing.set(true);
+      return;
+    }
+    if (this.starting()) return;
+    this.starting.set(true);
+    this.error.set(null);
+    try {
+      await this.counts.start(this.day, who);
+    } catch (e) {
+      this.error.set(errorKey(e));
+    } finally {
+      this.starting.set(false);
+    }
   }
 
-  protected discard(): void {
-    this.counts.set({});
-    this.reasons.set({});
-    this.savedHalf.set(false);
+  /** Saves a new name for who counts, once the field is left. */
+  protected async saveWho(): Promise<void> {
+    const who = this.who().trim();
+    this.whoMissing.set(!who);
+    const count = this.count();
+    if (!who || !count || who === count.countedBy) return;
+    this.saving.set(true);
+    try {
+      await this.counts.saveCounts(this.day, new Map(), who);
+      this.saveFailed.set(false);
+    } catch {
+      this.saveFailed.set(true);
+    } finally {
+      this.saving.set(false);
+    }
+  }
+
+  protected setCount(id: string, text: string): void {
+    this.showInvalid.set(false);
+    this.edits.update((e) => ({ ...e, [id]: text }));
+    const n = parseQty(text);
+    if (n !== null && (Number.isNaN(n) || n < 0)) return;
+    this.pending.set(id, n);
+    clearTimeout(this.timer);
+    this.timer = setTimeout(() => void this.flush(), SAVE_DELAY_MS);
+  }
+
+  /** Writes what is pending; on failure it stays pending and is tried with the next change. */
+  private async flush(): Promise<boolean> {
+    clearTimeout(this.timer);
+    if (!this.pending.size || !this.count() || this.closed()) return true;
+    const batch = this.pending;
+    this.pending = new Map();
+    this.saving.set(true);
+    try {
+      await this.counts.saveCounts(this.day, batch);
+      this.saveFailed.set(false);
+      return true;
+    } catch {
+      for (const [id, v] of batch) if (!this.pending.has(id)) this.pending.set(id, v);
+      this.saveFailed.set(true);
+      return false;
+    } finally {
+      this.saving.set(false);
+    }
   }
 
   protected async finish(): Promise<void> {
-    if (this.saving()) return;
+    if (this.finishing()) return;
     if (this.invalid()) {
       this.showInvalid.set(true);
       return;
     }
-    // Items counted for the first time are saved even when they match, so the next count
-    // compares with them.
-    const lines = this.all()
-      .filter((r) => this.diff(r) !== null && (this.diff(r) !== 0 || this.initial(r)))
-      .map((r) => ({
-        item: r.item,
-        counted: this.counted(r.item.id) ?? 0,
-        reason:
-          (this.diff(r) ?? 0) < 0 && !this.initial(r) ? this.reason(r.item.id) : ('count' as const),
-        note: this.initial(r) ? this.t().inventory.initialNote : undefined,
-      }));
-    const fixed = this.all().filter((r) => (this.diff(r) ?? 0) !== 0).length;
-    this.saving.set(true);
+    if (!this.who().trim()) {
+      this.whoMissing.set(true);
+      return;
+    }
+    this.finishing.set(true);
     this.error.set(null);
     try {
-      if (lines.length) await this.inventory.count(lines, this.t().inventory.countNote);
-      const counted = this.stats().counted;
-      this.discard();
-      try {
-        localStorage.removeItem(DRAFT_KEY);
-      } catch {
-        // Nothing kept to remove.
-      }
-      this.notices.show({
-        tone: 'success',
-        text: () => this.t().inventory.countDone(counted, fixed),
-      });
-      await this.router.navigateByUrl('/inventory');
+      if (!(await this.flush())) return;
+      await this.saveWho();
+      await this.counts.finish(this.day);
+      await this.router.navigate(['/inventory/counts', this.day]);
     } catch (e) {
       this.error.set(errorKey(e));
     } finally {
-      this.saving.set(false);
+      this.finishing.set(false);
     }
   }
 }

@@ -1,276 +1,253 @@
 <a
-  routerLink="/inventory"
+  routerLink="/inventory/counts"
   class="link inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold"
 >
   <svg lucideArrowLeft class="size-4" aria-hidden="true"></svg>
-  {{ t().inventory.title }}
+  {{ t().inventory.countsTitle }}
 </a>
 <header class="mt-1 max-w-2xl">
   <h1 class="text-[1.75rem] leading-tight font-bold tracking-tight text-ink">
-    {{ t().inventory.countAll }}
+    {{ t().inventory.countTitle(dayLabel()) }}
   </h1>
   <p class="mt-1.5 text-base text-ink-muted">{{ t().inventory.countIntro }}</p>
 </header>
-
-@if (!loading() && !loadFailed() && firstCount()) {
-  <app-form-alert tone="info" class="mt-4 block max-w-3xl">{{
-    t().inventory.firstCountNote
-  }}</app-form-alert>
-}
-
-@if (hadDraft) {
-  <app-form-alert tone="info" class="mt-4 block max-w-3xl">{{
-    t().inventory.draftResumed
-  }}</app-form-alert>
-}
 
 @if (loadFailed()) {
   <app-form-alert class="mt-6 block">{{ t().inventory.loadFailed }}</app-form-alert>
 } @else if (loading()) {
   <p class="mt-8 text-ink-muted" role="status">{{ t().home.loading }}</p>
+} @else if (closed()) {
+  <div class="mt-6 max-w-3xl rounded-2xl border border-line bg-white p-5">
+    <p class="text-[0.9375rem] text-ink">{{ t().inventory.countIsClosed }}</p>
+    <a class="btn-secondary mt-4" [routerLink]="['/inventory/counts', day]">{{
+      t().inventory.seeToday
+    }}</a>
+  </div>
 } @else {
-  @let s = stats();
-  <div class="mt-5 grid items-start gap-4 lg:grid-cols-[1fr_19rem]">
-    <section class="min-w-0 rounded-2xl border border-line bg-white">
-      <div
-        class="flex flex-wrap items-center gap-3 border-b border-line px-4 py-3.5 sm:px-5"
-        role="search"
+  <!-- Who counts: asked before the count starts, and kept in its record. -->
+  <div class="mt-5 flex flex-wrap items-end gap-3">
+    <div class="w-full max-w-72">
+      <label for="count-who" class="marked mb-1.5 block text-sm font-semibold text-ink">{{
+        t().inventory.whoCounts
+      }}</label>
+      <input
+        id="count-who"
+        type="text"
+        autocomplete="off"
+        list="count-counters"
+        maxlength="100"
+        aria-describedby="count-who-hint"
+        class="block h-11 w-full rounded-lg border bg-white px-3.5 text-[0.9375rem] text-ink shadow-xs outline-hidden focus:border-brand-600 focus:ring-3 focus:ring-brand-600/20 sm:h-9"
+        [class.border-line-strong]="!whoMissing()"
+        [class.border-danger-600]="whoMissing()"
+        [attr.aria-invalid]="whoMissing() || null"
+        [value]="who()"
+        (input)="who.set($any($event.target).value)"
+        (blur)="saveWho()"
+        (keydown.enter)="count() ? saveWho() : start()"
+      />
+      <datalist id="count-counters">
+        @for (name of counters(); track name) {
+          <option [value]="name"></option>
+        }
+      </datalist>
+      <p id="count-who-hint" class="mt-1 text-sm text-ink-muted">
+        @if (whoMissing()) {
+          <span class="font-semibold text-danger-700">{{ t().inventory.whoCountsMissing }}</span>
+        } @else {
+          {{ t().inventory.whoCountsHint }}
+        }
+      </p>
+    </div>
+    @if (!count()) {
+      <button
+        type="button"
+        class="btn-primary mb-7 sm:h-9"
+        [disabled]="starting()"
+        (click)="start()"
       >
-        <div class="relative min-w-0 flex-1 basis-56">
-          <label for="count-search" class="sr-only">{{ t().produce.search }}</label>
-          <svg
-            lucideSearch
-            class="pointer-events-none absolute top-1/2 left-3.5 size-[1.125rem] -translate-y-1/2 text-ink-subtle"
-            aria-hidden="true"
-          ></svg>
-          <input
-            id="count-search"
-            type="search"
-            autocomplete="off"
-            spellcheck="false"
-            class="block h-11 w-full rounded-lg border border-line-strong bg-white pr-3.5 pl-10 text-[0.9375rem] text-ink outline-hidden placeholder:text-ink-muted focus:border-brand-600 focus:ring-3 focus:ring-brand-600/20"
-            [placeholder]="t().inventory.searchPlaceholder"
-            [value]="search()"
-            (input)="search.set($any($event.target).value)"
-          />
+        @if (starting()) {
+          <svg lucideLoaderCircle class="size-4 animate-spin" aria-hidden="true"></svg>
+        }
+        {{ t().inventory.startCount }}
+      </button>
+    }
+  </div>
+
+  @if (error(); as key) {
+    <app-form-alert class="mt-3 block max-w-3xl">{{ t().errors[key] }}</app-form-alert>
+  }
+
+  @if (count()) {
+    @let p = progress();
+    <div class="mt-4 grid items-start gap-4 lg:grid-cols-[1fr_19rem]">
+      <section class="min-w-0 rounded-2xl border border-line bg-white">
+        <div
+          class="flex flex-wrap items-center gap-3 border-b border-line px-4 py-3.5 sm:px-5"
+          role="search"
+        >
+          <div class="relative min-w-0 flex-1 basis-56">
+            <label for="count-search" class="sr-only">{{ t().produce.search }}</label>
+            <svg
+              lucideSearch
+              class="pointer-events-none absolute top-1/2 left-3.5 size-[1.125rem] -translate-y-1/2 text-ink-subtle"
+              aria-hidden="true"
+            ></svg>
+            <input
+              id="count-search"
+              type="search"
+              autocomplete="off"
+              spellcheck="false"
+              class="block h-11 w-full rounded-lg border border-line-strong bg-white pr-3.5 pl-10 text-[0.9375rem] text-ink outline-hidden placeholder:text-ink-muted focus:border-brand-600 focus:ring-3 focus:ring-brand-600/20 sm:h-10"
+              [placeholder]="t().inventory.searchPlaceholder"
+              [value]="search()"
+              (input)="search.set($any($event.target).value)"
+            />
+          </div>
+          <div
+            class="flex flex-wrap gap-2"
+            role="group"
+            [attr.aria-label]="t().inventory.showLabel"
+          >
+            @for (f of filters; track f) {
+              <button
+                type="button"
+                class="inline-flex h-9 items-center gap-1.5 rounded-full border border-line-strong bg-white px-3.5 text-sm font-semibold text-ink transition-colors aria-pressed:border-brand-600 aria-pressed:bg-brand-600 aria-pressed:text-white pointer-coarse:h-11"
+                [attr.aria-pressed]="filter() === f"
+                (click)="filter.set(f)"
+              >
+                {{ t().inventory.countFilters[f] }}
+                @if (f === 'notCounted') {
+                  <span class="tabular-nums">{{ p.total - p.counted }}</span>
+                } @else if (f === 'counted') {
+                  <span class="tabular-nums">{{ p.counted }}</span>
+                }
+              </button>
+            }
+          </div>
         </div>
-        <div class="flex flex-wrap gap-2" role="group" [attr.aria-label]="t().inventory.showLabel">
-          @for (f of filters; track f) {
-            <button
-              type="button"
-              class="inline-flex h-9 items-center gap-1.5 rounded-full border border-line-strong bg-white px-3.5 text-sm font-semibold text-ink transition-colors aria-pressed:border-brand-600 aria-pressed:bg-brand-600 aria-pressed:text-white pointer-coarse:h-11"
-              [attr.aria-pressed]="filter() === f"
-              (click)="filter.set(f)"
-            >
-              {{ t().inventory.countFilters[f] }}
-              @if (f === 'notCounted') {
-                <span class="tabular-nums">{{ s.total - s.counted }}</span>
-              } @else if (f === 'diff') {
-                <span class="tabular-nums">{{ s.diffs }}</span>
-              }
-            </button>
+
+        @if (rows().length === 0) {
+          <p class="px-6 py-12 text-center text-ink-muted" role="status">
+            {{ t().produce.noMatches }}
+          </p>
+        } @else {
+          <div #list tabindex="-1" class="scroll-mt-4 outline-hidden">
+            <table class="w-full text-left text-[0.9375rem]">
+              <caption class="sr-only">
+                {{
+                  t().inventory.countCaption
+                }}
+              </caption>
+              <thead class="sr-only">
+                <tr>
+                  <th scope="col">{{ t().produce.colName }}</th>
+                  <th scope="col">{{ t().inventory.iCounted }}</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (
+                  row of rows();
+                  track row.kind === 'group' ? 'g-' + row.category : row.row.item.id
+                ) {
+                  @if (row.kind === 'group') {
+                    <tr>
+                      <th
+                        colspan="2"
+                        scope="colgroup"
+                        class="bg-brand-50 px-4 py-2 text-xs font-bold tracking-wide text-brand-900 uppercase sm:px-5"
+                      >
+                        {{ t().produce.categories[row.category] }}
+                      </th>
+                    </tr>
+                  } @else {
+                    @let r = row.row;
+                    <tr class="border-b border-line last:border-b-0">
+                      <th scope="row" class="px-4 py-2 font-normal sm:px-5">
+                        <span class="font-semibold text-ink">{{ r.item.name }}</span>
+                        @if (r.item.unit) {
+                          <span class="text-ink-muted"> {{ r.item.unit }}</span>
+                        }
+                      </th>
+                      <td class="w-px py-2 pr-4 sm:pr-5">
+                        <app-qty-stepper
+                          [value]="value(r.item.id)"
+                          (valueChange)="setCount(r.item.id, $event)"
+                          [label]="t().inventory.countedOf(label(r))"
+                          [placeholder]="'?'"
+                          [min]="0"
+                        />
+                      </td>
+                    </tr>
+                  }
+                }
+              </tbody>
+            </table>
+          </div>
+          <app-paginator
+            [total]="shown().length"
+            [(page)]="pageNumber"
+            [(size)]="pageSize"
+            [focusTarget]="list"
+          />
+        }
+      </section>
+
+      <aside
+        class="rounded-2xl border border-line bg-white p-5 max-lg:sticky max-lg:bottom-0 max-lg:z-10 max-lg:p-4 max-lg:shadow-panel lg:sticky lg:top-4"
+        aria-labelledby="count-progress"
+      >
+        <div class="flex items-baseline justify-between gap-3 text-sm">
+          <h2 id="count-progress" class="font-bold text-ink tabular-nums">
+            {{ t().inventory.progress(p.counted, p.total) }}
+          </h2>
+          <p class="inline-flex items-center gap-1.5 text-ink-muted" aria-live="polite">
+            @if (saving()) {
+              <svg lucideLoaderCircle class="size-4 animate-spin" aria-hidden="true"></svg>
+              {{ t().inventory.savingNow }}
+            } @else if (!saveFailed()) {
+              <svg lucideCloudCheck class="size-4" aria-hidden="true"></svg>
+              {{ t().inventory.savedAuto }}
+            }
+          </p>
+        </div>
+        <div
+          class="mt-2 h-2 overflow-hidden rounded-full bg-line"
+          role="progressbar"
+          [attr.aria-valuenow]="p.counted"
+          aria-valuemin="0"
+          [attr.aria-valuemax]="p.total"
+          [attr.aria-label]="t().inventory.progress(p.counted, p.total)"
+        >
+          <div
+            class="h-full rounded-full bg-brand-600"
+            [style.width.%]="p.total ? (p.counted / p.total) * 100 : 0"
+          ></div>
+        </div>
+        <div aria-live="polite" class="mt-3 empty:hidden">
+          @if (saveFailed()) {
+            <app-form-alert>{{ t().inventory.saveFailed }}</app-form-alert>
+          } @else if (showInvalid()) {
+            <app-form-alert>{{ t().inventory.fixCounts }}</app-form-alert>
           }
         </div>
-      </div>
-
-      @if (rows().length === 0) {
-        <p class="px-6 py-12 text-center text-ink-muted" role="status">
-          {{ t().produce.noMatches }}
-        </p>
-      } @else {
-        <div #list tabindex="-1" class="scroll-mt-4 outline-hidden">
-          <table class="w-full text-left text-[0.9375rem]">
-            <caption class="sr-only">
-              {{
-                t().inventory.countCaption
-              }}
-            </caption>
-            <thead class="border-b border-line text-xs font-semibold text-ink-muted max-md:sr-only">
-              <tr>
-                <th scope="col" class="px-4 py-3 sm:px-5">{{ t().produce.colName }}</th>
-                <th scope="col" class="px-3 py-3 text-right max-md:hidden">
-                  {{ t().inventory.appSays }}
-                </th>
-                <th scope="col" class="px-3 py-3">{{ t().inventory.iCounted }}</th>
-                <th scope="col" class="px-3 py-3 text-right">{{ t().inventory.difference }}</th>
-                <th scope="col" class="px-4 py-3 sm:px-5">{{ t().inventory.why }}</th>
-              </tr>
-            </thead>
-            <tbody>
-              @for (
-                row of rows();
-                track row.kind === 'group' ? 'g-' + row.category : row.row.item.id
-              ) {
-                @if (row.kind === 'group') {
-                  <tr>
-                    <th
-                      colspan="5"
-                      scope="colgroup"
-                      class="bg-brand-50 px-4 py-2 text-xs font-bold tracking-wide text-brand-900 uppercase sm:px-5"
-                    >
-                      {{ t().produce.categories[row.category] }}
-                    </th>
-                  </tr>
-                } @else {
-                  @let r = row.row;
-                  @let d = diff(r);
-                  <tr
-                    class="border-b border-line align-middle last:border-b-0 max-md:grid max-md:grid-cols-[1fr_auto] max-md:items-center max-md:gap-x-3 max-md:gap-y-1.5 max-md:px-4 max-md:py-2.5"
-                  >
-                    <th scope="row" class="px-4 py-1.5 font-normal max-md:p-0 sm:px-5">
-                      <span class="font-semibold text-ink">{{ r.item.name }}</span>
-                      @if (r.item.unit) {
-                        <span class="text-ink-muted"> {{ r.item.unit }}</span>
-                      }
-                      <span class="block text-sm text-ink-muted md:hidden">{{
-                        t().inventory.appSaysN(app(r))
-                      }}</span>
-                    </th>
-                    <td class="px-3 py-1.5 text-right tabular-nums max-md:hidden">{{ app(r) }}</td>
-                    <td class="px-3 py-1.5 max-md:row-span-1 max-md:p-0">
-                      <app-qty-stepper
-                        [value]="value(r.item.id)"
-                        (valueChange)="setCount(r.item.id, $event)"
-                        [label]="t().inventory.countedOf(label(r))"
-                        [placeholder]="'?'"
-                        [min]="0"
-                      />
-                    </td>
-                    <td
-                      class="px-3 py-1.5 text-right font-bold whitespace-nowrap tabular-nums max-md:p-0 max-md:text-left"
-                      [class.max-md:hidden]="d === null"
-                    >
-                      @if (d === null) {
-                        <span class="sr-only">{{ t().inventory.notCountedYet }}</span>
-                      } @else if (initial(r)) {
-                        <span
-                          class="rounded-full bg-brand-50 px-2.5 py-1 text-xs font-semibold text-brand-800"
-                          >{{ t().inventory.initialBadge }}</span
-                        >
-                      } @else if (d === 0) {
-                        <span
-                          class="rounded-full bg-success-50 px-2.5 py-1 text-xs font-semibold text-success-700"
-                          >{{ t().inventory.matchesCount }}</span
-                        >
-                      } @else if (d < 0) {
-                        <span class="text-danger-700">{{ t().inventory.missingN(abs(d)) }}</span>
-                      } @else {
-                        <span class="text-success-700">{{ t().inventory.extraN(abs(d)) }}</span>
-                      }
-                    </td>
-                    <td
-                      class="px-4 py-1.5 max-md:p-0 max-md:text-right sm:px-5"
-                      [class.max-md:hidden]="d === null || d >= 0 || initial(r)"
-                    >
-                      @if (d !== null && d < 0 && !initial(r)) {
-                        <label class="sr-only" [for]="'reason-' + r.item.id">{{
-                          t().inventory.whyOf(label(r))
-                        }}</label>
-                        <select
-                          class="field-select h-10 w-auto min-w-36 text-sm"
-                          [id]="'reason-' + r.item.id"
-                          (change)="setReason(r.item.id, $any($event.target).value)"
-                        >
-                          @for (o of reasonOptions; track o) {
-                            <option [value]="o" [selected]="reason(r.item.id) === o">
-                              {{ t().inventory.reasons[o] }}
-                            </option>
-                          }
-                        </select>
-                      }
-                    </td>
-                  </tr>
-                }
-              }
-            </tbody>
-          </table>
-        </div>
-        <app-paginator
-          [total]="shown().length"
-          [(page)]="pageNumber"
-          [(size)]="pageSize"
-          [focusTarget]="list"
-        />
-      }
-    </section>
-
-    <aside
-      class="rounded-2xl border border-line bg-white p-5 max-lg:sticky max-lg:bottom-0 max-lg:z-10 max-lg:shadow-panel lg:sticky lg:top-4"
-      aria-labelledby="count-summary"
-    >
-      <h2 id="count-summary" class="text-base font-semibold max-lg:sr-only">
-        {{ t().inventory.countSummary }}
-      </h2>
-      <dl
-        class="mt-3 space-y-1.5 text-[0.9375rem] max-lg:mt-0 max-lg:flex max-lg:flex-wrap max-lg:space-y-0 max-lg:gap-x-4 max-lg:text-sm"
-      >
-        <div class="flex justify-between gap-2">
-          <dt class="text-ink-muted">{{ t().inventory.counted }}</dt>
-          <dd class="font-bold tabular-nums">{{ t().inventory.xOfY(s.counted, s.total) }}</dd>
-        </div>
-        @if (s.initial || firstCount()) {
-          <div class="flex justify-between gap-2">
-            <dt class="text-ink-muted">{{ t().inventory.initialBoxes }}</dt>
-            <dd class="font-bold tabular-nums">{{ abs(s.initial) }}</dd>
-          </div>
-        }
-        @if (!firstCount()) {
-          <div class="flex justify-between gap-2">
-            <dt class="text-ink-muted">{{ t().inventory.missingBoxes }}</dt>
-            <dd class="font-bold text-danger-700 tabular-nums">
-              {{ abs(s.missing) }}
-            </dd>
-          </div>
-          <div class="flex justify-between gap-2">
-            <dt class="text-ink-muted">{{ t().inventory.extraBoxes }}</dt>
-            <dd class="font-bold text-success-700 tabular-nums">
-              {{ abs(s.extra) }}
-            </dd>
-          </div>
-        }
-      </dl>
-      <div aria-live="polite" class="mt-3 empty:hidden">
-        @if (error(); as key) {
-          <app-form-alert>{{ t().errors[key] }}</app-form-alert>
-        } @else if (showInvalid()) {
-          <app-form-alert>{{ t().inventory.fixCounts }}</app-form-alert>
-        } @else if (savedHalf()) {
-          <app-form-alert tone="success">{{ t().inventory.halfSaved }}</app-form-alert>
-        }
-      </div>
-      <div class="mt-3 flex gap-2">
         <button
           type="button"
-          class="btn-secondary flex-1 px-3"
-          [disabled]="!s.counted"
-          (click)="saveHalf()"
-        >
-          {{ t().inventory.saveHalf }}
-        </button>
-        <button
-          type="button"
-          class="btn-primary flex-1 px-3"
-          [disabled]="saving() || !s.counted"
+          class="btn-primary mt-3 w-full"
+          [disabled]="finishing() || !p.counted"
           (click)="finish()"
         >
-          @if (saving()) {
+          @if (finishing()) {
             <svg lucideLoaderCircle class="size-4 animate-spin" aria-hidden="true"></svg>
           } @else {
             <svg lucideCheck class="size-[1.125rem]" aria-hidden="true"></svg>
           }
-          {{ t().inventory.finish }}
+          {{ t().inventory.finishCount }}
         </button>
-      </div>
-      @if (s.counted) {
-        <button
-          type="button"
-          class="btn-ghost mt-2 -ml-3 text-danger-700 max-lg:hidden"
-          (click)="discard()"
-        >
-          {{ t().inventory.discardCount }}
-        </button>
-      }
-      <p class="mt-2 text-sm text-ink-muted max-lg:hidden">{{ t().inventory.countHint }}</p>
-    </aside>
-  </div>
+        <p class="mt-2 text-center text-sm text-ink-muted max-lg:hidden">
+          {{ t().inventory.continueElsewhere }}
+        </p>
+      </aside>
+    </div>
+  }
 }

@@ -1,0 +1,151 @@
+<a
+  routerLink="/inventory"
+  class="link inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold"
+>
+  <svg lucideArrowLeft class="size-4" aria-hidden="true"></svg>
+  {{ t().inventory.title }}
+</a>
+<header class="mt-1 flex flex-wrap items-end justify-between gap-4">
+  <div class="max-w-2xl">
+    <h1 class="text-[1.75rem] leading-tight font-bold tracking-tight text-ink">
+      {{ t().inventory.countsTitle }}
+    </h1>
+    <p class="mt-1.5 text-base text-ink-muted">{{ t().inventory.countsIntro }}</p>
+  </div>
+  <div class="grid w-full gap-2 sm:flex sm:w-auto sm:items-center">
+    <button
+      type="button"
+      class="btn-secondary px-4 max-sm:order-2"
+      [disabled]="printing() || !produce.items()"
+      (click)="printBlank()"
+    >
+      @if (printing()) {
+        <svg lucideLoaderCircle class="size-[1.125rem] animate-spin" aria-hidden="true"></svg>
+      } @else {
+        <svg lucidePrinter class="size-[1.125rem]" aria-hidden="true"></svg>
+      }
+      {{ t().inventory.printBlank }}
+    </button>
+    @let tc = todayCount();
+    @if (!tc || tc.status === 'open') {
+      <a routerLink="/inventory/count" class="btn-primary px-4">
+        <svg lucidePlay class="size-[1.125rem]" aria-hidden="true"></svg>
+        {{ tc ? t().inventory.continueToday : t().inventory.startToday }}
+      </a>
+    } @else {
+      <a [routerLink]="['/inventory/counts', today]" class="btn-primary px-4">
+        <svg lucideClipboardList class="size-[1.125rem]" aria-hidden="true"></svg>
+        {{ tc.status === 'done' ? t().inventory.reviewToday : t().inventory.seeToday }}
+      </a>
+    }
+  </div>
+</header>
+
+<div aria-live="polite" class="mt-4 empty:hidden">
+  @if (notice(); as n) {
+    <app-form-alert [tone]="n.tone">{{ n.text() }}</app-form-alert>
+  }
+  @if (printFailed()) {
+    <app-form-alert>{{ t().inventory.exportFailed }}</app-form-alert>
+  }
+</div>
+
+<app-count-alert class="mt-4 block" />
+
+@if (loadFailed()) {
+  <app-form-alert class="mt-6 block">{{ t().inventory.loadFailed }}</app-form-alert>
+} @else if (loading()) {
+  <section class="mt-6 overflow-hidden rounded-2xl border border-line bg-white">
+    <app-list-skeleton [label]="t().home.loading" />
+  </section>
+} @else if (list().length === 0) {
+  <section class="mt-6 rounded-2xl border border-line bg-white">
+    <app-empty-state [heading]="t().inventory.noCountsTitle" [body]="t().inventory.noCountsBody">
+      <svg icon lucideClipboardList class="size-6" aria-hidden="true"></svg>
+      <a actions routerLink="/inventory/count" class="btn-primary">{{
+        t().inventory.startToday
+      }}</a>
+    </app-empty-state>
+  </section>
+} @else {
+  <section class="mt-6 overflow-hidden rounded-2xl border border-line bg-white">
+    <div #listTop tabindex="-1" class="overflow-x-auto outline-hidden">
+      <table class="w-full text-left text-[0.9375rem]">
+        <caption class="sr-only">
+          {{
+            t().inventory.countsCaption
+          }}
+        </caption>
+        <thead class="border-b border-line text-xs font-semibold text-ink-muted max-md:sr-only">
+          <tr>
+            <th scope="col" class="px-4 py-3 sm:px-5">{{ t().inventory.colDay }}</th>
+            <th scope="col" class="px-3 py-3">{{ t().inventory.colWho }}</th>
+            <th scope="col" class="px-3 py-3 text-right">{{ t().inventory.colItems }}</th>
+            <th scope="col" class="px-3 py-3 text-right">{{ t().inventory.colDiffs }}</th>
+            <th scope="col" class="px-3 py-3 text-right">{{ t().inventory.colShort }}</th>
+            <th scope="col" class="px-3 py-3 text-right">{{ t().inventory.colOver }}</th>
+            <th scope="col" class="px-3 py-3">{{ t().inventory.colStatus }}</th>
+            <th scope="col" class="px-4 py-3 sm:px-5"><span class="sr-only">—</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (c of page(); track c.day) {
+            @let f = figures(c);
+            <tr
+              class="border-b border-line last:border-b-0 max-md:grid max-md:grid-cols-[1fr_auto] max-md:items-center max-md:gap-x-3 max-md:gap-y-1 max-md:px-4 max-md:py-3"
+            >
+              <th scope="row" class="px-4 py-3 font-normal max-md:p-0 sm:px-5 md:whitespace-nowrap">
+                <span class="font-semibold text-ink first-letter:uppercase">{{ dayLabel(c) }}</span>
+                @if (c.day === today) {
+                  <span class="text-ink-muted"> · {{ t().inventory.today }}</span>
+                }
+                <span class="block text-sm text-ink-muted md:hidden">
+                  {{ c.countedBy }} · {{ t().inventory.colItems }} {{ f.counted }}
+                  @if (f.diffs !== null) {
+                    · {{ t().inventory.colDiffs }} {{ f.diffs }}
+                  }
+                </span>
+              </th>
+              <td class="px-3 py-3 max-md:hidden">{{ c.countedBy }}</td>
+              <td class="px-3 py-3 text-right tabular-nums max-md:hidden">{{ f.counted }}</td>
+              <td class="px-3 py-3 text-right tabular-nums max-md:hidden">
+                {{ f.diffs ?? '—' }}
+              </td>
+              <td
+                class="px-3 py-3 text-right font-semibold text-danger-700 tabular-nums max-md:hidden"
+              >
+                {{ f.short ? qty(f.short) : '—' }}
+              </td>
+              <td
+                class="px-3 py-3 text-right font-semibold text-success-700 tabular-nums max-md:hidden"
+              >
+                {{ f.over ? qty(f.over) : '—' }}
+              </td>
+              <td
+                class="px-3 py-3 max-md:col-start-2 max-md:row-start-1 max-md:p-0 max-md:text-right"
+              >
+                <app-count-status [status]="c.status" />
+              </td>
+              <td
+                class="px-4 py-2 text-right max-md:col-span-2 max-md:p-0 max-md:text-left sm:px-5"
+              >
+                <a
+                  [routerLink]="link(c)"
+                  class="link inline-flex min-h-11 items-center font-semibold"
+                  [attr.aria-label]="t().inventory.openCountOf(action(c), dayLabel(c))"
+                  >{{ action(c) }}</a
+                >
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <app-paginator
+      [total]="list().length"
+      [(page)]="pageNumber"
+      [(size)]="pageSize"
+      [focusTarget]="listTop"
+    />
+  </section>
+}

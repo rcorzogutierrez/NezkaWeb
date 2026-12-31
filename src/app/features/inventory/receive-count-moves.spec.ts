@@ -4,6 +4,11 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter, withComponentInputBinding } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { vi } from 'vitest';
+import {
+  createAuthServiceMock,
+  provideAuthServiceMock,
+  testUser,
+} from '../../../testing/auth-service.mock';
 import { buttonByText } from '../../../testing/dom';
 import {
   type InventoryServiceMock,
@@ -17,9 +22,18 @@ import {
   provideProduceServiceMock,
   testProduce,
 } from '../../../testing/produce-service.mock';
+import {
+  type PhysicalCountServiceMock,
+  createPhysicalCountServiceMock,
+  providePhysicalCountServiceMock,
+  testCount,
+} from '../../../testing/physical-count-service.mock';
 import { useLanguage } from '../../../testing/setup';
 import { PdfService } from '../../core/pdf/pdf.service';
+import { todayIso } from '../../core/estimates/estimate';
 import { CountPage } from './count-page';
+import { CountReviewPage } from './count-review-page';
+import { CountsPage } from './counts-page';
 import { MovesPage } from './moves-page';
 import { ReceivePage } from './receive-page';
 
@@ -30,10 +44,18 @@ describe('inventory pages', () => {
   let harness: RouterTestingHarness;
   let page: HTMLElement;
   let inventory: InventoryServiceMock;
+  let counts: PhysicalCountServiceMock;
 
   async function settle() {
     harness.detectChanges();
     await harness.fixture.whenStable();
+  }
+
+  /** A button whose text has these words (phone and desktop labels both render here). */
+  function buttonWith(text: string): HTMLButtonElement {
+    const el = [...page.querySelectorAll('button')].find((b) => b.textContent?.includes(text));
+    if (!el) throw new Error(`No button with "${text}"`);
+    return el;
   }
 
   function typeIn(input: HTMLInputElement, value: string) {
@@ -41,7 +63,8 @@ describe('inventory pages', () => {
     input.dispatchEvent(new Event('input'));
   }
 
-  async function open(url: string, counted = true) {
+  async function open(url: string, counted = true, list = [testCount({ day: todayIso() })]) {
+    counts = createPhysicalCountServiceMock(list);
     localStorage.clear();
     const countedAt = counted ? ({ toDate: () => new Date(2026, 11, 1) } as Timestamp) : null;
     inventory = createInventoryServiceMock(
@@ -68,6 +91,8 @@ describe('inventory pages', () => {
             { path: 'inventory', component: Blank },
             { path: 'inventory/receive', component: ReceivePage },
             { path: 'inventory/count', component: CountPage },
+            { path: 'inventory/counts', component: CountsPage },
+            { path: 'inventory/counts/:day', component: CountReviewPage },
             { path: 'inventory/moves', component: MovesPage },
           ],
           withComponentInputBinding(),
@@ -79,6 +104,8 @@ describe('inventory pages', () => {
           ]),
         ),
         provideInventoryServiceMock(inventory),
+        providePhysicalCountServiceMock(counts),
+        provideAuthServiceMock(createAuthServiceMock(testUser({ name: 'Luis' }))),
         { provide: PdfService, useValue: { download: vi.fn() } },
       ],
     });
@@ -118,54 +145,129 @@ describe('inventory pages', () => {
     ]);
   });
 
-  it('counts: shows the difference and corrects only what was counted', async () => {
+  it('counts without showing what the app says, saves as it goes, then opens the review', async () => {
     await open('/inventory/count');
+    expect(page.textContent).not.toContain('App says');
+    expect((page.querySelector('#count-who') as HTMLInputElement).value).toBe('Luis');
     typeIn(
       page.querySelector('input[aria-label="Cases counted of Banana 40 lbs"]') as HTMLInputElement,
       '4',
     );
-    typeIn(
-      page.querySelector('input[aria-label="Cases counted of Leek case"]') as HTMLInputElement,
-      '7',
-    );
     await settle();
-    expect(page.textContent).toContain('2 missing');
-    expect(page.textContent).toContain('Matches');
-    expect(localStorage.getItem('nezka.inventoryCount')).toContain('banana');
+    await vi.waitFor(() => expect(counts.saveCounts).toHaveBeenCalled(), { timeout: 2000 });
+    const [day, changes] = counts.saveCounts.mock.calls[0];
+    expect(day).toBe(todayIso());
+    expect([...changes]).toEqual([['banana', 4]]);
+    expect(page.textContent).toContain('1 of 2 counted');
+    buttonByText(page, 'Finish and see differences').click();
+    await vi.waitFor(() => expect(counts.finish).toHaveBeenCalledWith(todayIso()));
+    await vi.waitFor(() =>
+      expect(harness.routeNativeElement?.textContent).toContain('Review count'),
+    );
+  });
+
+  it('asks who counts before starting', async () => {
+    await open('/inventory/count', true, []);
+    typeIn(page.querySelector('#count-who') as HTMLInputElement, '');
+    buttonByText(page, 'Start count').click();
+    await settle();
+    expect(page.textContent).toContain('Type who is counting.');
+    expect(counts.start).not.toHaveBeenCalled();
+    typeIn(page.querySelector('#count-who') as HTMLInputElement, 'Luis');
+    buttonByText(page, 'Start count').click();
+    await vi.waitFor(() => expect(counts.start).toHaveBeenCalledWith(todayIso(), 'Luis'));
+  });
+
+  it('reviews: shows the difference and adjusts only what changed', async () => {
+    const day = todayIso();
+    await open(`/inventory/counts/${day}`, true, [
+      testCount({
+        day,
+        status: 'done',
+        counts: new Map([
+          ['banana', 4],
+          ['leek', 7],
+        ]),
+      }),
+    ]);
+    expect(page.textContent).toContain('2 short');
+    expect(page.textContent).toContain('Counted by Luis');
     const reason = page.querySelector('select[id="reason-banana"]') as HTMLSelectElement;
     reason.value = 'loss';
     reason.dispatchEvent(new Event('change'));
     await settle();
-    buttonByText(page, 'Finish').click();
-    await vi.waitFor(() => expect(inventory.count).toHaveBeenCalled());
-    const [lines] = inventory.count.mock.calls[0];
-    expect(lines.map((l) => [l.item.id, l.counted, l.reason])).toEqual([['banana', 4, 'loss']]);
-    expect(localStorage.getItem('nezka.inventoryCount')).toBeNull();
+    buttonWith('Adjust inventory').click();
+    await vi.waitFor(() => expect(counts.close).toHaveBeenCalled());
+    const [, lines, toAdjust, adjust, note] = counts.close.mock.calls[0];
+    expect(adjust).toBe(true);
+    expect(toAdjust.map((l) => [l.item.id, l.counted, l.reason])).toEqual([['banana', 4, 'loss']]);
+    expect(lines.map((l) => [l.id, l.counted, l.app, l.reason])).toEqual([
+      ['banana', 4, 6, 'loss'],
+      ['leek', 7, 7, 'count'],
+    ]);
+    expect(note).toContain('counted by Luis');
+  });
+
+  it('keeps a count without adjusting', async () => {
+    const day = todayIso();
+    await open(`/inventory/counts/${day}`, true, [
+      testCount({ day, status: 'done', counts: new Map([['banana', 4]]) }),
+    ]);
+    buttonWith('Keep without adjusting').click();
+    await vi.waitFor(() => expect(counts.close).toHaveBeenCalled());
+    expect(counts.close.mock.calls[0][3]).toBe(false);
   });
 
   it('takes the first count as the starting stock, without over or short', async () => {
-    await open('/inventory/count', false);
-    expect(page.textContent).toContain('First count');
-    typeIn(
-      page.querySelector('input[aria-label="Cases counted of Banana 40 lbs"]') as HTMLInputElement,
-      '9',
-    );
-    typeIn(
-      page.querySelector('input[aria-label="Cases counted of Leek case"]') as HTMLInputElement,
-      '7',
-    );
-    await settle();
-    const text = page.textContent ?? '';
-    expect(text).toContain('Starting');
-    expect(text).not.toContain('extra');
-    expect(page.querySelector('select[id="reason-banana"]')).toBeNull();
-    buttonByText(page, 'Finish').click();
-    await vi.waitFor(() => expect(inventory.count).toHaveBeenCalled());
-    const [lines] = inventory.count.mock.calls[0];
-    expect(lines.map((l) => [l.item.id, l.counted, l.reason, l.note])).toEqual([
-      ['leek', 7, 'count', 'Starting stock'],
-      ['banana', 9, 'count', 'Starting stock'],
+    const day = todayIso();
+    await open(`/inventory/counts/${day}`, false, [
+      testCount({
+        day,
+        status: 'done',
+        counts: new Map([
+          ['banana', 9],
+          ['leek', 7],
+        ]),
+      }),
     ]);
+    expect(page.textContent).toContain('First count');
+    expect(page.querySelector('select[id="reason-banana"]')).toBeNull();
+    buttonWith('Adjust inventory').click();
+    await vi.waitFor(() => expect(counts.close).toHaveBeenCalled());
+    const [, , toAdjust] = counts.close.mock.calls[0];
+    expect(toAdjust.map((l) => [l.item.id, l.counted, l.reason, l.note])).toEqual([
+      ['banana', 9, 'count', 'Starting stock'],
+      ['leek', 7, 'count', 'Starting stock'],
+    ]);
+  });
+
+  it('lists the counts with who counted and their state', async () => {
+    await open('/inventory/counts', true, [
+      testCount({ day: todayIso(), status: 'open', countedBy: 'Luis' }),
+      testCount({
+        day: '2026-12-01',
+        status: 'adjusted',
+        countedBy: 'Rafa',
+        closedByName: 'Rafa',
+        lines: [
+          {
+            id: 'banana',
+            name: 'Banana',
+            unit: '40 lbs',
+            category: 'fruits',
+            counted: 4,
+            app: 6,
+            reason: 'loss',
+            initial: false,
+          },
+        ],
+      }),
+    ]);
+    const text = page.textContent ?? '';
+    expect(text).toContain('Counting');
+    expect(text).toContain('Adjusted');
+    expect(text).toContain('Rafa');
+    expect(text).toContain("Continue today's count");
   });
 
   it('lists movements and filters them by kind', async () => {
