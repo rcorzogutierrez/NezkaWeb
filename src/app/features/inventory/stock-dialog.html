@@ -28,6 +28,22 @@
         }
         {{ t().produce.categories[p.category] }}
       </p>
+      <a
+        [routerLink]="['/produce', p.id]"
+        [queryParams]="{ from: 'inventory' }"
+        class="link mt-1 inline-flex min-h-9 items-center gap-1.5 text-[0.9375rem] font-semibold pointer-coarse:min-h-11"
+      >
+        <svg lucidePencil class="size-4 shrink-0" aria-hidden="true"></svg>
+        {{ t().inventory.editItem }}
+      </a>
+      @if (p.internalNote) {
+        <div class="mt-2 rounded-lg border border-line bg-canvas px-3 py-2">
+          <p class="text-xs font-bold tracking-wide text-ink-muted uppercase">
+            {{ t().inventory.internalNote }}
+          </p>
+          <p class="text-[0.9375rem] whitespace-pre-line text-ink">{{ p.internalNote }}</p>
+        </div>
+      }
     </div>
     <button
       type="button"

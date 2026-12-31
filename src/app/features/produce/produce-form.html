@@ -1,9 +1,9 @@
 <a
-  routerLink="/produce"
+  [routerLink]="backUrl()"
   class="link inline-flex items-center gap-1.5 text-sm font-semibold pointer-coarse:min-h-11"
 >
   <svg lucideArrowLeft class="size-4" aria-hidden="true"></svg>
-  {{ t().produce.form.back }}
+  {{ from() === 'inventory' ? t().produce.form.backToInventory : t().produce.form.back }}
 </a>
 
 <header class="mt-4 max-w-2xl">
@@ -85,6 +85,24 @@
             [placeholder]="t().produce.form.brandsPlaceholder"
             [known]="knownBrands()"
           />
+          <div class="col-span-2 sm:w-full sm:max-w-xl">
+            <label
+              for="produce-internal-note"
+              class="mb-1.5 block text-sm font-semibold text-ink"
+              >{{ t().produce.form.internalNote }}</label
+            >
+            <textarea
+              id="produce-internal-note"
+              rows="3"
+              aria-describedby="produce-internal-note-hint"
+              [formField]="produceForm.internalNote"
+              [placeholder]="t().produce.form.internalNotePlaceholder"
+              class="block w-full resize-y rounded-lg border border-line-strong bg-white px-3.5 py-2 text-[0.9375rem] leading-relaxed text-ink outline-hidden transition-[border-color,box-shadow] duration-150 placeholder:text-ink-muted focus:border-brand-600 focus:ring-3 focus:ring-brand-600/20"
+            ></textarea>
+            <p id="produce-internal-note-hint" class="mt-1.5 text-sm text-ink-muted">
+              {{ t().produce.form.internalNoteHint }}
+            </p>
+          </div>
         </div>
       </section>
       <section class="form-block" aria-labelledby="sec-sale">
@@ -155,7 +173,7 @@
             {{ t().produce.form.submit }}
           }
         </button>
-        <a routerLink="/produce" class="btn-secondary">{{ t().produce.form.cancel }}</a>
+        <a [routerLink]="backUrl()" class="btn-secondary">{{ t().produce.form.cancel }}</a>
         <app-save-shortcut [dirty]="produceForm().dirty()" />
         @if (editing() && isAdmin()) {
           <button

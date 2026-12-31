@@ -42,6 +42,11 @@ export interface ProduceData {
    * physical count counts each one apart. Never printed for customers.
    */
   brands: readonly string[];
+  /**
+   * A note for the team only ("Comes from Salinas; on the list say California"): shown in
+   * Inventory and the item form, never printed or shown to customers. Empty when there is none.
+   */
+  internalNote: string;
   category: ProduceCategory;
   /** Price in USD; null while it has no price (it stays off the list). */
   price: number | null;
@@ -75,6 +80,7 @@ export const PRODUCE_MAX = {
   note: 40,
   brand: 40,
   brands: 10,
+  internalNote: 300,
 } as const;
 
 /** One spacing and no doubles (ignoring case), as many as fit: the brands that get stored. */
@@ -164,6 +170,7 @@ export function toProduce(id: string, data: Record<string, unknown>): Produce {
     brands: Array.isArray(data['brands'])
       ? data['brands'].filter((b): b is string => typeof b === 'string' && !!b.trim())
       : [],
+    internalNote: typeof data['internalNote'] === 'string' ? data['internalNote'] : '',
     category: isProduceCategory(data['category']) ? data['category'] : 'other',
     price: typeof price === 'number' && Number.isFinite(price) && price > 0 ? price : null,
     active: data['active'] !== false,
@@ -183,6 +190,12 @@ export function normalizeProduce(data: ProduceData): ProduceData {
     unit: data.unit.trim(),
     note: data.note.replace(/\s+/g, ' ').trim(),
     brands: cleanBrands(data.brands),
+    internalNote: data.internalNote
+      .split('\n')
+      .map((line) => line.replace(/[ \t]+/g, ' ').trim())
+      .join('\n')
+      .replace(/\n{3,}/g, '\n\n')
+      .trim(),
     category: data.category,
     price: price && price > 0 ? price : null,
     active: data.active,

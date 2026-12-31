@@ -601,7 +601,7 @@ describe('produce', () => {
     await assertFails(setDoc(doc(as('beto'), 'produce/z'), item('beto', { code: 'X'.repeat(21) })));
   });
 
-  it('takes an optional note for the list and up to 10 brands', async () => {
+  it('takes an optional note for the list, an internal note and up to 10 brands', async () => {
     const change = { updatedAt: serverTimestamp(), updatedBy: 'beto' };
     const ref = doc(as('beto'), 'produce/a1');
     await assertSucceeds(updateDoc(ref, { ...change, note: 'California' }));
@@ -609,6 +609,11 @@ describe('produce', () => {
     await assertFails(updateDoc(ref, { ...change, note: 3 }));
     await assertSucceeds(updateDoc(ref, { ...change, brands: ['Chiquita', 'Del Monte'] }));
     await assertSucceeds(updateDoc(ref, { ...change, brands: [] }));
+    await assertSucceeds(
+      updateDoc(ref, { ...change, internalNote: 'Viene de Salinas.\nPedir a Coastline.' }),
+    );
+    await assertFails(updateDoc(ref, { ...change, internalNote: 'x'.repeat(301) }));
+    await assertFails(updateDoc(ref, { ...change, internalNote: 3 }));
     await assertFails(updateDoc(ref, { ...change, brands: 'Chiquita' }));
     await assertFails(
       updateDoc(ref, { ...change, brands: Array.from({ length: 11 }, (_, i) => `B${i}`) }),

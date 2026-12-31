@@ -107,6 +107,7 @@ export const PRODUCE_SEED: readonly ProduceData[] = ROWS.map(([category, name, u
   code: '',
   // "Lettuce Iceberg (California)" goes in as the name and its note.
   ...(splitNameNote(name) ?? { name, note: '' }),
+  internalNote: '',
   unit,
   brands: [],
   category,
