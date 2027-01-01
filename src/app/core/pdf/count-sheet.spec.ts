@@ -93,4 +93,38 @@ describe('count sheet PDF', () => {
     expect(out).toContain('Queen Victoria');
     expect(out).toContain('Nova Fresh');
   });
+
+  it('adds a total under items that are the same product', () => {
+    const doc = new jsPDF({ unit: 'pt', format: 'letter', compress: false });
+    const line = {
+      unit: '24 ct',
+      category: 'greens',
+      initial: false,
+      reason: 'count',
+      group: 'Lettuce Iceberg',
+    } as const;
+    drawCountResult(
+      doc,
+      {
+        day: '2026-12-31',
+        countedBy: 'Luis',
+        status: 'open',
+        closedByName: '',
+        closedAt: null,
+        salesThrough: '',
+        total: 3,
+        lines: [
+          { ...line, name: 'Lettuce Iceberg (California)', counted: 161, app: 0 },
+          { ...line, name: 'Lettuce Iceberg (Canada)', counted: 75, app: 281 },
+          { ...line, name: 'Lettuce Romaine', group: 'Lettuce Romaine', counted: 4, app: 4 },
+        ],
+      },
+      brand,
+    );
+    const out = text(doc);
+    expect(out).toContain('Lettuce Iceberg · total');
+    expect(out).toContain('236');
+    expect(out).toContain('-45');
+    expect(out).not.toContain('Lettuce Romaine · total');
+  });
 });

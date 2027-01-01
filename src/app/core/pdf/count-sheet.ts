@@ -48,6 +48,51 @@ export interface ResultLine extends Omit<SheetItem, 'brands'> {
   readonly reason: CountReason;
   /** Cases of each brand, when it was counted by brand. */
   readonly brands?: readonly { readonly brand: string; readonly counted: number }[];
+  /**
+   * The product's plain name ("Lettuce Iceberg"): items next to each other with the same one
+   * are the same product in two items, and get a total line under them.
+   */
+  readonly group?: string;
+}
+
+/** The total of the items of one product, printed under them. */
+interface Subtotal {
+  readonly name: string;
+  readonly counted: number;
+  readonly app: number;
+}
+
+/** A line of the result: an item, one of its brands, or the total of a product. */
+type ResultRow = Row<ResultLine> | (Row<null> & { readonly total: Subtotal });
+
+function sameGroup(a: ResultLine, b: ResultLine): boolean {
+  const key = (l: ResultLine) => (l.group ?? '').trim().toLocaleLowerCase('en');
+  return a.category === b.category && !!key(a) && key(a) === key(b);
+}
+
+/** Every item with its brands, and a total under the items that are the same product. */
+function resultRows(lines: readonly ResultLine[]): ResultRow[] {
+  const rows: ResultRow[] = [];
+  for (let i = 0; i < lines.length;) {
+    let j = i + 1;
+    while (j < lines.length && sameGroup(lines[i], lines[j])) j++;
+    const run = lines.slice(i, j);
+    rows.push(...withBrands(run, (l) => (l.brands ?? []).map((b) => b.brand)));
+    if (run.length > 1) {
+      rows.push({
+        item: null,
+        brand: null,
+        category: run[0].category,
+        total: {
+          name: run[0].group!.trim(),
+          counted: roundQty(run.reduce((n, l) => n + (l.counted ?? 0), 0)),
+          app: roundQty(run.reduce((n, l) => n + l.app, 0)),
+        },
+      });
+    }
+    i = j;
+  }
+  return rows;
 }
 
 /** A line of a page: the item itself, or one of its brands just under it. */
@@ -328,7 +373,7 @@ export function drawCountResult(doc: jsPDF, input: CountResultInput, brand: Bran
   );
   return columns(
     p,
-    withBrands(input.lines, (l) => (l.brands ?? []).map((b) => b.brand)),
+    resultRows(input.lines),
     {
       rowH: ROW_H,
       heads: (pp, cx, y) => {
@@ -338,7 +383,33 @@ export function drawCountResult(doc: jsPDF, input: CountResultInput, brand: Bran
         pp.text('App', cx + APP_DX - 30, y, 30, HEAD_H, 6.5, { ...head, align: 'right' });
         pp.text('Diff.', cx + DIFF_DX - 30, y, 30, HEAD_H, 6.5, { ...head, align: 'right' });
       },
-      row: (pp, { item: l, brand }, cx, y) => {
+      row: (pp, row, cx, y) => {
+        if ('total' in row) {
+          const { name, counted, app } = row.total;
+          const d = roundQty(counted - app);
+          pp.text(`${name} · total`, cx + 2, y, COUNT_DX - 40, ROW_H, 8, {
+            bold: true,
+            color: BLACK_INK,
+          });
+          pp.text(qtyText(counted), cx + COUNT_DX - 30, y, 30, ROW_H, 8.5, {
+            bold: true,
+            color: BLACK_INK,
+            align: 'right',
+          });
+          pp.text(qtyText(app), cx + APP_DX - 30, y, 30, ROW_H, 8, {
+            bold: true,
+            color: GREY,
+            align: 'right',
+          });
+          pp.text(d ? signed(d) : '—', cx + DIFF_DX - 30, y, 30, ROW_H, 8.5, {
+            bold: true,
+            color: BLACK_INK,
+            align: 'right',
+          });
+          pp.hline(cx, cx + COL_W, y + ROW_H, BLACK_INK, 0.8);
+          return;
+        }
+        const { item: l, brand } = row;
         if (brand !== null) {
           const n = l.brands?.find((b) => b.brand === brand)?.counted ?? 0;
           pp.text(brand, cx + 14, y, COUNT_DX - 52, ROW_H, 7, { color: GREY });
